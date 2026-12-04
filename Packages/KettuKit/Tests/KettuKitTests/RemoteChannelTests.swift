@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -719,7 +718,7 @@ func pattern(_ count: Int) -> Data {
 /// The messages a channel yields, kept as they come.
 final class Recorder: Sendable {
   private final class Messages: Sendable {
-    let list = Mutex<[ChannelMessage]>([])
+    let list = KettuMutex<[ChannelMessage]>([])
   }
 
   private let messages = Messages()
@@ -1041,7 +1040,7 @@ struct Setup {
     var removed = setup.known
     removed.wasRemoved = true
     let host = setup.host
-    let dials = Mutex(0)
+    let dials = KettuMutex(0)
     let channel = RemoteChannel(
       host: removed, client: ClientInfo(version: "1.2.3", platform: "ios"),
       deviceKey: { [device = setup.device] in device },
@@ -1142,7 +1141,7 @@ struct Setup {
   @Test func turnsUnreachableWhenReconnectingTakesTooLong() async throws {
     let setup = await Setup()
     let host = setup.host
-    let accepting = Mutex(true)
+    let accepting = KettuMutex(true)
     let channel = setup.channel { _ in
       guard accepting.withLock({ $0 }) else { throw TransportError.closed }
       return await host.connect()
@@ -1216,7 +1215,7 @@ struct Setup {
   @Test func showsAQuietDropThatTakesLongerAsReconnecting() async throws {
     let setup = await Setup()
     let host = setup.host
-    let slow = Mutex(false)
+    let slow = KettuMutex(false)
     let (channel, recorder) = try await awayPastTheHostsSilence(setup) { _ in
       if slow.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(600)) }
       return await host.connect()
@@ -1259,7 +1258,7 @@ struct Setup {
     let ula = DirectAddress(host: "fd00::10", port: 47123)
     let pub = DirectAddress(host: "203.0.113.7", port: 47123)
     let setup = await Setup(addresses: [lan, ula, pub])
-    let dialed = Mutex<[DirectAddress]>([])
+    let dialed = KettuMutex<[DirectAddress]>([])
     let host = setup.host
     let device = setup.device
     let channel = RemoteChannel(
@@ -1290,7 +1289,7 @@ struct Setup {
     // still allows the next delayed ping within the timeout on slower CI runners.
     timing.answer = .milliseconds(500)
     timing.slowCompareGap = .seconds(120)
-    let altProbes = Mutex(0)
+    let altProbes = KettuMutex(0)
     let host = setup.host
     let channel = setup.channel(timing: timing) { address in
       if address == alt {
@@ -1334,7 +1333,7 @@ struct Setup {
     timing.answer = .milliseconds(500)
     // 使用 250ms 冷却间隔在单测中验证慢 ping 先延迟、满冷却期后再触发比较
     timing.slowCompareGap = .milliseconds(250)
-    let altProbes = Mutex(0)
+    let altProbes = KettuMutex(0)
     let host = setup.host
     let channel = setup.channel(timing: timing) { address in
       if address == alt {

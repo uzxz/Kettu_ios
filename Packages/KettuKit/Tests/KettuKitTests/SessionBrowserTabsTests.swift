@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -10,14 +9,14 @@ private final class BrowserTabsStubChannel: HostChannel, @unchecked Sendable {
     var calls: [(method: String, params: JSONValue)] = []
   }
 
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   init(handler: @escaping @Sendable (String, JSONValue, Int) async throws -> JSONValue) {
-    state = Mutex(State(handler: handler))
+    state = KettuMutex(State(handler: handler))
   }
 
   var calls: [(method: String, params: JSONValue)] {
-    state.withLock(\.calls)
+    state.withLock { $0.calls }
   }
 
   func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
@@ -188,7 +187,7 @@ private let userTabJSON: JSONValue = [
   }
 
   @Test @MainActor func degradesGracefullyOnOlderHostUntilReconnect() async {
-    let shouldFail = Mutex(true)
+    let shouldFail = KettuMutex(true)
     let channel = BrowserTabsStubChannel { _, _, _ in
       if shouldFail.withLock({ $0 }) {
         throw HostRequestError(code: "unknown_method", message: "Unknown method: browser.tabs")

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -7,10 +6,10 @@ import Testing
 // MARK: - Test helpers
 
 private final class VirtualClock: Sendable {
-  private let current: Mutex<Date>
+  private let current: KettuMutex<Date>
 
   init(_ start: Date = Date(timeIntervalSince1970: 1_700_000_000)) {
-    current = Mutex(start)
+    current = KettuMutex(start)
   }
 
   var now: Date { current.withLock { $0 } }
@@ -32,7 +31,7 @@ private final class AsyncGate: Sendable {
     var cancelWaiters: [CheckedContinuation<Void, Never>] = []
   }
 
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   var wasCancelled: Bool { state.withLock { $0.cancelled } }
 
@@ -108,7 +107,7 @@ private final class AsyncGate: Sendable {
 
 private final class StubArtifactChannel: HostChannel {
   private let handler: @Sendable (String, JSONValue) async throws -> JSONValue
-  private let recorded = Mutex<[(method: String, params: JSONValue)]>([])
+  private let recorded = KettuMutex<[(method: String, params: JSONValue)]>([])
 
   init(_ handler: @escaping @Sendable (String, JSONValue) async throws -> JSONValue) {
     self.handler = handler
@@ -211,7 +210,7 @@ private func contentJSON(title: String = "Report", version: Int = 1, html: Strin
   }
 
   @Test func cachesVersionedContentAndInvalidatesOnRename() async throws {
-    let versionedReads = Mutex(0)
+    let versionedReads = KettuMutex(0)
     let channel = StubArtifactChannel { method, params in
       switch method {
       case "artifacts.read":
@@ -299,7 +298,7 @@ private func contentJSON(title: String = "Report", version: Int = 1, html: Strin
   @Test func invalidationPreventsStaleInFlightListFromPoisoningFreshCache() async throws {
     let clock = VirtualClock()
     let firstGate = AsyncGate()
-    let callNumber = Mutex(0)
+    let callNumber = KettuMutex(0)
     let channel = StubArtifactChannel { _, _ in
       let n = callNumber.withLock {
         $0 += 1
@@ -338,7 +337,7 @@ private func contentJSON(title: String = "Report", version: Int = 1, html: Strin
 
   @Test func mutationsAndForceRefreshInvalidateListCache() async throws {
     let clock = VirtualClock()
-    let generation = Mutex(1)
+    let generation = KettuMutex(1)
     let channel = StubArtifactChannel { method, _ in
       switch method {
       case "artifacts.list":
@@ -410,7 +409,7 @@ private func contentJSON(title: String = "Report", version: Int = 1, html: Strin
 
   @Test func cancellingAllWaitersCancelsUnderlyingRPCAndAllowsRetry() async throws {
     let firstGate = AsyncGate()
-    let attempts = Mutex(0)
+    let attempts = KettuMutex(0)
     let payload = Data("recovered".utf8)
     let channel = StubArtifactChannel { _, _ in
       let n = attempts.withLock {
@@ -436,7 +435,7 @@ private func contentJSON(title: String = "Report", version: Int = 1, html: Strin
   }
 
   @Test func neverCachesFailures() async throws {
-    let attempts = Mutex(0)
+    let attempts = KettuMutex(0)
     let channel = StubArtifactChannel { method, _ in
       let n = attempts.withLock {
         $0 += 1

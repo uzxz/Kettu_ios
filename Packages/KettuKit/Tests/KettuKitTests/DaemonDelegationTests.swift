@@ -1,15 +1,14 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
 
 private final class StubHostChannel: HostChannel {
-  private let response: Mutex<JSONValue>
-  private let recorded = Mutex<[(String, JSONValue)]>([])
+  private let response: KettuMutex<JSONValue>
+  private let recorded = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ response: JSONValue) {
-    self.response = Mutex(response)
+    self.response = KettuMutex(response)
   }
 
   func setResponse(_ next: JSONValue) {
@@ -34,7 +33,7 @@ private final class StubHostChannel: HostChannel {
   private let base = URL(string: "https://www.kettu.test")!
 
   @Test func delegateDaemonSendsExpectedPayloadAndParsesResult() async throws {
-    let captured = Mutex<(path: String?, auth: String?, body: JSONValue?)>((nil, nil, nil))
+    let captured = KettuMutex<(path: String?, auth: String?, body: JSONValue?)>((nil, nil, nil))
     let service = AccountService(
       base: base,
       fetch: { request in
@@ -115,7 +114,7 @@ private final class StubHostChannel: HostChannel {
   }
 
   @Test func revokeDaemonUsesKettuDaemonClientId() async throws {
-    let capturedForm = Mutex<String>("")
+    let capturedForm = KettuMutex<String>("")
     let service = AccountService(
       base: base,
       fetch: { request in

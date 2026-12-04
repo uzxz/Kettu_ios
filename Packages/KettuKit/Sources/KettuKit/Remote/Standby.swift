@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import os
 
 /// A transport whose reader can let go of it without losing what is on its way, so a connection
@@ -19,7 +18,7 @@ final class HandoffTransport: Transport {
   }
 
   let inner: any Transport
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   init(_ inner: any Transport) {
     self.inner = inner
@@ -154,7 +153,7 @@ final class AsideConnection: Sendable {
   let reach: HostReach
   private let normalQuiet: Duration
   private let normalAnswer: Duration
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
   private let events: @Sendable (AsideConnection, Event) -> Void
 
   /// - Parameters:
@@ -167,7 +166,7 @@ final class AsideConnection: Sendable {
     self.reach = reach
     self.normalQuiet = quiet
     self.normalAnswer = answer
-    self.state = Mutex(State(channel: channel))
+    self.state = KettuMutex(State(channel: channel))
     self.events = events
     Task { await read() }
     scheduleKeepAlive(at: ContinuousClock.now + quiet)

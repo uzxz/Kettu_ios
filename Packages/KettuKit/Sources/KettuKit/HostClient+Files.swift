@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 extension HostClient {
   public func files(_ projectPath: String) async throws -> FileList {

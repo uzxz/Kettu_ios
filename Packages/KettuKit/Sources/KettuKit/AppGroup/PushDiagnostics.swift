@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Lightweight, non-sensitive diagnostic ring buffer persisted in the App Group container so
 /// widget and notification extensions can report push-opening failure reasons (without logging any
@@ -24,8 +23,8 @@ public struct PushDiagnostics: Codable, Hashable, Sendable {
   /// Coalesce identical consecutive codes per process within this window to avoid disk churn.
   public static let dedupInterval: TimeInterval = 5
 
-  private static let lastRecorded = Mutex<[String: Date]>([:])
-  private static let ioLock = Mutex<Void>(())
+  private static let lastRecorded = KettuMutex<[String: Date]>([:])
+  private static let ioLock = KettuMutex<Void>(())
 
   public var entries: [Entry]
 

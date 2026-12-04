@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -10,7 +9,7 @@ import Testing
 private final class PluginChannel: HostChannel {
   private let results: [String: JSONValue]
   private let unknown: Set<String>
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ results: [String: JSONValue] = [:], unknown: Set<String> = []) {
     self.results = results

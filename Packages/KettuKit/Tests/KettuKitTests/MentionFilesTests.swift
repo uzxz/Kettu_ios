@@ -1,6 +1,5 @@
 import Foundation
-import Observation
-import Synchronization
+import Perception
 import Testing
 
 @testable import KettuKit
@@ -11,13 +10,13 @@ private final class FilesStubChannel: HostChannel, @unchecked Sendable {
     var requests: [String] = []
   }
 
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   init(handler: @escaping @Sendable (String, Int) async throws -> [String]) {
-    state = Mutex(State(handler: handler))
+    state = KettuMutex(State(handler: handler))
   }
 
-  var requests: [String] { state.withLock(\.requests) }
+  var requests: [String] { state.withLock { $0.requests } }
 
   func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
     #expect(method == "files.list")
@@ -37,11 +36,11 @@ private final class FilesStubChannel: HostChannel, @unchecked Sendable {
 }
 
 private final class VirtualClock: @unchecked Sendable {
-  private let current: Mutex<ContinuousClock.Instant>
-  private let recordedSleeps = Mutex<[Duration]>([])
+  private let current: KettuMutex<ContinuousClock.Instant>
+  private let recordedSleeps = KettuMutex<[Duration]>([])
 
   init(start: ContinuousClock.Instant = .now) {
-    current = Mutex(start)
+    current = KettuMutex(start)
   }
 
   var now: ContinuousClock.Instant { current.withLock { $0 } }
@@ -125,7 +124,7 @@ private func gitChangedEvent(projectPath: String) -> HostUpdate {
 
   @Test @MainActor func queryEditRefetchesWhenListIsEmptyAndRespectsThrottle() async {
     let clock = VirtualClock()
-    let hostFiles = Mutex<[String]>([])
+    let hostFiles = KettuMutex<[String]>([])
     let channel = FilesStubChannel { _, _ in hostFiles.withLock { $0 } }
     let client = HostClient(channel: channel)
     let policy = MentionRefreshPolicy(
@@ -168,7 +167,7 @@ private func gitChangedEvent(projectPath: String) -> HostUpdate {
 
   @Test @MainActor func hostUpdatesRefreshImmediatelyForMatchingFolder() async {
     let clock = VirtualClock()
-    let hostFiles = Mutex<[String]>([])
+    let hostFiles = KettuMutex<[String]>([])
     let channel = FilesStubChannel { _, _ in hostFiles.withLock { $0 } }
     let client = HostClient(channel: channel)
     let policy = MentionRefreshPolicy(
@@ -232,8 +231,8 @@ private func gitChangedEvent(projectPath: String) -> HostUpdate {
     await files.load(client, folder: "/empty")
     #expect(files.paths == [])
 
-    let observedChange = Mutex(false)
-    withObservationTracking {
+    let observedChange = KettuMutex(false)
+    withPerceptionTracking {
       _ = files.paths
       _ = files.folders
     } onChange: {

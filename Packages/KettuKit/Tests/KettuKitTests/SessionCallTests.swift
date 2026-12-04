@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -12,7 +11,7 @@ import Testing
 final class CallRecorder: HostChannel {
   private let results: [String: JSONValue]
   private let errors: [String: HostRequestError]
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ results: [String: JSONValue] = [:], errors: [String: HostRequestError] = [:]) {
     self.results = results

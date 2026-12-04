@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 @testable import KettuKit
 
@@ -11,10 +10,10 @@ final class MemoryTransport: Transport {
     var closed = false
   }
 
-  private let state = Mutex(State())
-  private let peer = Mutex<MemoryTransport?>(nil)
+  private let state = KettuMutex(State())
+  private let peer = KettuMutex<MemoryTransport?>(nil)
   /// While paused, a stream waiting for the transport to drain waits until `resume()`.
-  private let draining = Mutex<(paused: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
+  private let draining = KettuMutex<(paused: Bool, waiting: [CheckedContinuation<Void, Never>])>((false, []))
 
   func pause() { draining.withLock { $0.paused = true } }
 

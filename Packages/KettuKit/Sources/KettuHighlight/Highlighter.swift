@@ -1,6 +1,6 @@
 import Foundation
 import SwiftTreeSitter
-import Synchronization
+import os
 import TreeSitterBash
 import TreeSitterCSS
 import TreeSitterGo
@@ -73,7 +73,7 @@ public final class SyntaxHighlighter: Sendable {
   }
 
   // Queries are read once per language; a Query is immutable after it is built.
-  private let grammars = Mutex<[CodeLanguage: Grammar]>([:])
+  private let grammars = OSAllocatedUnfairLock(uncheckedState: [CodeLanguage: Grammar]())
 
   public init() {}
 
@@ -88,9 +88,9 @@ public final class SyntaxHighlighter: Sendable {
   }
 
   private func grammar(_ language: CodeLanguage) -> Grammar? {
-    if let cached = grammars.withLock({ $0[language] }) { return cached }
+    if let cached = grammars.withLockUnchecked({ $0[language] }) { return cached }
     guard let grammar = Self.load(language) else { return nil }
-    grammars.withLock { $0[language] = grammar }
+    grammars.withLockUnchecked { $0[language] = grammar }
     return grammar
   }
 

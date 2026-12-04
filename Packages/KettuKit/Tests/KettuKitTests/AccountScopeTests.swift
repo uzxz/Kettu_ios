@@ -1,19 +1,18 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
 
 /// How often a test's channel dialed the host.
 private final class Dials: Sendable {
-  let count = Mutex(0)
+  let count = KettuMutex(0)
   var value: Int { count.withLock { $0 } }
 }
 
 /// The account this device is signed in to, as a test changes it.
 private final class SignedIn: Sendable {
-  let value: Mutex<String?>
-  init(_ account: String?) { value = Mutex(account) }
+  let value: KettuMutex<String?>
+  init(_ account: String?) { value = KettuMutex(account) }
   func set(_ account: String?) { value.withLock { $0 = account } }
   var now: String? { value.withLock { $0 } }
   var read: @Sendable () -> String? { { [self] in self.now } }
@@ -486,10 +485,10 @@ extension Setup {
 
 /// Answers each request with the next of its results, as JSON text.
 private final class Answering: HostChannel {
-  let asked = Mutex<[(String, JSONValue)]>([])
-  private let results: Mutex<[String]>
+  let asked = KettuMutex<[(String, JSONValue)]>([])
+  private let results: KettuMutex<[String]>
 
-  init(_ results: [String]) { self.results = Mutex(results) }
+  init(_ results: [String]) { self.results = KettuMutex(results) }
 
   func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
     asked.withLock { $0.append((method, params)) }

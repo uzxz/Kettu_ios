@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import os
 
 /// Per-host relay route preference controlling how a host picks between owner-hosted and official
@@ -117,7 +116,7 @@ public final class KnownHostStore: Sendable {
   }
 
   public let file: URL
-  private let state: Mutex<[KnownHost]>
+  private let state: KettuMutex<[KnownHost]>
 
   /// `known-hosts.json` in the app's Application Support folder.
   public static var defaultFile: URL {
@@ -134,7 +133,7 @@ public final class KnownHostStore: Sendable {
         Logger.remote.error("known-hosts.json is invalid: \(error.localizedDescription)")
       }
     }
-    state = Mutex(hosts)
+    state = KettuMutex(hosts)
   }
 
   public var hosts: [KnownHost] { state.withLock { $0 } }

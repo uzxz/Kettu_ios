@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -103,10 +102,10 @@ private let samplePNG = Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 private let altPNG = Data([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0b])
 
 private final class SiteIconTestClock: Sendable {
-  private let current: Mutex<Date>
+  private let current: KettuMutex<Date>
 
   init(_ start: Date = Date(timeIntervalSince1970: 1_795_737_600)) {
-    self.current = Mutex(start)
+    self.current = KettuMutex(start)
   }
 
   var now: Date { current.withLock { $0 } }
@@ -117,7 +116,7 @@ private final class SiteIconTestClock: Sendable {
 }
 
 private final class SiteIconCallLog: Sendable {
-  private let urls = Mutex<[String]>([])
+  private let urls = KettuMutex<[String]>([])
 
   func append(_ url: URL) {
     urls.withLock { $0.append(url.absoluteString) }
@@ -149,7 +148,7 @@ private final class SiteIconStubURLProtocol: URLProtocol, @unchecked Sendable {
     case transportError
   }
 
-  static let handler = Mutex<(@Sendable (URL) -> ResponsePlan)?>(nil)
+  static let handler = KettuMutex<(@Sendable (URL) -> ResponsePlan)?>(nil)
 
   override class func canInit(with request: URLRequest) -> Bool { true }
 
@@ -267,7 +266,7 @@ private func siteIconScratchFolder() throws -> URL {
     defer { try? FileManager.default.removeItem(at: folder) }
     let clock = SiteIconTestClock()
     let log = SiteIconCallLog()
-    let rootAvailable = Mutex(false)
+    let rootAvailable = KettuMutex(false)
     let store = SiteIconStore(folder: folder, now: { clock.now }) { url in
       log.append(url)
       if rootAvailable.withLock({ $0 }) && url.absoluteString.contains("domain=noicon.com&") {
@@ -316,7 +315,7 @@ private func siteIconScratchFolder() throws -> URL {
     defer { try? FileManager.default.removeItem(at: folder) }
     let clock = SiteIconTestClock()
     let log = SiteIconCallLog()
-    let online = Mutex(false)
+    let online = KettuMutex(false)
     let store = SiteIconStore(folder: folder, now: { clock.now }) { url in
       log.append(url)
       if !online.withLock({ $0 }) { return .unreachable }
@@ -444,7 +443,7 @@ private func siteIconScratchFolder() throws -> URL {
   @Test func forgetsCachedMissesAndBackoffOnClear() async throws {
     let clock = SiteIconTestClock()
     let log = SiteIconCallLog()
-    let available = Mutex(false)
+    let available = KettuMutex(false)
     let store = SiteIconStore(folder: nil, now: { clock.now }) { url in
       log.append(url)
       if available.withLock({ $0 }) && url.absoluteString.contains("domain=notion.com&") {

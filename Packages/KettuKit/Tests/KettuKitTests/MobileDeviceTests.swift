@@ -1,6 +1,5 @@
 import CoreMedia
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -267,7 +266,7 @@ private let simulator: JSONValue = [
 
 private final class DeviceCallChannel: HostChannel {
   private let result: JSONValue
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ result: JSONValue = .null) {
     self.result = result

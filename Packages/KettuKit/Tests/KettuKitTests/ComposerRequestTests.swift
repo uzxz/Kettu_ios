@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -7,7 +6,7 @@ import Testing
 // The composer's calls as the host validates them (`src/shared/agent-host.ts`).
 
 private final class RecordingChannel: HostChannel {
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   var requests: [(method: String, params: JSONValue)] { asked.withLock { $0.map { ($0.0, $0.1) } } }
 

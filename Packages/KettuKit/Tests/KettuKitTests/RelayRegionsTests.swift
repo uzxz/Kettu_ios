@@ -1,7 +1,6 @@
 import CryptoKit
 import Foundation
 import Security
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -167,7 +166,7 @@ struct RegionVectors: Decodable {
   @Test func readsTheRelayTokenTheAccountServiceGives() async throws {
     let file = try #require(RegionVectors.file)
     let answer = try JSONEncoder().encode(file.relayToken.answer)
-    let asked = Mutex<URLRequest?>(nil)
+    let asked = KettuMutex<URLRequest?>(nil)
     let service = AccountService(
       base: URL(string: "https://www.kettu.test")!,
       fetch: { request in
@@ -360,13 +359,13 @@ private final class FakeRegionRelays: Sendable {
     var relayTokenLife: TimeInterval = 3600
   }
 
-  let state: Mutex<State>
-  let clock = Mutex(Date(timeIntervalSince1970: 1_763_200_000))
+  let state: KettuMutex<State>
+  let clock = KettuMutex(Date(timeIntervalSince1970: 1_763_200_000))
   let file: RegionVectors
 
   init(_ file: RegionVectors) {
     self.file = file
-    state = Mutex(State(list: file.regions.signed))
+    state = KettuMutex(State(list: file.regions.signed))
   }
 
   func service(
@@ -655,8 +654,8 @@ private final class FakeRegionRelays: Sendable {
     let tampered43 = try signList(serial: 43, with: wrongKey)
     let list44 = try signList(serial: 44, with: signingKey, extraRegion: true)
 
-    let mainDown = Mutex(false)
-    let mirrorCalls = Mutex<[(origin: String, pin: String?)]>([])
+    let mainDown = KettuMutex(false)
+    let mirrorCalls = KettuMutex<[(origin: String, pin: String?)]>([])
     let fileURL = FileManager.default.temporaryDirectory.appending(path: "kettu-mirror-\(UUID()).json")
     defer { try? FileManager.default.removeItem(at: fileURL) }
 
@@ -727,7 +726,7 @@ private final class FakeRegionRelays: Sendable {
   @Test func stopsProbingOwnRelayAfterHostRemoval() async throws {
     let file = try #require(RegionVectors.file)
     let ownOrigin = "https://removed-own.example.com"
-    let probed = Mutex<[String]>([])
+    let probed = KettuMutex<[String]>([])
     let service = RelayRegionService(
       main: file.regions.main,
       keys: file.keys,
@@ -946,8 +945,8 @@ private final class FakeRegionRelays: Sendable {
     try await waitFor { await service.snapshot.roundTrips.count == 3 }
 
     let loopback = DirectAddress(host: "127.0.0.1", port: 47123)
-    let directUp = Mutex(false)
-    let relayOn = Mutex(true)
+    let directUp = KettuMutex(false)
+    let relayOn = KettuMutex(true)
     let setup = await Setup(addresses: [loopback])
     let hostRelay = HostRelay(id: Relay.hostId(publicKey: Data(repeating: 21, count: 32)), urls: [main])
     let relays = FakeRelays()
@@ -1025,7 +1024,7 @@ private final class FakeRegionRelays: Sendable {
     try await waitFor { await service.snapshot.roundTrips.count == 3 }
 
     let loopback = DirectAddress(host: "127.0.0.1", port: 47123)
-    let directUp = Mutex(false)
+    let directUp = KettuMutex(false)
     let setup = await Setup(addresses: [loopback])
     let hostRelay = HostRelay(id: Relay.hostId(publicKey: Data(repeating: 22, count: 32)), urls: [main])
     let relays = FakeRelays()

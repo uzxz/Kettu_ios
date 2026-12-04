@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import Synchronization
 
 /// Where a secret of the device is kept.
 public protocol SecretStore: Sendable {
@@ -20,10 +19,10 @@ public struct KeychainError: Error, Hashable, Sendable {
 /// Generic passwords in the Keychain, readable only on this device and only after it was first
 /// unlocked, so they never leave it in a backup.
 public struct KeychainStore: SecretStore {
-  private static let discoveredGroups = Mutex<[String: String]>([:])
+  private static let discoveredGroups = KettuMutex<[String: String]>([:])
   /// Serializes one-time shared access-group discovery so concurrent extension renders never
   /// race on the transient Keychain probe item.
-  private static let discoveryLock = Mutex<Void>(())
+  private static let discoveryLock = KettuMutex<Void>(())
 
   public var service: String
   /// Explicit Keychain access group override (for example `<TeamID>.sh.kettu.ios`), when known.
@@ -271,7 +270,7 @@ public final class DeviceKeyStore: Sendable {
   private static let account = "device-key"
 
   private let store: any SecretStore
-  private let cached = Mutex<NoiseKeyPair?>(nil)
+  private let cached = KettuMutex<NoiseKeyPair?>(nil)
 
   public init(
     store: any SecretStore = KeychainStore(service: "sh.kettu.ios", sharedAccessGroupSuffix: "sh.kettu.ios")

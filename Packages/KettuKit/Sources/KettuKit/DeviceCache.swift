@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import os
 
 /// A host's lists as this device saved them while the host was connected.
@@ -140,7 +139,7 @@ public final class DeviceCache: Sendable {
   private let delay: TimeInterval
   private let longestWait: TimeInterval
   private let queue = DispatchQueue(label: "sh.kettu.device-cache", qos: .utility)
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
   /// The threads whose entries' sizes are kept.
   private static let sizedThreads = 4
 

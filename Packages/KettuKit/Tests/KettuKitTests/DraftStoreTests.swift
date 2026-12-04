@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -183,7 +182,7 @@ private let draft = SessionDraft(
 @Suite struct HeldAttachments {
   private final class Answering: HostChannel {
     let answer: JSONValue
-    private let calls = Mutex<[(String, JSONValue)]>([])
+    private let calls = KettuMutex<[(String, JSONValue)]>([])
 
     var asked: (String, JSONValue)? { calls.withLock { $0.last } }
 

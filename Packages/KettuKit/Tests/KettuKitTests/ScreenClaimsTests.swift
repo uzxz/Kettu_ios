@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -167,7 +166,7 @@ private final class ScreenTestChannel: HostChannel, Sendable {
     var openGate: CheckedContinuation<Void, Never>?
   }
 
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   var requests: [(method: String, params: JSONValue)] { state.withLock { $0.requests } }
 

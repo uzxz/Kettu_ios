@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -10,10 +9,10 @@ private final class DrivesStubChannel: HostChannel, Sendable {
     var response: JSONValue
   }
 
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   init(response: JSONValue) {
-    self.state = Mutex(State(response: response))
+    self.state = KettuMutex(State(response: response))
   }
 
   var requests: [(method: String, params: JSONValue)] {

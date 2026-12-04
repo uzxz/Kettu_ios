@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -268,9 +267,9 @@ final class FakeRelays: Sendable {
     var connects: [(origin: String, token: String?)] = []
   }
 
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
   /// How long what the host sends takes to reach the device, so a path through a relay is slower.
-  let latency = Mutex<Duration>(.zero)
+  let latency = KettuMutex<Duration>(.zero)
 
   func set(_ mode: Mode, for origin: String) { state.withLock { $0.modes[origin] = mode } }
   func online(_ id: String, account: String = "account-a", host: TestHost) {
@@ -330,7 +329,7 @@ final class FakeRelaySocket: RelaySocket {
   let url: URL
   private let mode: FakeRelays.Mode
   private let relays: FakeRelays
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   init(url: URL, mode: FakeRelays.Mode, relays: FakeRelays) {
     self.url = url
@@ -522,13 +521,13 @@ private func dial(
 private final class RelaySetup: Sendable {
   let base: Setup
   let relays = FakeRelays()
-  let tokens = Mutex<[String?]>(["token-a"])
-  let refusedTokens = Mutex<[String?]>([])
-  let directUp = Mutex(true)
+  let tokens = KettuMutex<[String?]>(["token-a"])
+  let refusedTokens = KettuMutex<[String?]>([])
+  let directUp = KettuMutex(true)
   /// Whether the relay is turned on on this device.
-  let relayOn = Mutex(true)
+  let relayOn = KettuMutex(true)
   /// The direct connections the device tried, answered or not.
-  let dials = Mutex(0)
+  let dials = KettuMutex(0)
   let hostRelay = HostRelay(id: Relay.hostId(publicKey: Data(repeating: 2, count: 32)), urls: [mainRelay])
 
   init(addresses: [DirectAddress] = []) async {

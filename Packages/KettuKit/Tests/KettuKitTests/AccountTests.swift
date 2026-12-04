@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -33,7 +32,7 @@ final class FakeAccountService: Sendable {
     var patchStatus: Int = 200
   }
 
-  let state = Mutex(State())
+  let state = KettuMutex(State())
   let base = URL(string: "https://www.kettu.test")!
 
   var service: AccountService {
@@ -235,7 +234,7 @@ private struct AccountSetup {
   @Test func opensTheWebsitesSignInWithPKCEAndKeepsTheSignIn() async throws {
     let setup = AccountSetup()
     let account = setup.account()
-    let opened = Mutex<URL?>(nil)
+    let opened = KettuMutex<URL?>(nil)
     let status = await account.signIn { url in
       opened.withLock { $0 = url }
       return setup.service.approve(url)
@@ -443,7 +442,7 @@ private struct AccountSetup {
     let account = KettuAccount(
       service: setup.service.service, store: AccountStore(store: setup.secrets), client: info, language: { "en" })
 
-    let opened = Mutex<URL?>(nil)
+    let opened = KettuMutex<URL?>(nil)
     _ = await account.signIn { url in
       opened.withLock { $0 = url }
       return setup.service.approve(url)

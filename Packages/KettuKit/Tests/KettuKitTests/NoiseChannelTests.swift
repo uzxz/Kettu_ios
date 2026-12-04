@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -76,7 +75,7 @@ func patternBytes(_ length: Int) -> Data {
 }
 
 final class TestClock: Sendable {
-  private let value = Mutex(Date(timeIntervalSince1970: 0))
+  private let value = KettuMutex(Date(timeIntervalSince1970: 0))
   var now: Date { value.withLock { $0 } }
   func set(_ date: Date) { value.withLock { $0 = date } }
 }

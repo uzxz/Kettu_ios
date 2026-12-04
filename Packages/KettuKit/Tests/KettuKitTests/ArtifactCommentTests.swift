@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -10,7 +9,7 @@ import Testing
 // published page's access.
 
 private final class RecordingChannel: HostChannel {
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   var requests: [(method: String, params: JSONValue)] { asked.withLock { $0.map { ($0.0, $0.1) } } }
 

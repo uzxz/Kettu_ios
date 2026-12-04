@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Perception
 
 extension QueuedPrompt {
   /// 判断该队列条目是否为可立即发送（Send now / steer）的消息。
@@ -554,7 +554,7 @@ public struct ComposerControlsState: Equatable, Sendable {
 /// 协调单会话内队列消息的“立即发送（`sessions.sendNow`）”请求：
 /// - 保证同一会话同一时刻仅允许一个 `sessions.sendNow` 请求在途，拦截双击或并发点击；
 /// - 失败时不删除或篡改队列内容，将错误交给调用方展示并释放锁定以便重试。
-@Observable
+@Perceptible
 @MainActor
 public final class QueueSendNowCoordinator {
   /// 当前在途发送的队列条目 ID；无在途请求时为 nil。

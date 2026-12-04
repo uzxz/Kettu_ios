@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -353,8 +352,8 @@ private struct PairingSetup {
 }
 
 private final class Flag: Sendable {
-  private let value = Mutex(0)
-  private let codes = Mutex<[String]>([])
+  private let value = KettuMutex(0)
+  private let codes = KettuMutex<[String]>([])
   func raise(_ code: String = "") {
     value.withLock { $0 += 1 }
     if !code.isEmpty { codes.withLock { $0.append(code) } }

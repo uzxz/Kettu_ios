@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -156,7 +155,7 @@ struct DiscoveryVectors: Decodable {
   @Test func asksEachRelayWithTheTokenAndKeepsEachHostOnce() async {
     let other = Data(repeating: 2, count: 32)
     let otherId = Relay.hostId(publicKey: other)
-    let asked = Mutex<[String]>([])
+    let asked = KettuMutex<[String]>([])
     let result = await Discovery.accountHosts(
       relays: ["https://relay.kettu.sh", "https://hk.relay.kettu.sh"], token: "t0ken",
       paired: [Data(repeating: 9, count: 32)]
@@ -237,7 +236,7 @@ struct DiscoveryVectors: Decodable {
     let secondKey = Data(repeating: 6, count: 32)
     let secondId = Relay.hostId(publicKey: secondKey)
 
-    let queried = Mutex<[(origin: String, pin: String?, path: String)]>([])
+    let queried = KettuMutex<[(origin: String, pin: String?, path: String)]>([])
     let result = await Discovery.accountHosts(
       endpoints: [
         RelayEndpoint(origin: shOrigin, pin: pin),
@@ -279,9 +278,9 @@ private final class DiscoveringHost: Sendable {
   enum Owner { case add, reject, otherAccount }
 
   let key = NoiseKeyPair()
-  let received = Mutex<[JSONValue]>([])
-  let code = Mutex<String?>(nil)
-  let transcript = Mutex<DiscoveryTranscript?>(nil)
+  let received = KettuMutex<[JSONValue]>([])
+  let code = KettuMutex<String?>(nil)
+  let transcript = KettuMutex<DiscoveryTranscript?>(nil)
   /// The account its welcome names.
   let account: String?
 
@@ -449,7 +448,7 @@ private final class DiscoveringHost: Sendable {
     let shPin = "7Qz6PEGkgW7AcobLNBV0C_MRWkTuvLVc_91gw6MpokI"
     let hostKey = NoiseKeyPair()
     let relayId = Relay.hostId(publicKey: hostKey.publicKey)
-    let opened = Mutex<[(url: String, pin: String?)]>([])
+    let opened = KettuMutex<[(url: String, pin: String?)]>([])
     let access = RemoteChannel.RelayAccess(
       main: "https://relay.kettu.sh",
       token: { _ in "kr1.tok" },
@@ -485,7 +484,7 @@ private final class DiscoveringHost: Sendable {
 
 private final class AskedChannel: HostChannel {
   private let results: [String: JSONValue]
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ results: [String: JSONValue] = [:]) {
     self.results = results

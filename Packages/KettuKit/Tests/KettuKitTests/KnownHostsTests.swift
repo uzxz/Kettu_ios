@@ -1,12 +1,11 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
 
 final class MemorySecrets: SecretStore {
-  let secrets = Mutex<[String: Data]>([:])
-  let adds = Mutex(0)
+  let secrets = KettuMutex<[String: Data]>([:])
+  let adds = KettuMutex(0)
 
   func read(account: String) throws -> Data? { secrets.withLock { $0[account] } }
 

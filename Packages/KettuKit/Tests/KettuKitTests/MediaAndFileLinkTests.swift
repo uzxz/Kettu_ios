@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -279,7 +278,7 @@ struct MediaAndFileLinkTests {
   // MARK: - MediaRead RPC decoding & candidate fallback
 
   private final class MediaStubChannel: HostChannel, @unchecked Sendable {
-    private let requestedPaths = Mutex<[String]>([])
+    private let requestedPaths = KettuMutex<[String]>([])
     private let responder: @Sendable (String) -> JSONValue
 
     init(responder: @escaping @Sendable (String) -> JSONValue) {
@@ -404,7 +403,7 @@ struct MediaAndFileLinkTests {
     let chunk = Data(repeating: 0xAB, count: 16)
 
     final class RangeChannel: HostChannel, @unchecked Sendable {
-      private let requested = Mutex<[(path: String, offset: Int?, length: Int?)]>([])
+      private let requested = KettuMutex<[(path: String, offset: Int?, length: Int?)]>([])
       private let responder: @Sendable (String, Int?, Int?) -> JSONValue
 
       init(responder: @escaping @Sendable (String, Int?, Int?) -> JSONValue) {
@@ -574,7 +573,7 @@ struct MediaAndFileLinkTests {
     #expect(clickedGone.items[clickedGone.index] == "demo-clip-zh.mp4")
 
     // 验证并发限流探测：10 个目标限制并发为 3，峰值并发不得超过 3，且 unknown 不会误判为 gone。
-    let state = Mutex<(active: Int, peak: Int, gone: [Int])>((0, 0, []))
+    let state = KettuMutex<(active: Int, peak: Int, gone: [Int])>((0, 0, []))
     await MediaViewerOrder.probeAvailability(
       items: Array(0..<10),
       maxConcurrency: 3,

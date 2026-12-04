@@ -1,5 +1,5 @@
 import Foundation
-import Observation
+import Perception
 
 /// A file or folder the mention list offers, by its path in the session's folder.
 public struct MentionRow: Identifiable, Hashable, Sendable {
@@ -50,32 +50,32 @@ public struct MentionRefreshPolicy: Hashable, Sendable {
 /// The session folder's files, listed again each time a mention starts, so files made since show.
 /// Empty results are never cached as final for an active mention: query edits, host updates, and
 /// gentle backed-off retries re-check until files appear or the mention ends.
-@Observable
+@Perceptible
 @MainActor
 public final class MentionFiles {
   public private(set) var paths: [String]?
   public private(set) var folders: [String] = []
   /// Cached path set so keystrokes do not rebuild a `Set` over large repos on the main thread.
-  @ObservationIgnored private var pathSet: Set<String> = []
+  @PerceptionIgnored private var pathSet: Set<String> = []
   /// The folder for the currently active `@` mention, or nil once forgotten.
-  @ObservationIgnored private var activeFolder: String?
+  @PerceptionIgnored private var activeFolder: String?
   /// The folder whose paths are currently stored in `paths`.
-  @ObservationIgnored private var loadedFolder: String?
+  @PerceptionIgnored private var loadedFolder: String?
   /// The folder with a cached non-empty list for the active mention; empty results are not cached here.
-  @ObservationIgnored private var cachedNonEmptyFolder: String?
+  @PerceptionIgnored private var cachedNonEmptyFolder: String?
   /// Token of the in-flight request, if any, so concurrent triggers coalesce without blocking a new mention.
-  @ObservationIgnored private var inFlightToken: UInt64?
+  @PerceptionIgnored private var inFlightToken: UInt64?
   /// A forced refresh arrived while a request for the same mention was already in flight.
-  @ObservationIgnored private var pendingForceRefresh = false
+  @PerceptionIgnored private var pendingForceRefresh = false
   /// When the last fetch attempt completed for the active mention, for retry throttling.
-  @ObservationIgnored private var lastAttemptAt: ContinuousClock.Instant?
+  @PerceptionIgnored private var lastAttemptAt: ContinuousClock.Instant?
   /// Incremented whenever a mention ends or switches folders so stale answers are ignored.
-  @ObservationIgnored private var generation: UInt64 = 0
-  @ObservationIgnored private var queryTask: Task<Void, Never>?
+  @PerceptionIgnored private var generation: UInt64 = 0
+  @PerceptionIgnored private var queryTask: Task<Void, Never>?
 
-  @ObservationIgnored private let policy: MentionRefreshPolicy
-  @ObservationIgnored private let now: @MainActor () -> ContinuousClock.Instant
-  @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
+  @PerceptionIgnored private let policy: MentionRefreshPolicy
+  @PerceptionIgnored private let now: @MainActor () -> ContinuousClock.Instant
+  @PerceptionIgnored private let sleep: @Sendable (Duration) async throws -> Void
 
   public init(
     policy: MentionRefreshPolicy = .default,

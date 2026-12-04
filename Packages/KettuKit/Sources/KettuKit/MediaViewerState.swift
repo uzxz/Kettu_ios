@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// 支持候选路径回退并缓存命中路径的分片媒体读取器。
 /// 视频流与大文件导出会连续发起多次字节范围 `media.read`，缓存首次成功命中的候选路径可避免每个分片重复试探失败候选。
@@ -9,7 +8,7 @@ public final class MediaRangeReader: Sendable {
   private let path: String
   private let sessionId: String?
   private let candidateCount: Int
-  private let resolved = Mutex<String?>(nil)
+  private let resolved = KettuMutex<String?>(nil)
 
   public init(client: HostClient, projectPath: String, path: String, sessionId: String? = nil) {
     self.client = client

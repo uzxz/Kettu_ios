@@ -5,13 +5,14 @@ let package = Package(
   name: "KettuKit",
   defaultLocalization: "en",
   // macOS only so `swift test` runs on the host; the app is iOS only.
-  platforms: [.iOS(.v18), .macOS(.v15)],
+  platforms: [.iOS(.v16), .macOS(.v15)],
   products: [
     .library(name: "KettuKit", targets: ["KettuKit"]),
     .library(name: "KettuHighlight", targets: ["KettuHighlight"]),
     .library(name: "KettuTerminal", targets: ["KettuTerminal"]),
   ],
   dependencies: [
+    .package(url: "https://github.com/pointfreeco/swift-perception", from: "2.0.12"),
     // 1.19 and later run a build plugin on the library, which Xcode and CI would have to trust.
     .package(url: "https://github.com/migueldeicaza/SwiftTerm", exact: "1.18.0"),
     .package(url: "https://github.com/ChimeHQ/SwiftTreeSitter", exact: "0.25.0"),
@@ -31,7 +32,12 @@ let package = Package(
     .package(url: "https://github.com/tree-sitter/tree-sitter-html", exact: "0.23.2"),
   ],
   targets: [
-    .target(name: "KettuKit", resources: [.process("Resources")]),
+    .target(
+      name: "KettuKit",
+      dependencies: [
+        .product(name: "Perception", package: "swift-perception")
+      ],
+      resources: [.process("Resources")]),
     .target(
       name: "KettuHighlight",
       dependencies: [
@@ -52,6 +58,12 @@ let package = Package(
       name: "KettuTerminal",
       dependencies: [.product(name: "SwiftTerm", package: "SwiftTerm", condition: .when(platforms: [.iOS]))]),
     .testTarget(
-      name: "KettuKitTests", dependencies: ["KettuKit", "KettuHighlight"], resources: [.copy("Resources")]),
+      name: "KettuKitTests",
+      dependencies: [
+        "KettuKit",
+        "KettuHighlight",
+        .product(name: "Perception", package: "swift-perception"),
+      ],
+      resources: [.copy("Resources")]),
   ]
 )

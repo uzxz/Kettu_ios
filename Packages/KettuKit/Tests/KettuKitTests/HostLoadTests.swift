@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -10,7 +9,7 @@ import Testing
 /// Answers each request with the result given for its method, and keeps what was asked.
 private final class LoadChannel: HostChannel {
   private let results: [String: JSONValue]
-  private let asked = Mutex<[(String, JSONValue)]>([])
+  private let asked = KettuMutex<[(String, JSONValue)]>([])
 
   init(_ results: [String: JSONValue] = [:]) {
     self.results = results

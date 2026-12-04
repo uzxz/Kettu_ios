@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import os
 
 /// Per-host cache and in-flight request coalescer for artifact lists, version metadata, and
@@ -212,7 +211,7 @@ public final class ArtifactCache: Sendable {
   public let limits: Limits
   public let diskFolder: URL?
   private let now: @Sendable () -> Date
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
   private let diskQueue = DispatchQueue(label: "sh.kettu.artifact-cache", qos: .utility)
 
   public init(
@@ -223,7 +222,7 @@ public final class ArtifactCache: Sendable {
     self.limits = limits
     self.diskFolder = diskFolder
     self.now = now
-    state = Mutex(State(limits: limits))
+    state = KettuMutex(State(limits: limits))
   }
 
   // MARK: Lists

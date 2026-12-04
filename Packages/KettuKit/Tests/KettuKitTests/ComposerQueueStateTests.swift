@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -13,7 +12,7 @@ private final class ControlledSendNowChannel: HostChannel, Sendable {
     var nextError: (any Error)?
   }
 
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   init(holdRequests: Bool = false, nextError: (any Error)? = nil) {
     state.withLock {

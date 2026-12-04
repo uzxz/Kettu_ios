@@ -32,7 +32,7 @@ public enum AttachmentFile {
   public static func mimeType(_ data: Data, name: String) -> String {
     let named = UTType(filenameExtension: (name as NSString).pathExtension)?.preferredMIMEType
     let isText = { (type: String) in type.hasPrefix("text/") || textTypes.contains(type) }
-    if !data.contains(0), String(validating: data, as: UTF8.self) != nil {
+    if !data.contains(0), String(data: data, encoding: .utf8) != nil {
       return named.flatMap { isText($0) ? $0 : nil } ?? "text/plain"
     }
     // The host would read bytes sent as a text type as text.
