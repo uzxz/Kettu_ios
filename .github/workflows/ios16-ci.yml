@@ -1,0 +1,120 @@
+name: iOS 16 CI
+
+on:
+  push:
+    branches:
+      - ios16_dev
+  workflow_dispatch:
+    inputs:
+      build_ipa:
+        description: 'Build unsigned & sideload .ipa'
+        required: false
+        type: boolean
+        default: true
+      configuration:
+        description: 'Build configuration'
+        required: false
+        type: choice
+        default: Release
+        options:
+          - Release
+          - Debug
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios16-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kettukit-tests:
+    name: KettuKit Tests
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Show toolchain versions
+        run: xcodebuild -version && swift --version
+
+      - name: Run KettuKit unit tests
+        run: swift test --package-path Packages/KettuKit --no-parallel
+
+  ios-build-ipa:
+    name: Build Unsigned & Sideload IPA
+    runs-on: macos-26
+    needs: kettukit-tests
+    timeout-minutes: 45
+    if: github.event_name == 'workflow_dispatch' && inputs.build_ipa
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Show toolchain versions
+        run: xcodebuild -version && swift --version
+
+      # SwiftTerm ships a Metal shader, and Xcode 26 and later install the Metal toolchain separately.
+      - name: Install Metal toolchain
+        run: >-
+          xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'
+          || xcodebuild -downloadComponent MetalToolchain
+
+      - name: Build unsigned iOS app
+        env:
+          CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project Kettu.xcodeproj \
+            -scheme Kettu \
+            -configuration "$CONFIGURATION" \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -skipMacroValidation \
+            -skipPackagePluginValidation \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="" \
+            build
+
+      - name: Package unsigned and sideload IPAs
+        env:
+          CONFIGURATION: ${{ inputs.configuration || 'Release' }}
+        run: |
+          set -euo pipefail
+          app_path="$RUNNER_TEMP/DerivedData/Build/Products/${CONFIGURATION}-iphoneos/Kettu.app"
+          if [ ! -d "$app_path" ]; then
+            echo "::error::Built app bundle not found at $app_path"
+            exit 1
+          fi
+
+          out_dir="$RUNNER_TEMP/ipa-artifacts"
+          unsigned_work="$RUNNER_TEMP/ipa-unsigned"
+          sideload_work="$RUNNER_TEMP/ipa-sideload"
+          rm -rf "$out_dir" "$unsigned_work" "$sideload_work"
+          mkdir -p "$out_dir" "$unsigned_work/Payload" "$sideload_work/Payload"
+
+          # Full unsigned IPA (intact PlugIns for TrollStore or developer re-signing).
+          cp -a "$app_path" "$unsigned_work/Payload/Kettu.app"
+          (cd "$unsigned_work" && zip -qry "$out_dir/Kettu-iOS16-unsigned.ipa" Payload)
+
+          # Sideload IPA (PlugIns removed to avoid free Apple ID extension/entitlement limits).
+          cp -a "$app_path" "$sideload_work/Payload/Kettu.app"
+          rm -rf "$sideload_work/Payload/Kettu.app/PlugIns"
+          (cd "$sideload_work" && zip -qry "$out_dir/Kettu-iOS16-sideload.ipa" Payload)
+
+          ls -lh "$out_dir"
+
+      - name: Upload IPA artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Kettu-iOS16-IPA-${{ inputs.configuration || 'Release' }}
+          path: |
+            ${{ runner.temp }}/ipa-artifacts/Kettu-iOS16-unsigned.ipa
+            ${{ runner.temp }}/ipa-artifacts/Kettu-iOS16-sideload.ipa
+          retention-days: 14
+          if-no-files-found: error
