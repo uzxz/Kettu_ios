@@ -22,3 +22,49 @@ extension Image {
     }
   }
 }
+
+extension Label where Title == Text, Icon == Image {
+  /// iOS 16.4+ 兼容的 `Label(_:image:)` 替代，避免调用 iOS 17+ 专属的 `ImageResource` 构造器。
+  init(_ titleKey: LocalizedStringKey, icon: ImageResource) {
+    self.init {
+      Text(titleKey)
+    } icon: {
+      Image(icon: icon)
+    }
+  }
+
+  /// iOS 16.4+ 兼容的字符串标题 `Label` 构造器。
+  init<S: StringProtocol>(_ title: S, icon: ImageResource) {
+    self.init {
+      Text(title)
+    } icon: {
+      Image(icon: icon)
+    }
+  }
+}
+
+extension Button where Label == SwiftUI.Label<Text, Image> {
+  /// iOS 16.4+ 兼容的 `Button(_:image:role:action:)` 替代，避免调用 iOS 17+ 专属构造器。
+  init(
+    _ titleKey: LocalizedStringKey,
+    icon: ImageResource,
+    role: ButtonRole? = nil,
+    action: @escaping () -> Void
+  ) {
+    self.init(role: role, action: action) {
+      SwiftUI.Label(titleKey, icon: icon)
+    }
+  }
+
+  /// iOS 16.4+ 兼容的字符串标题 `Button` 构造器。
+  init<S: StringProtocol>(
+    _ title: S,
+    icon: ImageResource,
+    role: ButtonRole? = nil,
+    action: @escaping () -> Void
+  ) {
+    self.init(role: role, action: action) {
+      SwiftUI.Label(title, icon: icon)
+    }
+  }
+}

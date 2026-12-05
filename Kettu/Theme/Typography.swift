@@ -1,6 +1,6 @@
 import CoreText
 import SwiftUI
-import Synchronization
+import KettuKit
 import UIKit
 
 /// The kit's type: the system font everywhere, SF Mono for code, paths and commands, and Source
@@ -43,7 +43,7 @@ enum Typography {
 
   /// Fonts scaled at the text size now, which views ask for on every draw; emptied when the text
   /// size changes.
-  nonisolated private static let scaledFonts = Mutex<[FontKey: ScaledFont]>([:])
+  nonisolated private static let scaledFonts = KettuMutex<[FontKey: ScaledFont]>([:])
 
   private static func scaledFont(
     _ size: CGFloat, _ weight: UIFont.Weight, mono: Bool = false, like style: UIFont.TextStyle,

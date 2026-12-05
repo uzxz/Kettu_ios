@@ -27,6 +27,7 @@ extension EnvironmentValues {
   @Entry var formWideIcons = false
 }
 
+@available(iOS 18.0, *)
 extension ContainerValues {
   @Entry var formBare = false
   @Entry var formRowInsets: EdgeInsets?
@@ -40,7 +41,17 @@ struct FormFootnoteMark<Content: View>: View {
   @ViewBuilder var content: Content
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) { content }.containerValue(\.formFootnote, true)
+    if #available(iOS 18.0, *) {
+      VStack(alignment: .leading, spacing: 4) { content }.containerValue(\.formFootnote, true)
+    } else {
+      VStack(alignment: .leading, spacing: 4) { content }
+        .font(Typography.scaled(13, relativeTo: .footnote))
+        .foregroundStyle(Palette.ink3)
+        .lineSpacing(2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+    }
   }
 }
 
@@ -99,23 +110,43 @@ extension View {
       .environment(\.formWideIcons, wideIcons)
   }
 
+  /// Marks a row as breaking out of the form card on iOS 18+ without requiring iOS 18 at call sites.
+  @ViewBuilder
+  func formBareFlag() -> some View {
+    if #available(iOS 18.0, *) {
+      containerValue(\.formBare, true)
+    } else {
+      self
+    }
+  }
+
   /// A row drawn on the page itself, such as a page's centered head, within the cards' margins.
   func formBareRow() -> some View {
     frame(maxWidth: .infinity)
       .listRowBackground(Color.clear)
       .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
       .listRowSeparator(.hidden)
-      .containerValue(\.formBare, true)
+      .formBareFlag()
   }
 
   /// A form row's own padding inside its card, in place of the density's.
+  @ViewBuilder
   func formRowInsets(_ insets: EdgeInsets) -> some View {
-    containerValue(\.formRowInsets, insets)
+    if #available(iOS 18.0, *) {
+      containerValue(\.formRowInsets, insets)
+    } else {
+      listRowInsets(insets)
+    }
   }
 
   /// A form row's own ground inside its card, such as a tinted warning.
+  @ViewBuilder
   func formRowFill(_ fill: Color) -> some View {
-    containerValue(\.formRowFill, fill)
+    if #available(iOS 18.0, *) {
+      containerValue(\.formRowFill, fill)
+    } else {
+      listRowBackground(fill)
+    }
   }
 }
 
@@ -129,26 +160,40 @@ struct DeskFormStyle: FormStyle {
 
 private struct DeskFormList<Content: View>: View {
   let content: Content
+  @Environment(\.formDensity) private var density
 
   var body: some View {
-    List {
-      Group(sections: content) { sections in
-        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-          if section.header.isEmpty {
-            Color.clear.frame(height: index == 0 ? 10 : 22).formPlainRow(EdgeInsets())
-          } else {
-            FormSectionLabel { section.header }
-          }
-          FormCard(rows: section.content)
-          if !section.footer.isEmpty {
-            FormFootnote { section.footer }
+    if #available(iOS 18.0, *) {
+      List {
+        Group(sections: content) { sections in
+          ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+            if section.header.isEmpty {
+              Color.clear.frame(height: index == 0 ? 10 : 22).formPlainRow(EdgeInsets())
+            } else {
+              FormSectionLabel { section.header }
+            }
+            FormCard(rows: section.content)
+            if !section.footer.isEmpty {
+              FormFootnote { section.footer }
+            }
           }
         }
       }
+      .listStyle(.plain)
+      .environment(\.defaultMinListRowHeight, 1)
+      .kettuContentMargins(.bottom, 28, for: .scrollContent)
+    } else {
+      List {
+        content
+          .font(density.font)
+          .listRowBackground(Palette.card)
+          .listRowSeparatorTint(Palette.line)
+      }
+      .listStyle(.insetGrouped)
+      .scrollContentBackground(.hidden)
+      .environment(\.defaultMinListRowHeight, density.minHeight)
+      .kettuContentMargins(.bottom, 28, for: .scrollContent)
     }
-    .listStyle(.plain)
-    .environment(\.defaultMinListRowHeight, 1)
-    .contentMargins(.bottom, 28, for: .scrollContent)
   }
 }
 
@@ -182,6 +227,7 @@ private struct FormFootnote<Content: View>: View {
 }
 
 /// A section's rows on one card; a bare row breaks the card around it.
+@available(iOS 18.0, *)
 private struct FormCard: View {
   let rows: SubviewsCollection
   @Environment(\.formDensity) private var density
@@ -215,6 +261,7 @@ private struct FormCard: View {
   }
 }
 
+@available(iOS 18.0, *)
 extension FormCard {
   fileprivate static func breaks(_ row: Subview) -> Bool {
     row.containerValues.formBare || row.containerValues.formFootnote

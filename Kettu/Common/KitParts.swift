@@ -267,8 +267,8 @@ struct Segmented<Value: Hashable>: View {
         RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.subtle)
       }
     }
-    .animation(.snappy(duration: 0.22), value: selection)
-    .sensoryFeedback(.selection, trigger: selection)
+    .animation(.kettuSnappy(duration: 0.22), value: selection)
+    .kettuSensoryFeedback(.selection, trigger: selection)
     // One element around the segments, so a label the caller gives names the control once instead
     // of being read on every segment.
     .accessibilityElement(children: .contain)
@@ -365,6 +365,7 @@ struct SearchField: View {
   }
 }
 
+@available(iOS 17.0, *)
 extension ContentUnavailableView where Label == SwiftUI.Label<Text, Image>, Description == Text?, Actions == EmptyView {
   /// An empty or failed state led by a kit icon.
   init(_ title: LocalizedStringKey, image: ImageResource, description: Text? = nil) {

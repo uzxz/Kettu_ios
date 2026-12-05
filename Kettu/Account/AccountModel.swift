@@ -2,14 +2,13 @@ import AuthenticationServices
 import KettuKit
 import Observation
 import SwiftUI
-import Synchronization
 import os
 
 /// The signed-in account's id, which every connection's hello names, readable off the main thread.
 nonisolated final class SignedInAccountId: Sendable {
-  private let id: Mutex<String?>
+  private let id: KettuMutex<String?>
 
-  init(_ id: String?) { self.id = Mutex(id) }
+  init(_ id: String?) { self.id = KettuMutex(id) }
 
   var value: String? { id.withLock { $0 } }
   func set(_ value: String?) { id.withLock { $0 = value } }

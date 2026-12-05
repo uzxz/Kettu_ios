@@ -59,10 +59,10 @@ struct SoftSwitch: View {
           }
           .onEnded { _ in release() }
       )
-      .onChange(of: touching) {
+      .kettuOnChange(of: touching) {
         if !touching && pressed { settle(on) }
       }
-      .sensoryFeedback(.selection, trigger: flips)
+      .kettuSensoryFeedback(.selection, trigger: flips)
   }
 
   private func release() {
@@ -80,25 +80,62 @@ struct SoftSwitch: View {
   }
 }
 
+extension EnvironmentValues {
+  /// iOS 16/17 兼容的隐藏标签标记，配合 `kettuLabelsHidden()` 使用。
+  @Entry var kettuLabelsHidden = false
+}
+
+extension View {
+  /// 同时应用系统 `.kettuLabelsHidden()` 并同步设置 `kettuLabelsHidden`，兼容 iOS 16/17 自定义 `SoftToggleStyle`。
+  func kettuLabelsHidden() -> some View {
+    labelsHidden().environment(\.kettuLabelsHidden, true)
+  }
+}
+
 /// `SoftSwitch` for every `Toggle`: the label, then the switch at the end of the row. With
 /// `labelsHidden()` it is the switch alone, its label left for VoiceOver.
 struct SoftToggleStyle: ToggleStyle {
-  @Environment(\.labelsVisibility) private var labelsVisibility
+  @Environment(\.kettuLabelsHidden) private var legacyLabelsHidden
 
+  @ViewBuilder
   func makeBody(configuration: Configuration) -> some View {
-    if labelsVisibility == .hidden {
-      control(configuration)
+    if #available(iOS 18.0, *) {
+      IOS18SoftToggleBody(configuration: configuration)
+    } else if legacyLabelsHidden {
+      SoftToggleControl(configuration: configuration)
     } else {
       // Not LabeledContent: in a form it stacks the switch under a label that is wide.
       HStack(spacing: 12) {
         configuration.label
         Spacer(minLength: 0)
-        control(configuration)
+        SoftToggleControl(configuration: configuration)
       }
     }
   }
+}
 
-  private func control(_ configuration: Configuration) -> some View {
+@available(iOS 18.0, *)
+private struct IOS18SoftToggleBody: View {
+  let configuration: ToggleStyleConfiguration
+  @Environment(\.labelsVisibility) private var labelsVisibility
+
+  var body: some View {
+    if labelsVisibility == .hidden {
+      SoftToggleControl(configuration: configuration)
+    } else {
+      HStack(spacing: 12) {
+        configuration.label
+        Spacer(minLength: 0)
+        SoftToggleControl(configuration: configuration)
+      }
+    }
+  }
+}
+
+private struct SoftToggleControl: View {
+  let configuration: ToggleStyleConfiguration
+
+  var body: some View {
     SoftSwitch(on: configuration.$isOn)
       .accessibilityRepresentation {
         Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
