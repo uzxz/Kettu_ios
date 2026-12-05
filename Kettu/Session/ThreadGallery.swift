@@ -58,7 +58,7 @@
             .padding(.vertical, 12)
           }
         }
-        .environment(\.appModel, app)
+        .kettuAppEnvironment(app)
         .background(Palette.app.ignoresSafeArea())
         .onAppear {
           guard let summary = try? JSONDecoder().decode(SessionSummary.self, from: Data(Self.startedSummary.utf8))

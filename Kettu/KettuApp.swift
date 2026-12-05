@@ -24,7 +24,7 @@ struct KettuApp: App {
         if UserDefaults.standard.string(forKey: "KettuGallery") == "requests" {
           RequestGallery().preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.string(forKey: "KettuGallery") == "mcp" {
-          McpGallery().environment(\.appModel, app).preferredColorScheme(appearance.colorScheme)
+          McpGallery().kettuAppEnvironment(app).preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.string(forKey: "KettuGallery") == "thread" {
           ThreadGallery().preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.bool(forKey: "KettuGallery") {
@@ -41,7 +41,7 @@ struct KettuApp: App {
   private var root: some View {
     RootView()
       .modifier(LanguageStage())
-      .environment(\.appModel, app)
+      .kettuAppEnvironment(app)
       .preferredColorScheme(appearance.colorScheme)
       .toggleStyle(.soft)
       .tint(Palette.control)
