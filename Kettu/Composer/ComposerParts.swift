@@ -151,12 +151,22 @@ private final class ShimmerLightView: UIView {
     band.endPoint = CGPoint(x: 1, y: 0.5)
     layer.addSublayer(band)
     paint()
-    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ShimmerLightView, _: UITraitCollection) in
-      view.paint()
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ShimmerLightView, _: UITraitCollection) in
+        view.paint()
+      }
     }
   }
 
   required init?(coder: NSCoder) { nil }
+
+  @available(iOS, deprecated: 17.0)
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+      paint()
+    }
+  }
 
   private func paint() {
     let light = UIColor(hex: traitCollection.userInterfaceStyle == .dark ? 0xFAF5FF : 0xE9D5FF)

@@ -170,7 +170,7 @@ struct TrendCard: View {
     let stubSet = Set(stubs)
     let pointIndices = Set(points.map(\.index))
     let empty = bars.indices.filter { !stubSet.contains($0) && !pointIndices.contains($0) }
-    return Chart {
+    let baseChart = Chart {
       TrendMarks(points: points, stubs: stubs, stub: top * 0.015, gap: top * 0.008, stubColor: Palette.subtle)
     }
     .chartXScale(domain: -0.5...(Double(max(bars.count, 1)) - 0.5))
@@ -178,31 +178,69 @@ struct TrendCard: View {
     .chartYAxis { UsageScale.axis(top: top, kind: kind, line: Palette.line, ink: Palette.ink3) }
     .chartXAxis { TrendAxes.x(labels, ink: Palette.ink3) }
     .chartLegend(.hidden)
-    .chartXSelection(
-      value: Binding<Double?>(
-        get: { picked.map(Double.init) },
-        set: { value in
-          guard let value, value.isFinite, !bars.isEmpty else { return }
-          let index = GeometrySafety.safeInt(value, in: 0...(bars.count - 1))
-          pick(index, bars: bars, skip: stubs + empty, toggles: false)
-        })
-    )
-    // A tap picks a bar, or clears the pick on it or off the bars; a press and drag moves along
-    // them without taking the page's scroll.
-    .chartGesture { proxy in
-      SpatialTapGesture()
-        .onEnded { tap in
-          guard let value: Double = proxy.value(atX: tap.location.x), value.isFinite else { return }
-          guard !bars.isEmpty else { return }
-          let index = GeometrySafety.safeInt(value, in: 0...(bars.count - 1))
-          pick(index, bars: bars, skip: stubs + empty, toggles: true)
-        }
-        .exclusively(
-          before: LongPressGesture(minimumDuration: 0.25)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .onChanged { value in
-              if case .second(true, let drag?) = value { proxy.selectXValue(at: drag.location.x) }
-            })
+
+    return Group {
+      if #available(iOS 17.0, *) {
+        baseChart
+          .chartXSelection(
+            value: Binding<Double?>(
+              get: { picked.map(Double.init) },
+              set: { value in
+                guard let value, value.isFinite, !bars.isEmpty else { return }
+                let index = GeometrySafety.safeInt(value, in: 0...(bars.count - 1))
+                pick(index, bars: bars, skip: stubs + empty, toggles: false)
+              })
+          )
+          // A tap picks a bar, or clears the pick on it or off the bars; a press and drag moves along
+          // them without taking the page's scroll.
+          .chartGesture { proxy in
+            SpatialTapGesture()
+              .onEnded { tap in
+                guard let value: Double = proxy.value(atX: tap.location.x), value.isFinite else { return }
+                guard !bars.isEmpty else { return }
+                let index = GeometrySafety.safeInt(value, in: 0...(bars.count - 1))
+                pick(index, bars: bars, skip: stubs + empty, toggles: true)
+              }
+              .exclusively(
+                before: LongPressGesture(minimumDuration: 0.25)
+                  .sequenced(before: DragGesture(minimumDistance: 0))
+                  .onChanged { value in
+                    if case .second(true, let drag?) = value { proxy.selectXValue(at: drag.location.x) }
+                  })
+          }
+      } else {
+        baseChart
+          .chartOverlay { proxy in
+            GeometryReader { geometry in
+              Color.clear
+                .contentShape(Rectangle())
+                .gesture(
+                  SpatialTapGesture()
+                    .onEnded { tap in
+                      let plot = geometry[proxy.plotAreaFrame]
+                      let xPos = tap.location.x - plot.origin.x
+                      guard let value: Double = proxy.value(atX: xPos), value.isFinite, !bars.isEmpty else { return }
+                      let index = GeometrySafety.safeInt(value, in: 0...(bars.count - 1))
+                      pick(index, bars: bars, skip: stubs + empty, toggles: true)
+                    }
+                    .exclusively(
+                      before: LongPressGesture(minimumDuration: 0.25)
+                        .sequenced(before: DragGesture(minimumDistance: 0))
+                        .onChanged { value in
+                          if case .second(true, let drag?) = value {
+                            let plot = geometry[proxy.plotAreaFrame]
+                            let xPos = drag.location.x - plot.origin.x
+                            guard let xVal: Double = proxy.value(atX: xPos), xVal.isFinite, !bars.isEmpty else {
+                              return
+                            }
+                            let index = GeometrySafety.safeInt(xVal, in: 0...(bars.count - 1))
+                            pick(index, bars: bars, skip: stubs + empty, toggles: false)
+                          }
+                        })
+                )
+            }
+          }
+      }
     }
     .frame(height: 146)
     .accessibilityLabel(Text("Trend"))
@@ -307,7 +345,14 @@ struct TimeOfDayCard: View {
     .chartOverlay { proxy in
       // The busiest nine hours, as a faint band under the baseline.
       GeometryReader { geometry in
-        if let busiest, let plot = proxy.plotFrame.map({ geometry[$0] }) {
+        let plot: CGRect? = {
+          if #available(iOS 17.0, *) {
+            return proxy.plotFrame.map { geometry[$0] }
+          } else {
+            return geometry[proxy.plotAreaFrame]
+          }
+        }()
+        if let busiest, let plot {
           ForEach(bands(busiest.from), id: \.from) { band in
             if let start = proxy.position(forX: Double(band.from) - 0.5),
               let end = proxy.position(forX: Double(band.to) - 0.5)

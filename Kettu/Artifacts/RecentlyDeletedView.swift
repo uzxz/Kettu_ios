@@ -24,7 +24,7 @@ struct RecentlyDeletedView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
         if count == 0 {
-          ContentUnavailableView {
+          KettuContentUnavailableView {
             Text("Nothing in Recently deleted")
           }
           .padding(.top, 60)
@@ -50,10 +50,10 @@ struct RecentlyDeletedView: View {
       .padding(.bottom, 24)
     }
     .listGround()
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .kettuNavigationTitle(Text("Recently deleted"), subtitle: Text("\(count) artifacts"))
     .navigationBarTitleDisplayMode(.inline)
-    .navigationDestination(item: $opened) { ref in
+    .kettuNavigationDestination(item: $opened) { ref in
       if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
     }
     // The page below stops following while this one covers it.

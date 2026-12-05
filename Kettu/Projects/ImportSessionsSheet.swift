@@ -98,7 +98,7 @@ struct ImportSessionsSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
       }
       .safeAreaInset(edge: .bottom) { foot }

@@ -34,7 +34,7 @@ struct HostDiagnosticsSections: View {
           logsPathRow(logsPath)
         }
         NavigationLink(value: AppRoute.manage(host.id, .report)) {
-          Label("Report a problem", image: .bug)
+          Label("Report a problem", icon: .bug)
         }
         .disabled(!host.state.isConnected)
       } header: {

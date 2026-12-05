@@ -63,7 +63,7 @@ struct NamedMedia: View {
           }
         }
       }
-      .scrollClipDisabled()
+      .kettuScrollClipDisabled()
     }
     ForEach(pictures.count > 1 ? entries.filter { $0.item.kind == .video } : entries) { entry in
       InlineMedia(item: entry.item, origin: entry.origin, model: model)
@@ -119,7 +119,7 @@ private struct QuietMediaStrip: View {
                 }
               }
             }
-            .scrollClipDisabled()
+            .kettuScrollClipDisabled()
           } else if let only = pictures.first, case .image(let image) = only.outcome {
             InlineMedia.PictureButton(item: only.item, image: image, model: model, rowHeight: nil)
           }

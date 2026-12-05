@@ -235,7 +235,7 @@ private struct ConnectSheet: View {
       // A code is asked for at once; the agents are chosen on the server's page.
       if flow == "device", model.connecting?.serverId != id { start() }
     }
-    .onChange(of: model.connecting) { _, now in
+    .kettuOnChange(of: model.connecting) { _, now in
       // Connected: the sheet closes and the page's toast says who can use it.
       if now == nil, model.toast != nil { dismiss() }
     }
@@ -303,7 +303,7 @@ private struct ConnectSheet: View {
           UIPasteboard.general.string = code
           copied = true
         } label: {
-          Label(copied ? String(localized: "Copied") : String(localized: "Copy code"), image: copied ? .check : .copy)
+          Label(copied ? String(localized: "Copied") : String(localized: "Copy code"), icon: copied ? .check : .copy)
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.secondary(.large, fill: true))
@@ -320,7 +320,7 @@ private struct ConnectSheet: View {
       }
       .padding(.top, 18)
     }
-    .sensoryFeedback(.success, trigger: copied)
+    .kettuSensoryFeedback(.success, trigger: copied)
   }
 
   /// "github.com/login/device" for the page's address.
@@ -526,7 +526,7 @@ private struct AgentsSheet: View {
                 agent.name,
                 isOn: Binding(get: { current.includes(agent.id) }, set: { set(agent.id, $0, skills: skills) })
               )
-              .toggleStyle(.soft).labelsHidden()
+              .toggleStyle(.soft).kettuLabelsHidden()
             } else {
               Text("Not applicable").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -657,7 +657,7 @@ private struct AddWorkflowSheet: View {
       Button {
         choosing = true
       } label: {
-        Label("Choose a .yaml file…", image: .file)
+        Label("Choose a .yaml file…", icon: .file)
       }
       .buttonStyle(.secondary(.large, fill: true))
       .padding(.top, 8)

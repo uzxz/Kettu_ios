@@ -143,7 +143,7 @@ struct WorktreeSheet: View {
   var body: some View {
     NavigationStack(path: $path) {
       main
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .kettuToolbarVisibility(.hidden, for: .navigationBar)
         .navigationDestination(for: Page.self) { page in
           switch page {
           case .base:
@@ -155,8 +155,8 @@ struct WorktreeSheet: View {
     }
     .presentationDetents([fit, .large], selection: $detent)
     .kettuSheet()
-    .onChange(of: path) { detent = path.isEmpty ? fit : .large }
-    .onChange(of: fit) { if path.isEmpty { detent = fit } }
+    .kettuOnChange(of: path) { detent = path.isEmpty ? fit : .large }
+    .kettuOnChange(of: fit) { if path.isEmpty { detent = fit } }
     .task(id: worktree) {
       // The branch named here goes into the project's template, which may have changed.
       if worktree { await choice.readTemplate(host.client, host: place.host, project: place.project) }
@@ -337,7 +337,7 @@ private struct WorktreeBasePage: View {
         let local = filtered(groups.local)
         let remote = filtered(groups.remote)
         if local.isEmpty && remote.isEmpty {
-          ContentUnavailableView.search(text: query)
+          KettuContentUnavailableView.search(text: query)
         }
         if !local.isEmpty {
           Section("Local") { ForEach(local) { row($0) } }
@@ -498,14 +498,14 @@ private struct WorktreeBranchPage: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Done", image: .check, action: done).disabled(invalid)
+        Button("Done", icon: .check, action: done).disabled(invalid)
       }
     }
     .onAppear {
       text = choice.slug ?? ""
       focused = true
     }
-    .onChange(of: text) {
+    .kettuOnChange(of: text) {
       let slug = text.trimmingCharacters(in: .whitespaces)
       choice.slug = slug.isEmpty ? nil : slug
     }

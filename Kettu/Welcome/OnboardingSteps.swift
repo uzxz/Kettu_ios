@@ -482,7 +482,7 @@ struct OnboardingComputers: View {
       }
       .padding(.horizontal, -4)
       .padding(.top, 14)
-      .animation(.snappy, value: pairing?.relayId)
+      .animation(.kettuSnappy, value: pairing?.relayId)
     } actions: {
       HStack(spacing: 10) {
         Button("Skip for now", action: skip).buttonStyle(.secondary(.large, fill: true))
@@ -490,7 +490,7 @@ struct OnboardingComputers: View {
       }
     }
     .task { await load() }
-    .onChange(of: app.hosts.count) { Task { await load() } }
+    .kettuOnChange(of: app.hosts.count) { Task { await load() } }
     .accountPairingAlert($notAdded) { alert in
       Task {
         await load()
@@ -650,7 +650,7 @@ private struct OnboardingPairBox: View {
           Button {
             Task { await pairing?.match(true) }
           } label: {
-            Label("Codes match", image: .check)
+            Label("Codes match", icon: .check)
           }
           .buttonStyle(.primary(.small, fill: true))
           .disabled(!comparing)
@@ -829,7 +829,7 @@ struct OnboardingInstall: View {
       .padding(.top, 20)
     } actions: {
       ShareLink(item: app.account.downloadURL) {
-        Label("Send the link to my computer", image: .share)
+        Label("Send the link to my computer", icon: .share)
       }
       .buttonStyle(.primary(.large, fill: true))
       if way == .account {
@@ -902,7 +902,7 @@ struct OnboardingNotifications: View {
             Tile(icon: row.1)
           } trail: {
             Toggle(isOn: binding(row.0, hosts)) { Text(row.2) }
-              .labelsHidden()
+              .kettuLabelsHidden()
               .toggleStyle(.soft)
           }
           .disabled(hosts.allSatisfy { notifications.states[$0.id] == nil })
@@ -912,7 +912,7 @@ struct OnboardingNotifications: View {
           Tile(icon: .phone)
         } trail: {
           Toggle(isOn: $notifications.liveActivity) { Text("Live Activity") }
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
         .onboardingSeparator(true)
@@ -941,7 +941,7 @@ struct OnboardingNotifications: View {
             done()
           }
         } label: {
-          Label("Turn on notifications", image: .bell)
+          Label("Turn on notifications", icon: .bell)
         }
         .buttonStyle(.primary(.large, fill: true))
         Button("Not now", action: done).buttonStyle(.ghost(.large, fill: true))
@@ -1023,7 +1023,7 @@ struct OnboardingScan: View {
       }
       .padding(.top, 18)
     } actions: {
-      Button(action: scan) { Label("Scan code", image: .scan) }
+      Button(action: scan) { Label("Scan code", icon: .scan) }
         .buttonStyle(.primary(.large, fill: true))
       Button("No Kettu on your computer yet?", action: install).buttonStyle(.ghost(.large, fill: true))
     }

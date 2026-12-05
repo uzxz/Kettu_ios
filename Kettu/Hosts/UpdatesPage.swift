@@ -123,7 +123,7 @@ struct UpdatesPage: View {
         .disabled(actionBusy || !host.state.isConnected)
       }
     }
-    .navigationDestination(item: $log) { agentId in
+    .kettuNavigationDestination(item: $log) { agentId in
       HarnessLogPage(host: host, harnessId: agentId)
     }
     .confirmation($confirm)
@@ -815,7 +815,7 @@ struct UpdatesPage: View {
               Button {
                 run { try await queue.skip(row.status.id) }
               } label: {
-                Label("Skip", image: .skip)
+                Label("Skip", icon: .skip)
               }
               .tint(Palette.iconInk)
             }

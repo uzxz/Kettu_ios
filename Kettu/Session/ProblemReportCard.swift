@@ -47,7 +47,7 @@ struct ProblemReportCard: View {
         Button {
           saveOnly ? save() : send()
         } label: {
-          Label(saveOnly ? "Save locally" : "Send to Kettu", image: .arrowUp)
+          Label(saveOnly ? "Save locally" : "Send to Kettu", icon: .arrowUp)
         }
         .buttonStyle(.dock(.primary))
         .tint(Palette.primaryInk)
@@ -66,7 +66,7 @@ struct ProblemReportCard: View {
         Button {
           model.editReport(entry)
         } label: {
-          Label("Edit…", image: .edit)
+          Label("Edit…", icon: .edit)
         }
         .buttonStyle(.dock(.secondary))
         .tint(Palette.ink)

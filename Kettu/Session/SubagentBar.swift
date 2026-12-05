@@ -54,7 +54,7 @@ struct SubagentBar: View {
     } action: {
       if session.status.isRunning && session.subagent?.canCancel != false {
         Button(action: model.stop) {
-          Label("Stop", image: .stop)
+          Label("Stop", icon: .stop)
         }
         .buttonStyle(.danger(.small, pill: true))
         .contentShape(Capsule().inset(by: -5))

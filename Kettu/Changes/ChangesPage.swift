@@ -78,7 +78,7 @@ struct ChangesPage: View {
           .padding(.bottom, 6)
       }
     }
-    .navigationDestination(item: $route) { route in
+    .kettuNavigationDestination(item: $route) { route in
       switch route {
       case .file(let path): DiffPage(changes: model.uncommitted, path: path)
       case .commit(let commit, let path):
@@ -275,7 +275,7 @@ struct ChangesPage: View {
           Button {
             discarding = [file]
           } label: {
-            Label("Discard", image: .undo)
+            Label("Discard", icon: .undo)
           }
           .tint(Palette.dangerStrong)
           .disabled(model.moving != nil || model.offline)

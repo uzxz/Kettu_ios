@@ -41,7 +41,7 @@ struct SentExpansion: View {
   var body: some View {
     VStack(alignment: .trailing, spacing: 6) {
       Button {
-        withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+        withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
       } label: {
         HStack(spacing: 4) {
           Image(icon: .puzzle).font(Typography.icon(12)).accessibilityHidden(true)
@@ -254,7 +254,7 @@ struct PluginLinkSheet: View {
         }
       }
       .buttonStyle(.secondary(.regular, fill: true))
-      .sensoryFeedback(.success, trigger: copied) { _, new in new }
+      .kettuSensoryFeedback(.success, trigger: copied) { _, new in new }
       Button {
         confirming = true
       } label: {
@@ -291,7 +291,7 @@ struct PluginLinkSheet: View {
         Button {
           confirming = true
         } label: {
-          Label("Open", image: .external)
+          Label("Open", icon: .external)
         }
         .buttonStyle(.primary(.regular, fill: true))
       }

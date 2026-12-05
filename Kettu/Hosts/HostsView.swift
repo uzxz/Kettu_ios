@@ -93,7 +93,7 @@ struct HostsView: View {
       }
       Section {
         NavigationLink(value: AppRoute.addComputer) {
-          Label("Add a computer…", image: .plus).fontWeight(.medium)
+          Label("Add a computer…", icon: .plus).fontWeight(.medium)
         }
         .labelStyle(TintedLabelStyle())
       } footer: {
@@ -178,7 +178,7 @@ struct HostsView: View {
           Button {
             groupPairing = GroupPairingModel(hosts: connectableOtherComputers, app: app)
           } label: {
-            Label("Connect all \(connectableOtherComputers.count) with one code", image: .link)
+            Label("Connect all \(connectableOtherComputers.count) with one code", icon: .link)
           }
           .labelStyle(TintedLabelStyle())
           .fontWeight(.medium)
@@ -505,7 +505,7 @@ struct AddComputerPage: View {
               Button {
                 group = GroupPairingModel(hosts: connectable, app: app)
               } label: {
-                Label("Connect all \(connectable.count) with one code", image: .link)
+                Label("Connect all \(connectable.count) with one code", icon: .link)
               }
               .labelStyle(TintedLabelStyle())
               .fontWeight(.medium)
@@ -549,20 +549,20 @@ struct AddComputerPage: View {
         Button {
           app.pairing = PairingStart()
         } label: {
-          ChevronRow { Label("Scan a pairing code", image: .scan) }
+          ChevronRow { Label("Scan a pairing code", icon: .scan) }
         }
         .foregroundStyle(Palette.ink)
         Button {
           // iOS may refuse this read without asking: then the scanner opens, with its own Paste.
           app.pairing = PairingStart(link: UIPasteboard.general.string)
         } label: {
-          ChevronRow { Label("Paste a pairing link", image: .link) }
+          ChevronRow { Label("Paste a pairing link", icon: .link) }
         }
         .foregroundStyle(Palette.ink)
         NavigationLink {
           OverSSHPage()
         } label: {
-          Label("Over SSH", image: .terminal)
+          Label("Over SSH", icon: .terminal)
         }
       } header: {
         Text("Another computer")
@@ -581,7 +581,7 @@ struct AddComputerPage: View {
             UIPasteboard.general.string = "https://\(Self.download)"
             copied = true
           } label: {
-            Label(copied ? "Copied" : "Copy", image: copied ? .check : .copy)
+            Label(copied ? "Copied" : "Copy", icon: copied ? .check : .copy)
           }
           .buttonStyle(.secondary(.small))
         }
@@ -601,7 +601,7 @@ struct AddComputerPage: View {
         if PairingGallery.isOn && PairingGallery.page == "connect" && group == nil { group = PairingGallery.group(app) }
       #endif
     }
-    .onChange(of: app.hosts.count) { Task { await readComputers() } }
+    .kettuOnChange(of: app.hosts.count) { Task { await readComputers() } }
     .sheet(item: $pairing) { host in
       AccountPairSheet(host: host) { failure in
         if let failure { notAdded = AccountPairingAlert(name: host.name, failure: failure) }
@@ -696,7 +696,7 @@ struct OverSSHPage: View {
         }
       }
     }
-    .formPage(Text("Over SSH")).contentMargins(.top, 4, for: .scrollContent)
+    .formPage(Text("Over SSH")).kettuContentMargins(.top, 4, for: .scrollContent)
   }
 
   private func step(_ number: Int, _ text: Text) -> some View {

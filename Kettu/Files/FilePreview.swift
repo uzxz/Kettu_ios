@@ -54,13 +54,13 @@ struct FilePreview: View {
               item: TextFileExport(name: FilePath.name(target.path), text: text),
               preview: SharePreview(FilePath.name(target.path))
             ) {
-              Label("Share", image: .share)
+              Label("Share", icon: .share)
             }
           }
         }
       }
       .task(id: target) { await load() }
-      .navigationDestination(item: $linkedFile) { next in
+      .kettuNavigationDestination(item: $linkedFile) { next in
         FilePreview(host: host, projectPath: projectPath, target: next, change: nil)
       }
       .fullScreenCover(item: $viewingMedia) { media in
@@ -126,7 +126,7 @@ struct FilePreview: View {
       viewChoice(source: false, icon: .bookOpen, label: "Reading view")
       viewChoice(source: true, icon: .sourceCode, label: "Source view")
     }
-    .sensoryFeedback(.selection, trigger: showsSource)
+    .kettuSensoryFeedback(.selection, trigger: showsSource)
   }
 
   private func viewChoice(source: Bool, icon: ImageResource, label: LocalizedStringKey) -> some View {

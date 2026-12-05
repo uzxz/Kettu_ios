@@ -123,7 +123,7 @@ struct ComposerQueue: View {
     .animation(isDraggingStack ? nil : settleAnimation, value: scrollOffset)
     .animation(settleAnimation, value: queue.count)
     .animation(.easeOut(duration: 0.16), value: selected)
-    .onChange(of: queue.map(\.id)) { _, ids in
+    .kettuOnChange(of: queue.map(\.id)) { _, ids in
       if ids.count <= 1 {
         open = false
         scrollOffset = 0
@@ -135,11 +135,11 @@ struct ComposerQueue: View {
         self.selected = nil
       }
     }
-    .onChange(of: capacity) { _, newCapacity in
+    .kettuOnChange(of: capacity) { _, newCapacity in
       scrollOffset = ComposerQueueStackLayout.clampedOffset(
         scrollOffset, count: queue.count, capacity: newCapacity)
     }
-    .onChange(of: open) { _, isOpen in
+    .kettuOnChange(of: open) { _, isOpen in
       if !isOpen {
         scrollOffset = 0
         dragStartOffset = nil
@@ -432,7 +432,7 @@ private struct QueueStackCard: View {
       return Palette.queueFocused
     }
     let mixFraction = min(placement.depth, 3.0) * 0.20
-    return Palette.queueFront.mix(with: Palette.app, by: mixFraction)
+    return Palette.queueFront.kettuMix(with: Palette.app, by: mixFraction)
   }
 
   private var borderColor: Color {

@@ -640,7 +640,7 @@ struct KeyboardShowFollow: View {
       .frame(width: 0, height: 0)
       .allowsHitTesting(false)
       .accessibilityHidden(true)
-      .onChange(of: observer.isVisible) { wasVisible, isVisible in
+      .kettuOnChange(of: observer.isVisible) { wasVisible, isVisible in
         if !wasVisible && isVisible { onShow() }
       }
   }

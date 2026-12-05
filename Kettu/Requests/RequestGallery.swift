@@ -102,7 +102,7 @@
           shownAgents: [Self.sideAgent])
       }
       .background(Palette.app.ignoresSafeArea())
-      .onChange(of: page) {
+      .kettuOnChange(of: page) {
         if case .questions(let tool) = OpenRequest(pages[page % pages.count].1) {
           let draft = host.session("gallery").requestDrafts.questions(tool)
           if pages[page % pages.count].0 == "question-last" {

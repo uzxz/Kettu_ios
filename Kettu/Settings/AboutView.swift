@@ -53,7 +53,7 @@ struct AboutView: View {
         .foregroundStyle(Palette.ink)
         OutLink(title: Text("Privacy"), icon: .shield, url: app.account.privacyURL)
         NavigationLink(value: AppRoute.you(.acknowledgements)) {
-          Label("Acknowledgements", image: .doc)
+          Label("Acknowledgements", icon: .doc)
         }
       } footer: {
         FormFootnoteMark {

@@ -31,7 +31,7 @@ struct HostSettingsPage: View {
         LabeledContent {
           Text(host.setUpAgents.count, format: .number)
         } label: {
-          Label("Agents", image: .bot)
+          Label("Agents", icon: .bot)
         }
       }
       link(Text("Memory"), icon: .memory, value: admin.memoryOn.map(onOff)) {
@@ -62,7 +62,7 @@ struct HostSettingsPage: View {
         LabeledContent {
           Text(verbatim: remoteValue(settings)).lineLimit(1)
         } label: {
-          Label("Remote access", image: .devices)
+          Label("Remote access", icon: .devices)
         }
       }
     }
@@ -419,13 +419,13 @@ struct AdvancedPage: View {
           .padding(.bottom, 24)
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .task(id: notice) {
-            AccessibilityNotification.Announcement(notice).post()
+            kettuAnnounce(notice)
             try? await Task.sleep(for: .seconds(4))
             withAnimation { self.notice = nil }
           }
       }
     }
-    .animation(.snappy, value: notice)
+    .animation(.kettuSnappy, value: notice)
     .alert(removeTitle, isPresented: $removing) {
       Button("Cancel", role: .cancel) {}
       Button("Remove all", role: .destructive, action: removeAll)
@@ -557,7 +557,7 @@ struct ArchivedSessionsView: View {
       if let filter {
         Section {
           Button {
-            withAnimation(.snappy) { cleared = true }
+            withAnimation(.kettuSnappy) { cleared = true }
           } label: {
             HStack(spacing: 6) {
               ProjectIconMark(
@@ -581,7 +581,7 @@ struct ArchivedSessionsView: View {
         }
       }
       if shown.isEmpty {
-        ContentUnavailableView("No archived sessions", image: .archive).formBareRow()
+        KettuContentUnavailableView("No archived sessions", image: .archive).formBareRow()
       } else {
         Section {
           ForEach(shown) { summary in
@@ -631,7 +631,7 @@ struct ArchivedSessionsView: View {
               Button(role: .destructive) {
                 deleting = summary
               } label: {
-                Label("Delete", image: .trash)
+                Label("Delete", icon: .trash)
               }
             }
           }

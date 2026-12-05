@@ -111,7 +111,7 @@ struct OwnRelayPage: View {
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
         .focused($focused, equals: .address)
-        .onChange(of: address) { old, text in
+        .kettuOnChange(of: address) { old, text in
           problem = nil
           if text.count > old.count + 1 { split(text) }
         }

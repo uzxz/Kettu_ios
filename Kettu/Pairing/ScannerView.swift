@@ -32,7 +32,7 @@ struct ScannerView: View {
     .overlay(alignment: .bottom) { bottomBar }
     .environment(\.colorScheme, .dark)
     .task { camera = await CameraAccess.request() }
-    .onChange(of: torch) { Torch.set(torch) }
+    .kettuOnChange(of: torch) { Torch.set(torch) }
     .onDisappear { if torch { Torch.set(false) } }
     .localNetworkNote(isPresented: $model.showsLocalNetworkNote) { model.continueAfterLocalNetworkNote() }
     .alert("Enter pairing code", isPresented: $showsManualEntry) {

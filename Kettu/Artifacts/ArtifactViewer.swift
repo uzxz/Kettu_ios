@@ -453,7 +453,7 @@ struct ArtifactViewer: View {
       .disabled(chromeHidden)
       .accessibilityElement(children: chromeHidden ? .ignore : .contain)
       .accessibilityHidden(chromeHidden)
-      .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: chromeHidden)
+      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
     }
     .overlay(alignment: .topTrailing) {
       if supportsRotationButton, !chromeHidden, !model.inTrash {
@@ -476,12 +476,12 @@ struct ArtifactViewer: View {
         .disabled(chromeHidden)
         .accessibilityElement(children: chromeHidden ? .ignore : .contain)
         .accessibilityHidden(chromeHidden)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: chromeHidden)
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
       } else if showsPage, model.publishes, model.summary != nil, !model.inTrash, !slides, !offline {
         publishedPill
           .offset(y: capsuleHidden ? 90 : 0)
           .opacity(capsuleHidden ? 0 : 1)
-          .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: capsuleHidden)
+          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: capsuleHidden)
       }
     }
     .overlay(alignment: .bottomTrailing) {
@@ -490,7 +490,7 @@ struct ArtifactViewer: View {
           .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
       }
     }
-    .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.25), value: chromeHidden)
+    .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
     .overlay(alignment: .bottom) {
       if offline {
         PageOfflineCapsule(name: host.displayName)
@@ -528,13 +528,13 @@ struct ArtifactViewer: View {
         .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
     }
-    .onChange(of: host.state.isConnected) { _, connected in
+    .kettuOnChange(of: host.state.isConnected) { _, connected in
       if connected { model.reconnected() }
     }
-    .onChange(of: sheet) { _, next in
+    .kettuOnChange(of: sheet) { _, next in
       if next != nil { controls.setChromeHidden(false, manual: true) }
     }
-    .onChange(of: menuOpen) { _, open in
+    .kettuOnChange(of: menuOpen) { _, open in
       if open { controls.setChromeHidden(false, manual: true) }
     }
     .alert(
@@ -551,16 +551,16 @@ struct ArtifactViewer: View {
         consentMessage(ask)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .toolbarVisibility(chromeHidden ? .hidden : .visible, for: .navigationBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(chromeHidden ? .hidden : .visible, for: .navigationBar)
     .statusBarHidden(chromeHidden)
     .navigationTitle(model.title)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar { toolbar }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
     }
-    .onChange(of: openSession) { _, next in if next != nil { menuOpen = false } }
+    .kettuOnChange(of: openSession) { _, next in if next != nil { menuOpen = false } }
     .onDisappear { menuOpen = false }
     .sheet(item: $sheet) { sheet in
       switch sheet {
@@ -660,8 +660,8 @@ struct ArtifactViewer: View {
 
   @ViewBuilder private func surface(safe: EdgeInsets) -> some View {
     if let failure = model.failure {
-      ContentUnavailableView {
-        Label("Could not open this artifact", image: .alert)
+      KettuContentUnavailableView {
+        Label("Could not open this artifact", icon: .alert)
       } description: {
         switch failure {
         case .notFound: Text("It is no longer on the host.")
@@ -672,8 +672,8 @@ struct ArtifactViewer: View {
           .buttonStyle(.secondary)
       }
     } else if model.gone {
-      ContentUnavailableView {
-        Label("This artifact was deleted", image: .trash)
+      KettuContentUnavailableView {
+        Label("This artifact was deleted", icon: .trash)
       } description: {
         Text("It stays in Recently deleted for 30 days.")
       } actions: {
@@ -681,7 +681,7 @@ struct ArtifactViewer: View {
           .buttonStyle(.secondary)
       }
     } else if model.stopped {
-      ContentUnavailableView {
+      KettuContentUnavailableView {
         Text("The page stopped")
       } description: {
         Text("Its process ended. Reload to show it again.")
@@ -704,10 +704,10 @@ struct ArtifactViewer: View {
           .id("\(model.reloads)/\(model.sheet ?? "")")
           .overlay(alignment: .topLeading) { drawingMarks }
           .ignoresSafeArea()
-          .onChange(of: drawingIndex(canvas), initial: true) { controls.drawing = drawingIndex(canvas) }
+          .kettuOnChange(of: drawingIndex(canvas), initial: true) { controls.drawing = drawingIndex(canvas) }
         } else {
-          ContentUnavailableView {
-            Label("This page has no frames yet", image: .dashed)
+          KettuContentUnavailableView {
+            Label("This page has no frames yet", icon: .dashed)
           } description: {
             Text("Ask an agent in a session to draw one.")
           }
@@ -729,18 +729,18 @@ struct ArtifactViewer: View {
           markdown: markdown, version: shown.version, files: model.handler, byline: byline(shown),
           onScroll: scrolled
         )
-        .contentMargins(.top, topRoom, for: .scrollContent)
+        .kettuContentMargins(.top, topRoom, for: .scrollContent)
       case .slides(let deck):
         SlidesViewer(deck: deck, version: shown.version, files: model.handler, top: topRoom)
       case .unknownType:
-        ContentUnavailableView {
-          Label("This Kettu can't show it yet", image: .alert)
+        KettuContentUnavailableView {
+          Label("This Kettu can't show it yet", icon: .alert)
         } description: {
           Text("It was made with a newer Kettu. Update this app to see it.")
         }
       case .unreadable:
-        ContentUnavailableView {
-          Label("Could not open this artifact", image: .alert)
+        KettuContentUnavailableView {
+          Label("Could not open this artifact", icon: .alert)
         } description: {
           Text("This content could not be read.")
         }
@@ -818,7 +818,7 @@ struct ArtifactViewer: View {
       }
       ToolbarItem(placement: .topBarTrailing) {
         GlassButton {
-          withAnimation(.snappy(duration: 0.25)) {
+          withAnimation(.kettuSnappy(duration: 0.25)) {
             menuOpen = !menuOpen || menuHidden
             menuHidden = false
           }

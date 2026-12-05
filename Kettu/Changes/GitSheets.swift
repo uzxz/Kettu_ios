@@ -244,7 +244,7 @@ struct CreatePullRequestSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
       }
       .safeAreaInset(edge: .bottom) {
@@ -356,7 +356,7 @@ struct BranchSheet: View {
             newName = ""
             naming = true
           } label: {
-            Label("New branch from here…", image: .plus)
+            Label("New branch from here…", icon: .plus)
           }
         }
       }
@@ -371,7 +371,7 @@ struct BranchSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", image: .close) { dismiss() }
+          Button("Close", icon: .close) { dismiss() }
         }
       }
       .alert("New branch", isPresented: $naming) {

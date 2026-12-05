@@ -136,7 +136,7 @@ struct PluginSettingsPage: View {
     }
     Section {
       Toggle(isOn: Binding(get: { plugin.enabled }, set: { setEnabled($0) })) {
-        Label("Turn on", image: .power)
+        Label("Turn on", icon: .power)
       }
       .disabled(busy)
       DestructiveRow(title: Text("Uninstall…")) { confirmRemove = true }
@@ -298,8 +298,8 @@ private struct PluginTextRow<Label: View>: View {
       label
     }
     .onAppear { draft = current }
-    .onChange(of: current) { if !focused { draft = current } }
-    .onChange(of: focused) { _, now in if !now { save() } }
+    .kettuOnChange(of: current) { if !focused { draft = current } }
+    .kettuOnChange(of: focused) { _, now in if !now { save() } }
   }
 
   private var current: String {
@@ -391,7 +391,7 @@ private struct PluginSecretSheet: View {
         Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
         Button(isSet ? "Change" : "Save", action: { save(trimmed) })
           .buttonStyle(.primary(.large, fill: true))
-          .containerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
+          .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
           .disabled(trimmed.isEmpty || saving)
       }
     }

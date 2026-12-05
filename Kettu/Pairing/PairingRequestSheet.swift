@@ -97,14 +97,14 @@ struct PairingRequestSheet: View {
     .interactiveDismissDisabled(submitting)
     .animation(.easeInOut(duration: 0.25), value: card.confirmed)
     .animation(.easeInOut(duration: 0.2), value: inlineError)
-    .onChange(of: card.id) {
+    .kettuOnChange(of: card.id) {
       name = card.device.name
       error = nil
       submitting = false
       submittingAdd = false
       editingName = false
     }
-    .onChange(of: name) {
+    .kettuOnChange(of: name) {
       if error != nil { error = nil }
     }
     .task(id: card.expiresAt) {

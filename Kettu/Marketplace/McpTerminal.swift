@@ -79,26 +79,26 @@ struct McpTerminalRowView: View {
           McpTerminalApps.app(of: row.target) == nil
             ? "Use Kettu’s servers in \(name)’s terminal" : "Use Kettu’s servers in \(name)")
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .disabled(row.switchDisabled)
       Menu {
         Button {
           UIPasteboard.general.string = row.file
           model.show(String(localized: "Copied the path"))
         } label: {
-          Label("Copy path", image: .copy)
+          Label("Copy path", icon: .copy)
         }
         Button {
           sheet = .terminalRestore(row)
         } label: {
-          Label("Restore a backup…", image: .history)
+          Label("Restore a backup…", icon: .history)
         }
         .disabled(row.backedUpAt == nil)
         if row.on {
           Button {
             sheet = .terminalOff(row)
           } label: {
-            Label("Turn off", image: .power)
+            Label("Turn off", icon: .power)
           }
         }
       } label: {
@@ -235,11 +235,15 @@ struct McpSheetGroup<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
-          row
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
+            row
+          }
         }
+      } else {
+        content
       }
     }
     .kitCard(padding: nil)
@@ -421,7 +425,7 @@ struct McpTerminalOnSheet: View {
             tiles: plan.entries.dropFirst(4).prefix(4).map { tileArt($0.name) },
             texts: [Text("Show all \(plan.entries.count)")]
           ) {
-            withAnimation(.snappy) { allEntries = true }
+            withAnimation(.kettuSnappy) { allEntries = true }
           }
           .padding(.horizontal, 14)
         }
@@ -433,7 +437,7 @@ struct McpTerminalOnSheet: View {
       .frame(maxWidth: .infinity, alignment: .leading)
     McpSheetGroup {
       Button {
-        withAnimation(.snappy) { exact.toggle() }
+        withAnimation(.kettuSnappy) { exact.toggle() }
       } label: {
         HStack(spacing: 12) {
           Image(icon: .code).font(Typography.icon(18)).foregroundStyle(Palette.ink3)
@@ -883,6 +887,6 @@ private struct McpFitted: ViewModifier {
   func body(content: Content) -> some View {
     content
       .presentationDetents([height, .large], selection: $detent)
-      .onChange(of: height) { if detent != .large { detent = height } }
+      .kettuOnChange(of: height) { if detent != .large { detent = height } }
   }
 }

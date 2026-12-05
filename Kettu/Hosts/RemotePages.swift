@@ -66,7 +66,7 @@ struct RemoteAccessPage: View {
             }
           }
         } label: {
-          Label("Retry", image: .refresh)
+          Label("Retry", icon: .refresh)
         }
       }
       Button {
@@ -808,7 +808,7 @@ struct DevicePage: View {
       if let device {
         page(device)
       } else {
-        ContentUnavailableView("This device was removed", image: .close)
+        KettuContentUnavailableView("This device was removed", image: .close)
       }
     }
     .formPage(Text(verbatim: device?.name ?? ""))
@@ -854,7 +854,7 @@ struct DevicePage: View {
               Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
             }
           } label: {
-            Label("Name", image: .edit)
+            Label("Name", icon: .edit)
           }
         }
         .foregroundStyle(.primary)
@@ -927,7 +927,7 @@ struct DevicePage: View {
     LabeledContent {
       Text(verbatim: value).lineLimit(1)
     } label: {
-      Label(title, image: icon)
+      Label(title, icon: icon)
     }
   }
 

@@ -52,7 +52,7 @@ private struct AddedHostPage: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .toolbar(.hidden, for: .navigationBar)
-    .onChange(of: editing) { if !editing { save() } }
+    .kettuOnChange(of: editing) { if !editing { save() } }
     .alert(
       "Couldn't rename this device", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
     ) {

@@ -398,16 +398,16 @@ struct OutlineScrubber: View {
       .opacity(visible ? 1 : 0)
       .animation(.easeOut(duration: visible ? 0.12 : 0.45), value: visible)
     }
-    .coordinateSpace(.named(Self.space))
+    .coordinateSpace(name: Self.space)
     .onGeometryChange(for: CGFloat?.self) {
       let frame = $0.frame(in: .global)
       return GeometrySafety.isValidRect(frame) ? frame.minY : nil
     } action: {
       if let top = $0 { track.setViewTop(top) }
     }
-    .sensoryFeedback(.selection, trigger: picked) { old, new in old != nil && new != nil }
-    .sensoryFeedback(.impact(weight: .light), trigger: finger != nil) { _, now in now }
-    .onChange(of: visible, initial: true) { _, now in
+    .kettuSensoryFeedback(.selection, trigger: picked) { old, new in old != nil && new != nil }
+    .kettuSensoryFeedback(.impact(weight: .light), trigger: finger != nil) { _, now in now }
+    .kettuOnChange(of: visible, initial: true) { _, now in
       track.setBarVisible(now)
       interactiveOff?.cancel()
       if now {
@@ -421,7 +421,7 @@ struct OutlineScrubber: View {
         }
       }
     }
-    .onChange(of: track.scrolling) { _, now in
+    .kettuOnChange(of: track.scrolling) { _, now in
       if now {
         hide?.cancel()
         shown = true
@@ -429,7 +429,7 @@ struct OutlineScrubber: View {
         scheduleHide()
       }
     }
-    .onChange(of: gestureActive) { was, now in
+    .kettuOnChange(of: gestureActive) { was, now in
       guard was, !now else { return }
       // Defer one turn so normal `onEnded` runs first; if the system cancelled the gesture without
       // calling `onEnded`, clean up so `pressing` and `held` never get stuck.
@@ -712,7 +712,7 @@ struct ReadingMark: ViewModifier {
   func body(content: Content) -> some View {
     if case .user = item {
       content
-        .onScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
+        .kettuOnScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
         // In the window: the scroll view's own space does not follow a List's rows as they scroll.
         // Quantize to an 8 pt grid (only on user rows, written un-observed) for crisp tracking without churn.
         .onGeometryChange(for: Int?.self) {

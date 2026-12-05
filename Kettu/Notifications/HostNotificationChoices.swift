@@ -23,7 +23,7 @@ struct HostNotificationChoices: View {
             .accessibilityHidden(true)
         } trail: {
           Toggle(isOn: binding(kind, choices)) { Text(kind.title) }
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
       }

@@ -258,12 +258,12 @@ struct PublishedSections: View {
         Button {
           model.askToPublish(app, prompt: Self.askPrompt, folder: nil)
         } label: {
-          Label("Start a session", image: .chat)
+          Label("Start a session", icon: .chat)
         }
         Button {
           sheet = .publishFolder
         } label: {
-          Label("Publish a folder yourself", image: .folder)
+          Label("Publish a folder yourself", icon: .folder)
         }
       }
       TwoLineLabel(
@@ -572,7 +572,7 @@ struct PublishCheckSheet: View {
       PublishCheckPage(model: model, path: path, draftId: draftId) { dismiss() }
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Close", image: .close) { dismiss() }
+            Button("Close", icon: .close) { dismiss() }
           }
         }
     }
@@ -730,7 +730,7 @@ struct ProfileSheet: View {
           TextField("name", text: $handle)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .onChange(of: handle) { _, next in
+            .kettuOnChange(of: handle) { _, next in
               if next.lowercased() != next { handle = next.lowercased() }
               failure = nil
             }
@@ -838,13 +838,13 @@ struct EditListingSheet: View {
       .formPage(Text("Edit \(listing.name)"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
           if busy {
             ProgressView()
           } else {
-            Button("Save", image: .check, action: save)
+            Button("Save", icon: .check, action: save)
               .disabled(!nameOk || !lineOk || change.isEmpty)
           }
         }
@@ -924,7 +924,7 @@ struct VersionFilesSheet: View {
       .formPage(Text("Files of \(listing.name) \(version)"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", image: .close) { dismiss() }
+          Button("Close", icon: .close) { dismiss() }
         }
       }
     }
@@ -961,7 +961,7 @@ struct MineListingPage: View {
       if let listing = published?.mine?.listings.first(where: { $0.id == listingId }), let published {
         page(listing, published: published)
       } else if published != nil {
-        ContentUnavailableView(
+        KettuContentUnavailableView(
           "This isn't one of yours", image: .folderSearch, description: Text("It may have been deleted."))
       } else {
         ProgressView()
@@ -976,7 +976,7 @@ struct MineListingPage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.toast)
     .navigationDestination(isPresented: $preview) {
       CommunityItemPage(model: model, listingId: listingId, name: "", preview: true)
     }
@@ -1041,7 +1041,7 @@ struct MineListingPage: View {
             Text(verbatim: InstalledList.homeShort(origin.path)).font(Typography.mono(13.5, relativeTo: .footnote))
               .lineLimit(1).truncationMode(.head)
           } label: {
-            Label("Folder", image: .folder)
+            Label("Folder", icon: .folder)
           }
         }
         LabeledContent {
@@ -1049,12 +1049,12 @@ struct MineListingPage: View {
             ForEach(worksWith(listing), id: \.self) { AgentMark($0, size: 15) }
           }
         } label: {
-          Label(listing.kind == "workflow" ? "Steps run by" : "Works with", image: .users)
+          Label(listing.kind == "workflow" ? "Steps run by" : "Works with", icon: .users)
         }
       }
     }
     .deskForm()
-    .contentMargins(.top, -16, for: .scrollContent)
+    .kettuContentMargins(.top, -16, for: .scrollContent)
     .navigationTitle(Text(verbatim: ""))
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -1244,13 +1244,13 @@ struct MineListingPage: View {
       Button {
         sheet = .editListing(listing)
       } label: {
-        Label("Edit details…", image: .edit)
+        Label("Edit details…", icon: .edit)
       }
     }
     Button {
       preview = true
     } label: {
-      Label("View as others", image: .eye)
+      Label("View as others", icon: .eye)
     }
     .disabled(listing.visibility == .onlyMe || listing.takenDown != nil)
     if model.canPublish {
@@ -1259,20 +1259,20 @@ struct MineListingPage: View {
         Button {
           Task { await model.relist(listing) }
         } label: {
-          Label("List again", image: .undo)
+          Label("List again", icon: .undo)
         }
         .disabled(listing.takenDown != nil)
       } else if listing.visibility == .everyone, listing.takenDown == nil {
         Button {
           unlisting = true
         } label: {
-          Label("Unlist…", image: .eyeOff)
+          Label("Unlist…", icon: .eyeOff)
         }
       }
       Button(role: .destructive) {
         deleting = true
       } label: {
-        Label("Delete…", image: .trash)
+        Label("Delete…", icon: .trash)
       }
       .destructiveMenuIcon()
     }
@@ -1287,20 +1287,20 @@ struct MineListingPage: View {
       Button {
         sheet = .files(listing, version.version)
       } label: {
-        Label("View files", image: .copy)
+        Label("View files", icon: .copy)
       }
       if let sessionId, host.summaries[sessionId] != nil {
         Button {
           app.open(.session(SessionRef(hostId: host.id, sessionId: sessionId)))
         } label: {
-          Label("Open the session", image: .chat)
+          Label("Open the session", icon: .chat)
         }
       }
       if !isCurrent, version.live, model.canPublish {
         Button(role: .destructive) {
           withdrawing = version.version
         } label: {
-          Label("Withdraw \(version.version)…", image: .undo)
+          Label("Withdraw \(version.version)…", icon: .undo)
         }
         .destructiveMenuIcon()
       }
@@ -1503,13 +1503,9 @@ private struct InstallsChart: View {
       .chartYAxis(.hidden)
       .chartPlotStyle { $0.padding(.zero) }
       // A tap keeps its day selected; the default selection lasts only while the finger is down.
-      .chartGesture { proxy in
-        SpatialTapGesture().onEnded { tap in
-          guard let x = proxy.value(atX: tap.location.x, as: Double.self) else { return }
-          let index = min(max(Int(x.rounded()), 0), Self.length - 1)
-          selected = selected == index ? nil : index
-        }
-      }
+      .modifier(
+        DailyChartTapModifier(length: Self.length, selected: $selected)
+      )
       .frame(height: 96)
       .accessibilityLabel(Text("Installs each day over the last 30 days"))
       HStack {
@@ -1523,6 +1519,40 @@ private struct InstallsChart: View {
         Text("Today")
       }
       .font(Typography.scaled(11.5, relativeTo: .caption2)).foregroundStyle(Palette.faint)
+    }
+  }
+}
+
+private struct DailyChartTapModifier: ViewModifier {
+  let length: Int
+  @Binding var selected: Int?
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if #available(iOS 17.0, *) {
+      content.chartGesture { proxy in
+        SpatialTapGesture().onEnded { tap in
+          guard let x = proxy.value(atX: tap.location.x, as: Double.self) else { return }
+          let index = min(max(Int(x.rounded()), 0), length - 1)
+          selected = selected == index ? nil : index
+        }
+      }
+    } else {
+      content.chartOverlay { proxy in
+        GeometryReader { geometry in
+          Color.clear
+            .contentShape(Rectangle())
+            .gesture(
+              SpatialTapGesture().onEnded { tap in
+                let plot = geometry[proxy.plotAreaFrame]
+                let xPos = tap.location.x - plot.origin.x
+                guard let x = proxy.value(atX: xPos, as: Double.self) else { return }
+                let index = min(max(Int(x.rounded()), 0), length - 1)
+                selected = selected == index ? nil : index
+              }
+            )
+        }
+      }
     }
   }
 }

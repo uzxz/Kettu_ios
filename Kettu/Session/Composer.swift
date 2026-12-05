@@ -186,7 +186,7 @@ struct ComposerArea: View {
     }
     .animation(.easeOut(duration: 0.22), value: model.replyQuote == nil)
     .attachmentPickers(model.attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
-    .onChange(of: model.choosingAgent) { _, asked in
+    .kettuOnChange(of: model.choosingAgent) { _, asked in
       if asked { openModelMenu() }
     }
   }
@@ -330,7 +330,7 @@ struct ComposerArea: View {
       }
       .zIndex(1)
     }
-    .onChange(of: session.id) { queueOpen = false }
+    .kettuOnChange(of: session.id) { queueOpen = false }
     .animation(.easeOut(duration: 0.22), value: model.switchingTo)
     .animation(.easeOut(duration: 0.22), value: historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
@@ -347,7 +347,7 @@ struct ComposerArea: View {
       guard let sessionId = mentionBrowserSession else { return }
       _ = await model.host.refreshBrowserTabs(for: sessionId)
     }
-    .onChange(of: mention?.query) { previous, query in
+    .kettuOnChange(of: mention?.query) { previous, query in
       if let query {
         pluginMentions.search(query, host: model.host)
         if previous != nil, let folder = mentionFolder {
@@ -358,14 +358,14 @@ struct ComposerArea: View {
       }
     }
     .task { await HostPlugins.of(model.host).follow() }
-    .onChange(of: model.focusComposer, initial: true) { _, asked in
+    .kettuOnChange(of: model.focusComposer, initial: true) { _, asked in
       // Initial too: the composer may only now replace the dock that asked.
       guard asked else { return }
       model.focusComposer = false
       moveCaret = (model.draft as NSString).length
       focused = true
     }
-    .onChange(of: model.draft) {
+    .kettuOnChange(of: model.draft) {
       for (_, reference) in draftReferences { model.host.references.read(reference) }
       if let history, model.draft != history.text { self.history = nil }
       if history == nil { model.attachments.keepMentions(in: model.draft) }
@@ -380,8 +380,8 @@ struct ComposerArea: View {
       }
     }
     .animation(.easeOut(duration: 0.2), value: cachePopShown)
-    .onChange(of: session.usage?.cache) { cachePopDismissed = false }
-    .coordinateSpace(.named(ComposerCard.space))
+    .kettuOnChange(of: session.usage?.cache) { cachePopDismissed = false }
+    .coordinateSpace(name: ComposerCard.space)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in
@@ -445,7 +445,7 @@ struct ComposerArea: View {
             canSubmit: canReturnSubmit,
             onSubmit: submitFromReturn
           )
-          .onChange(of: model.draft) { highlighted = 0 }
+          .kettuOnChange(of: model.draft) { highlighted = 0 }
         } else {
           // Nothing can be typed while the computer is away; the line says when it can.
           Text(placeholder)
@@ -604,7 +604,7 @@ struct ComposerArea: View {
           Button {
             model.send(runningMode: .queue)
           } label: {
-            Label("Queue it", image: .queue)
+            Label("Queue it", icon: .queue)
           }
         } label: {
           SendFace(face: .send, compactHitArea: compactHitArea)
@@ -1193,7 +1193,7 @@ struct SwitchTab: View {
         HStack(spacing: 10) {
           Text("Summarize first").foregroundStyle(Palette.ink).lineLimit(1)
           Toggle("Summarize first", isOn: $summarize)
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
         Spacer(minLength: 4)

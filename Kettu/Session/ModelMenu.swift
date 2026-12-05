@@ -91,15 +91,15 @@ struct ModelMenu: View {
         .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
     }
     .animation(.easeInOut(duration: 0.5), value: ultracode)
-    .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.28), value: level)
+    .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.28), value: level)
     .simultaneousGesture(
       DragGesture(minimumDistance: 24).onEnded { drag in
         guard level != .main, drag.translation.width > 70, abs(drag.translation.height) < 50 else { return }
         back()
       }
     )
-    .sensoryFeedback(.selection, trigger: modelOption?.stringValue)
-    .sensoryFeedback(.selection, trigger: slide?.pressed) { _, now in now != nil }
+    .kettuSensoryFeedback(.selection, trigger: modelOption?.stringValue)
+    .kettuSensoryFeedback(.selection, trigger: slide?.pressed) { _, now in now != nil }
     .onDisappear { slide?.frames = [:] }
   }
 
@@ -835,7 +835,7 @@ private struct KeyboardAway: ViewModifier {
   @State private var refocus = false
 
   func body(content: Content) -> some View {
-    content.onChange(of: open) { _, open in
+    content.kettuOnChange(of: open) { _, open in
       if open {
         refocus = focused
         focused = false
@@ -897,7 +897,7 @@ private struct PressReport: ButtonStyle {
 
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
-      .onChange(of: configuration.isPressed) { _, down in report(down) }
+      .kettuOnChange(of: configuration.isPressed) { _, down in report(down) }
   }
 }
 

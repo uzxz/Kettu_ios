@@ -65,9 +65,9 @@ struct SessionMcpSection: View {
     }
     .task(id: host.state.isConnected) { await read() }
     .task { await follow() }
-    .onChange(of: changed) { Task { await readServers() } }
+    .kettuOnChange(of: changed) { Task { await readServers() } }
     // After Use now the agent attaches again at the next message, with the library as it is now.
-    .onChange(of: idle) { Task { await readServers() } }
+    .kettuOnChange(of: idle) { Task { await readServers() } }
     .sheet(item: $reviewing) { server in
       McpToolReviewSheet(host: host, serverId: server.serverId, title: server.title, changes: server.changes)
     }
@@ -291,20 +291,20 @@ private struct SessionMcpRow: View {
         Button {
           act(.reconnect)
         } label: {
-          Label("Reconnect", image: .refresh)
+          Label("Reconnect", icon: .refresh)
         }
         .disabled(!server.routed)
         Button {
           act(.turnOff)
         } label: {
-          Label("Turn off for this session", image: .power)
+          Label("Turn off for this session", icon: .power)
         }
         .disabled(!server.routed)
         if !server.project {
           Button {
             act(.open)
           } label: {
-            Label("Open server page", image: .external)
+            Label("Open server page", icon: .external)
           }
         }
       } label: {

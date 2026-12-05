@@ -18,7 +18,7 @@ struct SettingsChangeLine: View {
           .accessibilityHidden(true)
         if entry.items.count > 1 {
           Button {
-            withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
           } label: {
             HStack(spacing: 7) {
               words.lineLimit(1)

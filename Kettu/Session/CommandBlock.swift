@@ -243,7 +243,7 @@ private struct CommandBlockView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(copied ? "Copied" : "Copy the command")
-        .sensoryFeedback(.selection, trigger: copied)
+        .kettuSensoryFeedback(.selection, trigger: copied)
         if run == nil, runs.canRun, !incomplete, ShellBlock.runnable(command) { runButton(command) }
       }
       .padding(.leading, 13)
@@ -288,13 +288,13 @@ private struct CommandBlockView: View {
           Button {
             Task { await runs.start(command, notify: true) }
           } label: {
-            Label("Run", image: .play)
+            Label("Run", icon: .play)
             Text("In a new terminal; \(agent) follows the output")
           }
           Button {
             Task { await runs.start(command, notify: false) }
           } label: {
-            Label("Run only", image: .play)
+            Label("Run only", icon: .play)
             Text("In a new terminal, without telling \(agent)")
           }
         }
@@ -302,7 +302,7 @@ private struct CommandBlockView: View {
           Button {
             Task { await runs.put(command) }
           } label: {
-            Label("Put in terminal", image: .text)
+            Label("Put in terminal", icon: .text)
             Text("Without Enter, for you to check and press it")
           }
         }

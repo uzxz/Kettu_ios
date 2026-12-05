@@ -189,7 +189,7 @@ struct SurfacesPage: View {
         await lock.unlock(automatic: true)
       }
     }
-    .onChange(of: shown, initial: true) { _, surface in
+    .kettuOnChange(of: shown, initial: true) { _, surface in
       if let surface { lastShown[sessionId] = surface }
       switch surface {
       case .terminal(let id): terminals?.show(id, in: sessionId)
@@ -199,7 +199,7 @@ struct SurfacesPage: View {
       case .browser, nil: terminals?.show(nil, in: sessionId)
       }
     }
-    .onChange(of: streaming?.id, initial: true) { _, id in
+    .kettuOnChange(of: streaming?.id, initial: true) { _, id in
       keyboard = false
       if recordingSince != nil { stopRecording() }
       if id == nil { keysOpen = false }
@@ -210,20 +210,20 @@ struct SurfacesPage: View {
       guard let device = streaming else { return }
       appearance = try? await devices.client.appearance(device.id, sessionId: sessionId)
     }
-    .onChange(of: host.terminalAllowed) { _, allowed in
+    .kettuOnChange(of: host.terminalAllowed) { _, allowed in
       if !allowed && shownTerminal != nil { turnedOff = true }
     }
-    .onChange(of: guardsTerminal) { _, showsTerminal in
+    .kettuOnChange(of: guardsTerminal) { _, showsTerminal in
       if showsTerminal, lock.arrive(phase: scenePhase, appLocked: appLocked) {
         Task { await lock.unlock(automatic: true) }
       }
     }
-    .onChange(of: appLocked) { _, locked in
+    .kettuOnChange(of: appLocked) { _, locked in
       if lock.appLockChanged(locked) {
         Task { await lock.unlock(automatic: true) }
       }
     }
-    .onChange(of: scenePhase) { old, phase in
+    .kettuOnChange(of: scenePhase) { old, phase in
       if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
         Task { await lock.unlock(automatic: true) }
       }
@@ -241,7 +241,7 @@ struct SurfacesPage: View {
       if recordingSince != nil { stopRecording() }
       devices.endStream()
     }
-    .onChange(of: canType, initial: true) { terminals?.canType = canType }
+    .kettuOnChange(of: canType, initial: true) { terminals?.canType = canType }
     .modifier(surfaceAlerts)
   }
 
@@ -287,7 +287,7 @@ struct SurfacesPage: View {
           .padding(.horizontal, 12)
         }
         .scrollIndicators(.hidden)
-        .onChange(of: shown) { _, surface in
+        .kettuOnChange(of: shown) { _, surface in
           if let surface { withAnimation { proxy.scrollTo(surface) } }
         }
       }
@@ -296,7 +296,7 @@ struct SurfacesPage: View {
           .padding(.trailing, 12)
       } else if canAdd {
         Button {
-          withAnimation(.snappy(duration: 0.2)) { adding.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.2)) { adding.toggle() }
         } label: {
           Image(icon: .plus)
             .font(Typography.icon(18))
@@ -391,12 +391,12 @@ struct SurfacesPage: View {
       newName = model.name(info)
       renaming = info
     } label: {
-      Label("Rename", image: .edit)
+      Label("Rename", icon: .edit)
     }
     Button {
       reference(SessionResource(id: info.id, name: model.name(info), kind: .terminal, byUser: info.owner == nil))
     } label: {
-      Label("Reference in conversation", image: .chatAdd)
+      Label("Reference in conversation", icon: .chatAdd)
     }
     if info.owner == nil, info.agentAllowed == true {
       Button {
@@ -406,20 +406,20 @@ struct SurfacesPage: View {
           }
         }
       } label: {
-        Label("Stop \(host.harnessName(agentId)) using it", image: .unavailable)
+        Label("Stop \(host.harnessName(agentId)) using it", icon: .unavailable)
       }
     }
     if info.exitCode != nil || model.stale.contains(info.id) {
       Button {
         Task { await model.restart(info) }
       } label: {
-        Label("Restart", image: .refresh)
+        Label("Restart", icon: .refresh)
       }
     }
     Button(role: .destructive) {
       close(info, model)
     } label: {
-      Label("Close", image: .close)
+      Label("Close", icon: .close)
     }
   }
 
@@ -427,7 +427,7 @@ struct SurfacesPage: View {
     Button {
       reference(SessionResource(id: device.id, name: device.name, kind: .device))
     } label: {
-      Label("Reference in conversation", image: .chatAdd)
+      Label("Reference in conversation", icon: .chatAdd)
     }
     disconnect(device)
   }
@@ -436,7 +436,7 @@ struct SurfacesPage: View {
     Button {
       Task { await devices.close(device, in: sessionId, shutdown: false) }
     } label: {
-      Label("Disconnect", image: .unlink)
+      Label("Disconnect", icon: .unlink)
       if device.bootedByHost {
         Text("Kettu started it, so it shuts down")
       } else if device.isVirtual {
@@ -579,7 +579,7 @@ struct SurfacesPage: View {
         NavigationLink {
           HostManagePage(host: host, page: .remote)
         } label: {
-          Label("Remote access on \(host.displayName)", image: .wifi).labelStyle(.titleAndIcon)
+          Label("Remote access on \(host.displayName)", icon: .wifi).labelStyle(.titleAndIcon)
         }
       }
       .frame(maxHeight: .infinity, alignment: .top)
@@ -599,7 +599,7 @@ struct SurfacesPage: View {
         Button {
           Task { await newTerminal() }
         } label: {
-          Label("New terminal", image: .plus)
+          Label("New terminal", icon: .plus)
         }
         .buttonStyle(.secondary(.small, pill: true))
         .disabled(!canType)
@@ -728,7 +728,7 @@ struct SurfacesPage: View {
         Button {
           Task { await model.restart(info) }
         } label: {
-          Label("Restart", image: .refresh)
+          Label("Restart", icon: .refresh)
         }
         .buttonStyle(.secondary(.small, pill: true))
         .disabled(!canType)
@@ -755,7 +755,7 @@ struct SurfacesPage: View {
     case .you:
       OperatorBar(title: Text("You have this terminal"), note: Text("\(agent) is waiting")) {
         switchButton(kind: .secondary) {
-          Label("Hand back", image: .reply)
+          Label("Hand back", icon: .reply)
         } action: {
           control(model, info, take: false)
         }
@@ -838,7 +838,7 @@ struct SurfacesPage: View {
           Button {
             Task { await devices.handBack(device, in: sessionId) }
           } label: {
-            Label("Hand back", image: .reply)
+            Label("Hand back", icon: .reply)
           }
           .buttonStyle(KettuButtonStyle(kind: .secondary, size: .regular, pill: true))
         }
@@ -879,20 +879,20 @@ struct SurfacesPage: View {
           Button {
             takeScreenshot(device)
           } label: {
-            Label("Screenshot", image: .screenshot)
+            Label("Screenshot", icon: .screenshot)
           }
           if let since = recordingSince {
             Button {
               stopRecording()
             } label: {
-              Label("Stop recording", image: .stopCircle)
+              Label("Stop recording", icon: .stopCircle)
               Text(Duration.seconds(max(0, Date.now.timeIntervalSince(since))).formatted(.time(pattern: .minuteSecond)))
             }
           } else {
             Button {
               startRecording()
             } label: {
-              Label("Record", image: .record)
+              Label("Record", icon: .record)
             }
           }
           if device.input {
@@ -909,7 +909,7 @@ struct SurfacesPage: View {
           Button {
             keysOpen = true
           } label: {
-            Label("Hardware keys", image: .keyboard)
+            Label("Hardware keys", icon: .keyboard)
           }
         }
         if let appearance {
@@ -917,12 +917,12 @@ struct SurfacesPage: View {
             Button {
               setAppearance(device, dark: false)
             } label: {
-              Label("Light", image: appearance == "light" ? .check : .sun)
+              Label("Light", icon: appearance == "light" ? .check : .sun)
             }
             Button {
               setAppearance(device, dark: true)
             } label: {
-              Label("Dark", image: appearance == "dark" ? .check : .moon)
+              Label("Dark", icon: appearance == "dark" ? .check : .moon)
             }
           }
         }
@@ -933,13 +933,13 @@ struct SurfacesPage: View {
           Button(role: .destructive) {
             Task { await devices.close(device, in: sessionId, shutdown: true) }
           } label: {
-            Label("Shut down", image: .power)
+            Label("Shut down", icon: .power)
           }
           .destructiveMenuIcon()
         }
       }
     } label: {
-      Label("More", image: .more)
+      Label("More", icon: .more)
     }
     .menuOrder(.fixed)
   }
@@ -1228,20 +1228,20 @@ private struct BrowserTabsSurface: View {
       Button {
         reference(tab)
       } label: {
-        Label("Reference in conversation", image: .chatAdd)
+        Label("Reference in conversation", icon: .chatAdd)
       }
       if let url {
         Button {
           _ = LinkConfirmation.shared.ask(url)
         } label: {
-          Label("Open in browser", image: .external)
+          Label("Open in browser", icon: .external)
         }
       }
       if let raw = tab.url, !raw.isEmpty {
         Button {
           copyLink(raw)
         } label: {
-          Label("Copy link", image: .copy)
+          Label("Copy link", icon: .copy)
         }
       }
     }

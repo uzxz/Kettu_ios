@@ -61,7 +61,7 @@ struct AccountView: View {
           LabeledContent {
             Image(icon: .external).font(Typography.icon(15)).foregroundStyle(Palette.faint)
           } label: {
-            Label("Delete account…", image: .trash).labelStyle(DangerLabelStyle())
+            Label("Delete account…", icon: .trash).labelStyle(DangerLabelStyle())
           }
         }
       } footer: {
@@ -79,7 +79,7 @@ struct AccountView: View {
       await app.account.refresh()
       await load()
     }
-    .onChange(of: app.account.isSignedIn) { if !app.account.isSignedIn { dismiss() } }
+    .kettuOnChange(of: app.account.isSignedIn) { if !app.account.isSignedIn { dismiss() } }
     .alert(
       "Couldn't sign out the device", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
     ) {
@@ -128,7 +128,7 @@ struct AccountView: View {
               Button(role: .destructive) {
                 signOut(client)
               } label: {
-                Label("Sign out", image: .logout)
+                Label("Sign out", icon: .logout)
               }
             }
           }
@@ -253,7 +253,7 @@ struct StorageBar: View {
       LabeledContent {
         Text(verbatim: line).monospacedDigit()
       } label: {
-        Label("Cloud storage", image: .cloud)
+        Label("Cloud storage", icon: .cloud)
       }
       GeometryReader { geo in
         Capsule().fill(Palette.ringTrack)

@@ -205,13 +205,24 @@ final class CanvasUIView: UIView, UIGestureRecognizerDelegate {
     sizeLabel.textAlignment = .right
     sizeLabel.isAccessibilityElement = false
     addSubview(sizeLabel)
-    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CanvasUIView, _: UITraitCollection) in
-      view.notesView.draw()
-      view.draw()
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: CanvasUIView, _: UITraitCollection) in
+        view.notesView.draw()
+        view.draw()
+      }
     }
   }
 
   required init?(coder: NSCoder) { nil }
+
+  @available(iOS, deprecated: 17.0)
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+      notesView.draw()
+      draw()
+    }
+  }
 
   isolated deinit {
     link?.invalidate()
@@ -841,12 +852,22 @@ final class FocusedPageView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     swipeRight.delegate = self
     [doubleTap, backgroundTap, swipeLeft, swipeRight].forEach(scrollView.addGestureRecognizer)
 
-    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: FocusedPageView, _: UITraitCollection) in
-      view.updateChromeStyle()
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: FocusedPageView, _: UITraitCollection) in
+        view.updateChromeStyle()
+      }
     }
   }
 
   required init?(coder: NSCoder) { nil }
+
+  @available(iOS, deprecated: 17.0)
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0), traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection) {
+      updateChromeStyle()
+    }
+  }
 
   isolated deinit {
     contentSizeObservation?.invalidate()

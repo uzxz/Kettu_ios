@@ -122,7 +122,7 @@ struct KeyBar: View {
     }
     .scrollIndicators(.hidden)
     .frame(height: Self.height)
-    .background(Palette.subtle.mix(with: Palette.app, by: 0.18))
+    .background(Palette.subtle.kettuMix(with: Palette.app, by: 0.18))
     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
     // A keyboard's keys keep their size, as the system keyboard's do.
     .dynamicTypeSize(.large)
@@ -149,7 +149,7 @@ struct KeyBar: View {
       Image(icon: icon).font(Typography.icon(15))
     }
     .buttonStyle(KeyStyle(on: false, width: 40))
-    .buttonRepeatBehavior(.enabled)
+    .kettuButtonRepeatBehavior(.enabled)
     .accessibilityLabel(label)
   }
 

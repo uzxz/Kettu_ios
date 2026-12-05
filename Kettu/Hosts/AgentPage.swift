@@ -34,7 +34,7 @@ struct AgentPage: View {
       if let agent {
         page(agent)
       } else {
-        ContentUnavailableView("This agent is gone", image: .help)
+        KettuContentUnavailableView("This agent is gone", image: .help)
       }
     }
     .heroPage(density: .compact)

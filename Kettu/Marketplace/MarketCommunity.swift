@@ -199,7 +199,7 @@ struct CommunitySections: View {
   private static let step = 20
 
   var body: some View {
-    content.onChange(of: scope) { shown = Self.first }
+    content.kettuOnChange(of: scope) { shown = Self.first }
   }
 
   @ViewBuilder private var content: some View {
@@ -276,7 +276,7 @@ struct CommunitySections: View {
     MarketFold(
       tiles: rest.prefix(3).map { .community(kind: $0.kind, slug: $0.slug) }, texts: texts, busy: pages.loading
     ) {
-      withAnimation(.snappy) { shown += Self.step }
+      withAnimation(.kettuSnappy) { shown += Self.step }
       if open, rest.count < Self.step { Task { await model.loadMoreCommunity(scope) } }
     }
   }
@@ -338,7 +338,7 @@ struct CommunityItemPage: View {
       }
     }
     .deskForm()
-    .contentMargins(.top, -16, for: .scrollContent)
+    .kettuContentMargins(.top, -16, for: .scrollContent)
     .navigationTitle(Text(verbatim: ""))
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -355,7 +355,7 @@ struct CommunityItemPage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.toast)
     .confirmationDialog(
       Text("Remove \(name)?"), isPresented: $confirming, titleVisibility: .visible
     ) {
@@ -435,7 +435,7 @@ struct CommunityItemPage: View {
         Button {
           sheet = .report(listingId: listing.id, name: listing.name)
         } label: {
-          Label("Report a problem", image: .flag)
+          Label("Report a problem", icon: .flag)
         }
         .disabled(preview)
       } footer: {
@@ -602,13 +602,13 @@ struct CommunityItemPage: View {
           Button {
             sheet = .skillAgents(kept)
           } label: {
-            Label("Choose agents…", image: .users)
+            Label("Choose agents…", icon: .users)
           }
           Divider()
           Button(role: .destructive) {
             confirming = true
           } label: {
-            Label("Remove…", image: .trash)
+            Label("Remove…", icon: .trash)
           }
           .destructiveMenuIcon()
         }
@@ -627,7 +627,7 @@ struct CommunityItemPage: View {
       Button(role: .destructive) {
         confirming = true
       } label: {
-        Label("Remove…", image: .trash)
+        Label("Remove…", icon: .trash)
       }
       .destructiveMenuIcon()
     }
@@ -701,26 +701,26 @@ struct CommunityItemPage: View {
       Button {
         sheet = .keys(kept)
       } label: {
-        Label("Change keys…", image: .key)
+        Label("Change keys…", icon: .key)
       }
     }
     Button {
       sheet = .serverAgents(kept)
     } label: {
-      Label("Choose agents…", image: .users)
+      Label("Choose agents…", icon: .users)
     }
     if kept.spec.oauthFlow != nil {
       Button {
         sheet = .connect(nil, kept)
       } label: {
-        Label("Reconnect…", image: .refresh)
+        Label("Reconnect…", icon: .refresh)
       }
     }
     Divider()
     Button(role: .destructive) {
       confirming = true
     } label: {
-      Label("Remove…", image: .trash)
+      Label("Remove…", icon: .trash)
     }
     .destructiveMenuIcon()
   }

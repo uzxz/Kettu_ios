@@ -53,7 +53,7 @@ struct RequestDock: View {
       }
     }
     .disabled(!connected)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text("Request"))
@@ -398,8 +398,8 @@ private struct QuestionDock<Pager: View>: View {
         }
       }
     }
-    .sensoryFeedback(.selection, trigger: picked)
-    .onChange(of: draft.writing) { _, writing in focused = writing }
+    .kettuSensoryFeedback(.selection, trigger: picked)
+    .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
   }
 
   private var hint: Text {

@@ -302,18 +302,18 @@ private struct SetupOutputSheet: View {
         .padding(16)
       }
       // Short output sits at the top; longer output opens and follows at its end.
-      .defaultScrollAnchor(.top, for: .alignment)
-      .defaultScrollAnchor(.bottom, for: .initialOffset)
-      .defaultScrollAnchor(.bottom, for: .sizeChanges)
+      .kettuDefaultScrollAnchor(.top, for: .alignment)
+      .kettuDefaultScrollAnchor(.bottom, for: .initialOffset)
+      .kettuDefaultScrollAnchor(.bottom, for: .sizeChanges)
       .navigationTitle("Worktree setup output")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button("Copy", image: .copy) { UIPasteboard.general.string = log.text }
+          Button("Copy", icon: .copy) { UIPasteboard.general.string = log.text }
             .disabled(log.text?.isEmpty != false)
         }
         ToolbarItem(placement: .topBarTrailing) {
-          Button("Done", image: .check) { dismiss() }
+          Button("Done", icon: .check) { dismiss() }
         }
       }
     }

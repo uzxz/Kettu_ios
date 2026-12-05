@@ -176,7 +176,7 @@ struct SearchView: View {
       HStack(spacing: 8) {
         ForEach(shownScopes, id: \.self) { item in
           FilterChip(title: chipTitle(item), on: scope == item) {
-            withAnimation(.snappy(duration: 0.2)) { scope = item }
+            withAnimation(.kettuSnappy(duration: 0.2)) { scope = item }
           }
         }
       }
@@ -239,7 +239,7 @@ struct SearchView: View {
           Button(role: .destructive) {
             recents = RecentSearches.remove(text)
           } label: {
-            Label("Remove", image: .trash)
+            Label("Remove", icon: .trash)
           }
           .destructiveMenuIcon()
         }
@@ -303,7 +303,7 @@ struct SearchView: View {
       sessions.isEmpty && conversations.isEmpty && artifacts.isEmpty && routines.isEmpty
       && projects.isEmpty && settings.isEmpty
     if none {
-      ContentUnavailableView {
+      KettuContentUnavailableView {
         Label {
           Text("No results for \u{201C}\(trimmed)\u{201D}")
         } icon: {

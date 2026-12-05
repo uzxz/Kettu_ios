@@ -68,7 +68,7 @@ private struct AccessRequestCard: View {
     }
     .requestCard()
     .waitingCard(answersInDock)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(label)
   }

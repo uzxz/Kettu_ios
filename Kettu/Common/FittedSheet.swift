@@ -36,7 +36,7 @@ struct FittedSheet<Header: View, Content: View>: View {
       .scrollBounceBehavior(.basedOnSize)
     }
     .presentationDetents([fit, .large], selection: $detent)
-    .onChange(of: fit) { if detent != .large { detent = fit } }
+    .kettuOnChange(of: fit) { if detent != .large { detent = fit } }
     .kettuSheet(desk: desk)
   }
 }

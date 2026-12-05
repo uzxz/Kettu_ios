@@ -47,7 +47,7 @@ struct RequestCard: View {
           RequestLead(icon: request.icon, text: request.headline(computer: computer, folder: folder, mono: 13))
           CardAnswers {
             Button(action: open) {
-              Label("Open session", image: .external)
+              Label("Open session", icon: .external)
             }
             .buttonStyle(.card(.primary))
           }
@@ -62,7 +62,7 @@ struct RequestCard: View {
       }
     }
     .disabled(!connected)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
   }
 
   /// "Wants to run a command", what is asked after the agent's own words.
@@ -377,14 +377,18 @@ struct RequestRows<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          row
-            .frame(minHeight: 40)
-            .overlay(alignment: .top) {
-              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
-            }
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            row
+              .frame(minHeight: 40)
+              .overlay(alignment: .top) {
+                if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+              }
+          }
         }
+      } else {
+        content.frame(minHeight: 40)
       }
     }
     .font(Typography.scaled(14.5, relativeTo: .subheadline))
@@ -513,8 +517,8 @@ private struct CardQuestion: View {
       }
     }
     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    .sensoryFeedback(.selection, trigger: picked)
-    .onChange(of: draft.writing) { _, writing in focused = writing }
+    .kettuSensoryFeedback(.selection, trigger: picked)
+    .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
   }
 
   /// Something else… opens the field, Options goes back to the choices, and Skip passes a
@@ -524,7 +528,7 @@ private struct CardQuestion: View {
       Button {
         withAnimation(.easeOut(duration: 0.2)) { draft.writing = false }
       } label: {
-        Label("Options", image: .chevronLeft)
+        Label("Options", icon: .chevronLeft)
       }
       .buttonStyle(.card(.secondary))
     } else if question.allowsText && !question.secret {
@@ -659,11 +663,11 @@ private struct CardPlan: View {
       }
       CardAnswers {
         Button(action: open) {
-          Label("View plan", image: .plan)
+          Label("View plan", icon: .plan)
         }
         .buttonStyle(.card(.secondary))
         Button(action: approve) {
-          Label("Approve", image: .check)
+          Label("Approve", icon: .check)
         }
         .buttonStyle(.card(.primary))
         .disabled(drafts.planMode(tool) == nil)

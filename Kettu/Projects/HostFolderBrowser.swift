@@ -51,7 +51,7 @@ struct HostFolderBrowser: View {
       page(rootFolder, isRoot: true)
         .id(rootFolder)
         .navigationDestination(for: String.self) { folder in page(folder, isRoot: false) }
-        .navigationDestination(item: $chosen) { folder in
+        .kettuNavigationDestination(item: $chosen) { folder in
           next?(folder.path) { dismiss() }
         }
     }
@@ -275,11 +275,11 @@ private struct HostFolderPage: View {
     .toolbar {
       if isRoot {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close, action: cancel)
+          Button("Cancel", icon: .close, action: cancel)
         }
         if let parent {
           ToolbarItem(placement: .primaryAction) {
-            Button("Up one folder", image: .arrowUp) { jumpTo(parent) }
+            Button("Up one folder", icon: .arrowUp) { jumpTo(parent) }
           }
         }
       }
@@ -369,7 +369,7 @@ private struct HostFolderPage: View {
         .padding(.horizontal, 4)
       }
       .onAppear { proxy.scrollTo("crumb-end", anchor: .trailing) }
-      .onChange(of: shown) { proxy.scrollTo("crumb-end", anchor: .trailing) }
+      .kettuOnChange(of: shown) { proxy.scrollTo("crumb-end", anchor: .trailing) }
     }
   }
 
@@ -555,7 +555,7 @@ private struct HostFolderPage: View {
         Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
       }
     }
-    .animation(.snappy(duration: 0.2), value: on)
+    .animation(.kettuSnappy(duration: 0.2), value: on)
   }
 
   private var foot: some View {

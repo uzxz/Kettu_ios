@@ -59,7 +59,7 @@ struct ElicitationFormCard: View {
     }
     .requestCard()
     .waitingCard(inDock)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("MCP server request")
     .onAppear(perform: start)
@@ -90,7 +90,7 @@ struct ElicitationFormCard: View {
       }
     }
     .disabled(!model.host.state.isConnected)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("MCP server request")
     .onAppear(perform: start)
@@ -198,7 +198,7 @@ struct ElicitationFormCard: View {
                 if on { picked.removeAll { $0 == choice.value } } else { picked.append(choice.value) }
                 lists[field.key] = picked
               } label: {
-                if on { Label(choice.label, image: .check) } else { Text(verbatim: choice.label) }
+                if on { Label(choice.label, icon: .check) } else { Text(verbatim: choice.label) }
               }
             }
           } label: {
@@ -248,7 +248,7 @@ struct ElicitationFormCard: View {
       ) {
         Text(verbatim: field.title)
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .datePickerStyle(.compact)
     } else {
       Button("Pick a date") { texts[field.key] = Self.string(.now, time: time) }
@@ -509,7 +509,7 @@ struct ElicitationLine: View {
           LineButton(title: Text("Open again"), icon: .external) { openURL(page) }
         } else if !fields.isEmpty {
           Button {
-            withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
           } label: {
             DoneLineToggle(title: Text(open ? "Hide values" : "Show values"), open: open)
           }

@@ -62,15 +62,15 @@ struct TaskTimeline: View {
         .padding(.horizontal, 16)
         .padding(.top, 2)
         .padding(.bottom, 12)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: items.map(\.id))
+        .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: items.map(\.id))
       } else {
         TaskEndedSummary(view: view, model: model, actions: actions)
           .padding(.bottom, 12)
       }
     }
-    .contentMargins(.top, 2, for: .scrollContent)
-    .defaultScrollAnchor(view.status == .running ? .bottom : .top, for: .initialOffset)
-    .defaultScrollAnchor(.top, for: .alignment)
+    .kettuContentMargins(.top, 2, for: .scrollContent)
+    .kettuDefaultScrollAnchor(view.status == .running ? .bottom : .top, for: .initialOffset)
+    .kettuDefaultScrollAnchor(.top, for: .alignment)
     .scrollDismissesKeyboard(.interactively)
   }
 }
@@ -145,7 +145,7 @@ private struct TaskRequirement: View {
       .frame(maxHeight: expanded ? nil : folded, alignment: .top)
       .clipped()
       if !expanded && whole > folded + 2 {
-        Button("Show more") { withAnimation(.snappy) { expanded = true } }
+        Button("Show more") { withAnimation(.kettuSnappy) { expanded = true } }
           .font(.footnote.weight(.semibold))
           .foregroundStyle(Palette.control)
           .buttonStyle(.plain)

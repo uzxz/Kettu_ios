@@ -154,7 +154,7 @@ struct BotChannelCompactRow: View {
             set: { next in toggleChannel(enabled: next) }
           )
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
         .toggleStyle(.soft)
         .disabled(!host.state.isConnected || busy)
       }

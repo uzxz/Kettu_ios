@@ -53,7 +53,7 @@ struct ToastView: View {
       close()
     }
     .task {
-      AccessibilityNotification.Announcement(toast.message).post()
+      kettuAnnounce(toast.message)
       try? await Task.sleep(for: .seconds(toast.seconds))
       close()
     }

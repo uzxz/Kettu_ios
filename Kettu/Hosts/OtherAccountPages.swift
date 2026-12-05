@@ -41,14 +41,14 @@ struct OtherAccountHostsPage: View {
       }
       Section {
         NavigationLink(value: AppRoute.you(.account)) {
-          Label("Kettu account", image: .user)
+          Label("Kettu account", icon: .user)
         }
         .labelStyle(TintedLabelStyle())
       }
     }
     .formPage(Text("Another account"), density: .compact)
     // The last of them came back, as when its computer signed in to this account again.
-    .onChange(of: app.otherAccountHosts.isEmpty) { if app.otherAccountHosts.isEmpty { dismiss() } }
+    .kettuOnChange(of: app.otherAccountHosts.isEmpty) { if app.otherAccountHosts.isEmpty { dismiss() } }
   }
 }
 
@@ -81,7 +81,7 @@ struct HostOtherAccountView: View {
         Button {
           app.open(.you(.account))
         } label: {
-          Label("Kettu account", image: .user)
+          Label("Kettu account", icon: .user)
         }
         .buttonStyle(.primary(.large, fill: true))
         Button("Remove from this \(model)") { confirmRemove = true }

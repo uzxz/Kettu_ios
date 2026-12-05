@@ -104,7 +104,7 @@ struct BotChannelConfigSheet: View {
               if testing {
                 ProgressView().controlSize(.small)
               } else {
-                Label("Test connection", image: .bolt)
+                Label("Test connection", icon: .bolt)
               }
             }
             .buttonStyle(.secondary(.regular, fill: true))
@@ -115,7 +115,7 @@ struct BotChannelConfigSheet: View {
                 if pairingBusy {
                   ProgressView().controlSize(.small)
                 } else {
-                  Label("New /pair code", image: .key)
+                  Label("New /pair code", icon: .key)
                 }
               }
               .buttonStyle(.quiet(.regular, fill: true))
@@ -208,7 +208,7 @@ struct BotChannelConfigSheet: View {
             set: { configure(BotChannelConfigPatch(enabled: $0)) }
           )
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
         .toggleStyle(.soft)
         .disabled(!host.state.isConnected || busy)
       }
@@ -226,7 +226,7 @@ struct BotChannelConfigSheet: View {
               set: { bind(botId: liveBot.id, patch: BotChannelBindingPatch(enabled: $0)) }
             )
           )
-          .labelsHidden()
+          .kettuLabelsHidden()
           .toggleStyle(.soft)
           .disabled(!host.state.isConnected || busy)
         }
@@ -316,7 +316,7 @@ struct BotChannelConfigSheet: View {
               set: { configure(BotChannelConfigPatch(allowGroupMention: $0)) }
             )
           )
-          .labelsHidden()
+          .kettuLabelsHidden()
           .toggleStyle(.soft)
           .disabled(!host.state.isConnected || busy)
         }
@@ -369,7 +369,7 @@ struct BotChannelConfigSheet: View {
               copiedPair = false
             }
           } label: {
-            Label(copiedPair ? "Copied" : "Copy", image: copiedPair ? .check : .copy)
+            Label(copiedPair ? "Copied" : "Copy", icon: copiedPair ? .check : .copy)
           }
           .buttonStyle(.primary(.small))
         } else {
@@ -421,7 +421,7 @@ struct BotChannelConfigSheet: View {
             copiedSummon = false
           }
         } label: {
-          Label(copiedSummon ? "Copied" : "Copy", image: copiedSummon ? .check : .copy)
+          Label(copiedSummon ? "Copied" : "Copy", icon: copiedSummon ? .check : .copy)
         }
         .buttonStyle(.quiet(.small))
       }

@@ -125,7 +125,7 @@ private struct PermissionRow: View {
         }
       }
     } label: {
-      Label("iOS notifications", image: .bell)
+      Label("iOS notifications", icon: .bell)
     }
   }
 }
@@ -204,7 +204,7 @@ struct HostNotificationsPage: View {
         Section {
           if !screenless {
             Toggle(isOn: binding(.onlyAway, state)) {
-              Label(NotificationKind.onlyAway.title, image: NotificationKind.onlyAway.icon)
+              Label(NotificationKind.onlyAway.title, icon: NotificationKind.onlyAway.icon)
             }
             .disabled(!editable)
           }
@@ -230,7 +230,7 @@ struct HostNotificationsPage: View {
                     Button {
                       change { try await notifications.setMuted(false, session: sessionId, on: host) }
                     } label: {
-                      Label("Unmute", image: .bell)
+                      Label("Unmute", icon: .bell)
                     }
                     .tint(Palette.control)
                   }

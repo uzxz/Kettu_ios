@@ -18,8 +18,8 @@ struct PagePermissionsPage: View {
     Form {
       if let consents {
         if consents.isEmpty {
-          ContentUnavailableView {
-            Label("No page permissions", image: .artifacts)
+          KettuContentUnavailableView {
+            Label("No page permissions", icon: .artifacts)
           } description: {
             Text("When a page asks to read project files or ask your agent and you allow it, it shows here.")
           }
@@ -288,8 +288,8 @@ struct AllowedDevicesPage: View {
     Form {
       if let ids {
         if ids.isEmpty {
-          ContentUnavailableView {
-            Label("No device is always allowed", image: .phone)
+          KettuContentUnavailableView {
+            Label("No device is always allowed", icon: .phone)
           } description: {
             Text("Choose Always allow this device when an agent asks.")
           }

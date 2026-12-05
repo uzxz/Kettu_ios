@@ -345,7 +345,7 @@ struct BackgroundTaskPage: View {
       if let task {
         content(task)
       } else {
-        ContentUnavailableView("This command is gone", image: .terminal)
+        KettuContentUnavailableView("This command is gone", image: .terminal)
       }
     }
     .task(id: task?.status == .running) {
@@ -425,9 +425,9 @@ struct BackgroundTaskPage: View {
       }
       .padding(.bottom, 96)
     }
-    .defaultScrollAnchor(.top, for: .alignment)
-    .defaultScrollAnchor(live ? .bottom : .top, for: .initialOffset)
-    .defaultScrollAnchor(live ? .bottom : nil, for: .sizeChanges)
+    .kettuDefaultScrollAnchor(.top, for: .alignment)
+    .kettuDefaultScrollAnchor(live ? .bottom : .top, for: .initialOffset)
+    .kettuDefaultScrollAnchor(live ? .bottom : nil, for: .sizeChanges)
     .overlay(alignment: .bottom) {
       HStack(spacing: 8) {
         Button {
@@ -438,7 +438,7 @@ struct BackgroundTaskPage: View {
             copied = false
           }
         } label: {
-          Label(copied ? "Copied" : "Copy output", image: copied ? .check : .copy).frame(maxWidth: .infinity)
+          Label(copied ? "Copied" : "Copy output", icon: copied ? .check : .copy).frame(maxWidth: .infinity)
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .large, fill: true, pill: true))
         .disabled(output?.isEmpty != false)

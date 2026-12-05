@@ -27,13 +27,13 @@ struct MemoryImportSheet: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel", image: .close) { dismiss() }
+            Button("Cancel", icon: .close) { dismiss() }
           }
           ToolbarItem(placement: .confirmationAction) {
             if busy {
               ProgressView()
             } else {
-              Button("Import", image: .check, action: run)
+              Button("Import", icon: .check, action: run)
                 .disabled(chosen.allSatisfy(\.entries.isEmpty) || !host.state.isConnected)
             }
           }

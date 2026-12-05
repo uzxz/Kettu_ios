@@ -53,7 +53,7 @@ struct GenUiCardView: View {
         activeCard
       }
     }
-    .onChange(of: entry.state) { _, nextRemote in
+    .kettuOnChange(of: entry.state) { _, nextRemote in
       // Sync local state when the agent updates the card in place via `render_ui(id, patchState)`.
       if draftState != nextRemote {
         draftState = nextRemote
@@ -82,7 +82,7 @@ struct GenUiCardView: View {
 
     return VStack(alignment: .leading, spacing: 0) {
       Button {
-        withAnimation(.snappy(duration: 0.22)) { expanded.toggle() }
+        withAnimation(.kettuSnappy(duration: 0.22)) { expanded.toggle() }
       } label: {
         HStack(spacing: 8) {
           Image(icon: isSubmitted ? .checkCircle : .xCircle)
@@ -128,7 +128,7 @@ struct GenUiCardView: View {
               Button {
                 app.open(.artifact(hostId: model.host.id, id: artifactId, sheet: nil))
               } label: {
-                Label("Open artifact", image: .artifacts)
+                Label("Open artifact", icon: .artifacts)
               }
               .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
             }
@@ -530,7 +530,7 @@ struct GenUiActionRow: View {
           .lineLimit(2)
           .multilineTextAlignment(.leading)
         Button {
-          withAnimation(.snappy(duration: 0.2)) { open.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.2)) { open.toggle() }
         } label: {
           HStack(spacing: 2) {
             Text(open ? "Hide" : "Parameters")

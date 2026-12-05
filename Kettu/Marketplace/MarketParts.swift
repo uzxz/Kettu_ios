@@ -524,7 +524,7 @@ struct MarketToastView: View {
     .accessibilityElement(children: .combine)
     .onTapGesture(perform: close)
     .task {
-      AccessibilityNotification.Announcement(toast.text).post()
+      kettuAnnounce(toast.text)
       try? await Task.sleep(for: .seconds(4))
       close()
     }
@@ -556,11 +556,16 @@ struct MarketSheetCard<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
-          row.padding(.horizontal, 14)
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
+            row.padding(.horizontal, 14)
+          }
         }
+      } else {
+        VStack(spacing: 0) { content }
+          .padding(.horizontal, 14)
       }
     }
     .hairlineCard(radius: 14)

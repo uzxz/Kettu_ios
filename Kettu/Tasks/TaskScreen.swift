@@ -44,22 +44,22 @@ struct TaskScreen: View {
       if let view = model.view {
         page(view)
       } else if model.removed {
-        ContentUnavailableView {
-          Label("This task is gone", image: .flowchart)
+        KettuContentUnavailableView {
+          Label("This task is gone", icon: .flowchart)
         } description: {
           Text("It was deleted, or its computer no longer lists it.")
         }
       } else if let failure = model.failure {
-        ContentUnavailableView {
-          Label("Couldn't open this task", image: .alert)
+        KettuContentUnavailableView {
+          Label("Couldn't open this task", icon: .alert)
         } description: {
           Text(failure)
         } actions: {
           Button("Try again") { Task { await model.read() } }.buttonStyle(.primary)
         }
       } else if !host.state.isConnected && host.loaded {
-        ContentUnavailableView {
-          Label("Couldn't open this task", image: .wifiOff)
+        KettuContentUnavailableView {
+          Label("Couldn't open this task", icon: .wifiOff)
         } description: {
           Text("Its computer isn't connected. It shows again once it is.")
         }
@@ -68,7 +68,7 @@ struct TaskScreen: View {
       }
     }
     .background(Palette.app)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
       if let summary = model.summary {
         ToolbarItem(placement: .principal) { titleButton(summary) }
@@ -107,14 +107,14 @@ struct TaskScreen: View {
         .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
     }
-    .navigationDestination(item: $panel) { item in
+    .kettuNavigationDestination(item: $panel) { item in
       TaskPanelPage(panel: item, model: model, session: stepSession)
     }
-    .navigationDestination(item: $stepOpened) { opened in
+    .kettuNavigationDestination(item: $stepOpened) { opened in
       SessionScreen(model: host.session(opened.id)).environment(\.taskBelow, model.taskId)
     }
-    .onChange(of: panel) { _, next in if next != nil { menu = nil } }
-    .onChange(of: stepOpened) { _, next in if next != nil { menu = nil } }
+    .kettuOnChange(of: panel) { _, next in if next != nil { menu = nil } }
+    .kettuOnChange(of: stepOpened) { _, next in if next != nil { menu = nil } }
     .onDisappear { menu = nil }
     .sheet(item: $picking) { target in pickSheet(target) }
     .task { await model.start() }
@@ -122,13 +122,13 @@ struct TaskScreen: View {
       guard let worktree, let sessionId = stepSession?.id else { return }
       await panelSummary.follow(host, projectPath: worktree, sessionId: sessionId)
     }
-    .onChange(of: model.summary?.unread, initial: true) { _, unread in
+    .kettuOnChange(of: model.summary?.unread, initial: true) { _, unread in
       // Shown, it counts as read; marked unread here, it stays so.
       guard unread == true, !markedRead else { return }
       markedRead = true
       Task { await model.update(unread: false) }
     }
-    .onChange(of: model.removed) { _, removed in
+    .kettuOnChange(of: model.removed) { _, removed in
       if removed && model.view != nil { dismiss() }
     }
     .textAlert(
@@ -188,7 +188,7 @@ struct TaskScreen: View {
         ) {
           if let need = needs.first {
             TaskWaitPill(title: TaskDockWords.title(need, view: view, host: host)) {
-              withAnimation(.snappy(duration: 0.3)) { docked = true }
+              withAnimation(.kettuSnappy(duration: 0.3)) { docked = true }
             }
           }
         }
@@ -196,7 +196,7 @@ struct TaskScreen: View {
           VStack(spacing: 0) {
             if open {
               TaskDock(view: view, model: model, actions: actions) {
-                withAnimation(.snappy(duration: 0.3)) { docked = false }
+                withAnimation(.kettuSnappy(duration: 0.3)) { docked = false }
               }
               .transition(.move(edge: .bottom).combined(with: .opacity))
             }
@@ -237,7 +237,7 @@ struct TaskScreen: View {
     .safeAreaInset(edge: .top, spacing: 0) {
       TaskViewSwitch(chart: $chart).padding(.bottom, 8)
     }
-    .onChange(of: needs.isEmpty) { _, empty in
+    .kettuOnChange(of: needs.isEmpty) { _, empty in
       if empty { docked = false }
     }
   }
@@ -289,24 +289,24 @@ struct TaskScreen: View {
           Task { await model.update(pinned: summary.pinnedAt == nil) }
         } label: {
           if summary.pinnedAt == nil {
-            Label("Pin", image: .pin)
+            Label("Pin", icon: .pin)
           } else {
-            Label("Unpin", image: .unpin)
+            Label("Unpin", icon: .unpin)
           }
         }
         Button {
           Task { await model.update(unread: !summary.unread) }
         } label: {
           if summary.unread {
-            Label("Mark as read", image: .circle)
+            Label("Mark as read", icon: .circle)
           } else {
-            Label("Mark as unread", image: .mailOpen)
+            Label("Mark as unread", icon: .mailOpen)
           }
         }
         Button {
           renaming = true
         } label: {
-          Label("Rename…", image: .edit)
+          Label("Rename…", icon: .edit)
         }
       }
       // A system menu draws its icons in the tint; these stay ink.
@@ -315,21 +315,21 @@ struct TaskScreen: View {
         Button {
           archive(summary)
         } label: {
-          Label("Archive", image: .archive)
+          Label("Archive", icon: .archive)
         }
         .tint(Palette.ink)
         if summary.status == .running {
           Button(role: .destructive) {
             cancelling = true
           } label: {
-            Label("Cancel task…", image: .stopCircle)
+            Label("Cancel task…", icon: .stopCircle)
           }
           .destructiveMenuIcon()
         } else {
           Button(role: .destructive) {
             deleting = true
           } label: {
-            Label("Delete…", image: .trash)
+            Label("Delete…", icon: .trash)
           }
           .destructiveMenuIcon()
         }

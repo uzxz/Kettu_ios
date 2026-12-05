@@ -91,7 +91,7 @@ struct HeatmapCard: View {
           .padding(.trailing, 4)
           .padding(.vertical, 1)
         }
-        .defaultScrollAnchor(.trailing)
+        .kettuDefaultScrollAnchor(.trailing)
         // 用纯色渐变叠加替代离屏 .mask，视觉一致且消除滚动时 GPU 离屏遮罩合成。
         .overlay(alignment: .leading) {
           LinearGradient(colors: [Palette.card, Palette.card.opacity(0)], startPoint: .leading, endPoint: .trailing)

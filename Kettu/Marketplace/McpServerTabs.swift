@@ -41,7 +41,7 @@ struct McpToolsTab: View {
         }
         .formBareRow()
       }
-      .listSectionSpacing(12)
+      .kettuListSectionSpacing(12)
       let shown = shown(tools)
       Section {
         if shown.isEmpty {
@@ -90,7 +90,7 @@ struct McpToolsTab: View {
       .background(Palette.warningTint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
       .formBareRow()
     }
-    .listSectionSpacing(12)
+    .kettuListSectionSpacing(12)
   }
 
   private func review() { sheet = .toolReview(serverId: server.id, title: server.title) }
@@ -112,7 +112,7 @@ struct McpToolsTab: View {
         Toggle(isOn: Binding(get: { !tool.off }, set: { on in set(tool, on) })) {
           Text("Turn \(tool.name) on for every agent")
         }
-        .labelsHidden()
+        .kettuLabelsHidden()
         .padding(.top, 1)
       }
       VStack(alignment: .leading, spacing: 3) {
@@ -230,7 +230,7 @@ struct McpCallsTab: View {
       }
       .formBareRow()
     }
-    .listSectionSpacing(12)
+    .kettuListSectionSpacing(12)
     if let calls {
       if calls.isEmpty {
         Section {
@@ -317,7 +317,7 @@ struct McpCallsTab: View {
       .contentShape(Rectangle())
       .onTapGesture {
         guard failed else { return }
-        withAnimation(.snappy) { opened = open ? nil : call.at }
+        withAnimation(.kettuSnappy) { opened = open ? nil : call.at }
       }
     }
     .formRowInsets(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 14))
@@ -431,14 +431,14 @@ struct McpLogsTab: View {
                 UIPasteboard.general.string = log.text
                 model.show(String(localized: "Copied the log"))
               } label: {
-                Label("Copy", image: .copy)
+                Label("Copy", icon: .copy)
               }
               .buttonStyle(.secondary(.large))
               .disabled(log.text.isEmpty)
             }
             .formBareRow()
           }
-          .listSectionSpacing(10)
+          .kettuListSectionSpacing(10)
           Section {
             if log.text.isEmpty {
               Text("This process has written nothing yet.").foregroundStyle(Palette.ink3)
@@ -622,7 +622,7 @@ struct McpSettingsTab: View {
       }
     }
     .onAppear { text = initial }
-    .onChange(of: initial) { text = initial }
+    .kettuOnChange(of: initial) { text = initial }
     values
     if remote { signIn }
     run

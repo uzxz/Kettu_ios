@@ -124,10 +124,10 @@ struct HomeView: View {
     // Allow compact rows without forcing a minimum list row height.
     .environment(\.defaultMinListRowHeight, 0)
     .plainList()
-    .contentMargins(.bottom, 24, for: .scrollContent)
+    .kettuContentMargins(.bottom, 24, for: .scrollContent)
     .modifier(HomeBars())
-    .onChange(of: app.hostFilter) { projectFilter = "" }
-    .onChange(of: app.selection, initial: true) { _, selected in
+    .kettuOnChange(of: app.hostFilter) { projectFilter = "" }
+    .kettuOnChange(of: app.selection, initial: true) { _, selected in
       guard grouping == .project else { return }
       guard let selected else {
         lastAutoExpanded = nil
@@ -343,7 +343,7 @@ struct HomeView: View {
           Button {
             app.open(.archivedSessions(host.id))
           } label: {
-            Label("Archived sessions", image: .archive)
+            Label("Archived sessions", icon: .archive)
           }
         } else {
           Menu {
@@ -359,7 +359,7 @@ struct HomeView: View {
               }
             }
           } label: {
-            Label("Archived sessions", image: .archive)
+            Label("Archived sessions", icon: .archive)
           }
         }
       }

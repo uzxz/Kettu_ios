@@ -212,7 +212,7 @@ struct ArtifactsView: View {
       .padding(.bottom, 28)
     }
     .scrollDismissesKeyboard(.immediately)
-    .coordinateSpace(.named(Self.space))
+    .coordinateSpace(name: Self.space)
     .allowsHitTesting(toolMenu == nil)
     .overlay {
       // A tap or drag outside an open menu closes it and does not reach what is under it.
@@ -245,24 +245,24 @@ struct ArtifactsView: View {
       }
     }
     .modifier(ArtifactsChrome(host: scopeHost, projectPath: scopePath, searchable: !nothingAnywhere) { toggleSearch() })
-    .navigationDestination(item: $opened) { ref in
+    .kettuNavigationDestination(item: $opened) { ref in
       if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
     }
     .navigationDestination(isPresented: $showDeleted) {
       RecentlyDeletedView(model: model, hosts: connected, scope: scope)
     }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
     }
-    .onChange(of: opened) { _, next in if next != nil { toolMenu = nil } }
-    .onChange(of: showDeleted) { _, shown in if shown { toolMenu = nil } }
-    .onChange(of: openSession) { _, next in if next != nil { toolMenu = nil } }
-    .onChange(of: app.hostFilter) { toolMenu = nil }
-    .onChange(of: app.section) { toolMenu = nil }
-    .onChange(of: app.computerMenu.open) { _, open in if open { toolMenu = nil } }
+    .kettuOnChange(of: opened) { _, next in if next != nil { toolMenu = nil } }
+    .kettuOnChange(of: showDeleted) { _, shown in if shown { toolMenu = nil } }
+    .kettuOnChange(of: openSession) { _, next in if next != nil { toolMenu = nil } }
+    .kettuOnChange(of: app.hostFilter) { toolMenu = nil }
+    .kettuOnChange(of: app.section) { toolMenu = nil }
+    .kettuOnChange(of: app.computerMenu.open) { _, open in if open { toolMenu = nil } }
     .onDisappear { toolMenu = nil }
     .task(id: connected.map(\.id)) { await model.follow(connected) }
-    .onChange(of: offline.map(\.id), initial: true) { model.readCopies(offline) }
+    .kettuOnChange(of: offline.map(\.id), initial: true) { model.readCopies(offline) }
     .textAlert("Rename artifact", isPresented: renamingShown, text: newTitle, placeholder: "Title", confirm: "Rename") {
       rename($0)
     }
@@ -281,7 +281,7 @@ struct ArtifactsView: View {
   }
 
   private func toggleSearch() {
-    withAnimation(.snappy) { searching.toggle() }
+    withAnimation(.kettuSnappy) { searching.toggle() }
     if searching { searchFocused = true } else { filter = "" }
   }
 
@@ -295,7 +295,7 @@ struct ArtifactsView: View {
     if toolMenu != next {
       menuTop = toolsBottomBox.value
     }
-    withAnimation(.snappy(duration: 0.25)) { toolMenu = toolMenu == next ? nil : next }
+    withAnimation(.kettuSnappy(duration: 0.25)) { toolMenu = toolMenu == next ? nil : next }
   }
 
   /// The tab's opening sentence: how many artifacts there are, then which are being written and where.
@@ -625,9 +625,9 @@ struct ArtifactsView: View {
         if loading {
           ProgressView().padding(.top, 60)
         } else if !filter.trimmingCharacters(in: .whitespaces).isEmpty {
-          ContentUnavailableView.search(text: filter).padding(.top, 40)
+          KettuContentUnavailableView.search(text: filter).padding(.top, 40)
         } else if hosts.isEmpty {
-          ContentUnavailableView(
+          KettuContentUnavailableView(
             "No computer yet", image: .computer,
             description: Text("Artifacts show here once a computer is added.")
           )

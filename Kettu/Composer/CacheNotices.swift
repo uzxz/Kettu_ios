@@ -180,9 +180,9 @@ struct FailurePop: View {
       text: Text(verbatim: failure.words), close: close
     )
     .task(id: failure.id) {
-      AccessibilityNotification.Announcement(
+      kettuAnnounce(
         failure.notSent ? String(localized: "Message not sent. \(failure.words)") : failure.words
-      ).post()
+      )
     }
   }
 }

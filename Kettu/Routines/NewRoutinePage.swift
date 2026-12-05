@@ -114,7 +114,7 @@ struct NewRoutinePage: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .formPage(Text("New routine"))
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         if creating {

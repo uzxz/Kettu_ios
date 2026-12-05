@@ -8,7 +8,7 @@ import UIKit
 /// so a change of scroll phase does not redraw the whole screen.
 private final class ScrollTracking {
   var dragging = false
-  var phase: ScrollPhase = .idle
+  var phase: KettuScrollPhase = .idle
 }
 
 struct SessionScreen: View {
@@ -184,8 +184,8 @@ struct SessionScreen: View {
       if let thread = model.thread {
         conversation(thread)
       } else if let failure = model.failure {
-        ContentUnavailableView {
-          Label("Can't open this session", image: .alert)
+        KettuContentUnavailableView {
+          Label("Can't open this session", icon: .alert)
         } description: {
           Text(failure)
         } actions: {
@@ -215,7 +215,7 @@ struct SessionScreen: View {
         keyboard.scheduleReconcile(delayMilliseconds: 60)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
       // The system back button can't carry a badge, and replacing it loses the swipe back, so the
       // count sits right after the arrow.
@@ -323,10 +323,10 @@ struct SessionScreen: View {
         .id(flashed.id)
         .transition(.move(edge: .top).combined(with: .opacity))
         .accessibilityAddTraits(.isStaticText)
-        .onAppear { AccessibilityNotification.Announcement(flashed.text).post() }
+        .onAppear { kettuAnnounce(flashed.text) }
       }
     }
-    .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: model.flashed)
+    .animation(reduceMotion ? nil : .kettuSnappy(duration: 0.3), value: model.flashed)
     .overlay(alignment: .top) {
       if menu == .viewers, let viewers {
         GeometryReader { geometry in
@@ -379,7 +379,7 @@ struct SessionScreen: View {
         .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
     }
-    .onChange(of: model.id) {
+    .kettuOnChange(of: model.id) {
       menu = nil
       hiddenAbove = nil
       keptTop = nil
@@ -392,7 +392,7 @@ struct SessionScreen: View {
       outlineHeld = false
       keyboard.reconcileNow()
     }
-    .onChange(of: menu) { if menu == nil { menuPullRequests = false } }
+    .kettuOnChange(of: menu) { if menu == nil { menuPullRequests = false } }
     .overlay(alignment: .bottom) {
       if let toast {
         MarketToastView(toast: toast) { self.toast = nil }
@@ -423,7 +423,7 @@ struct SessionScreen: View {
           FilePreview(host: model.host, projectPath: folder, target: target, change: nil)
             .toolbar {
               ToolbarItem(placement: .cancellationAction) {
-                Button("Close", image: .close) { openedFile = nil }
+                Button("Close", icon: .close) { openedFile = nil }
               }
             }
         }
@@ -439,7 +439,7 @@ struct SessionScreen: View {
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-              Button("Close", image: .close) { openedAudio = nil }
+              Button("Close", icon: .close) { openedAudio = nil }
             }
           }
       }
@@ -457,7 +457,7 @@ struct SessionScreen: View {
         ReportPage(host: model.host, draft: draft)
           .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-              Button("Close", image: .close) { model.reportDraft = nil }
+              Button("Close", icon: .close) { model.reportDraft = nil }
             }
           }
       }
@@ -486,7 +486,7 @@ struct SessionScreen: View {
       OpenFileLinkAction { url in openFileLink(url) }
     )
     .environment(\.githubReferences, model.host.references)
-    .onChange(of: liveSession, initial: true) { _, live in
+    .kettuOnChange(of: liveSession, initial: true) { _, live in
       guard let live else { return }
       drawnLive = live
       // Once the frame that draws it is laid out.
@@ -532,7 +532,7 @@ struct SessionScreen: View {
       if !reduceMotion { try? await Task.sleep(for: .milliseconds(40)) }
       entered = true
     }
-    .onChange(of: plan == nil) { _, gone in
+    .kettuOnChange(of: plan == nil) { _, gone in
       if gone { planOpen = false }
     }
     .fullScreenCover(item: Binding(get: { model.viewing }, set: { model.viewing = $0 })) { target in
@@ -542,7 +542,7 @@ struct SessionScreen: View {
     .environment(\.mediaZoom, mediaZoom)
     // Route forked sessions through the single root NavigationStack path instead of registering
     // recursive navigationDestination modifiers inside pushed SessionScreen instances.
-    .onChange(of: model.forked) { _, forkedId in
+    .kettuOnChange(of: model.forked) { _, forkedId in
       guard let forkedId else { return }
       model.forked = nil
       app.open(.session(SessionRef(hostId: model.host.id, sessionId: forkedId)))
@@ -566,7 +566,7 @@ struct SessionScreen: View {
         }
       }
     }
-    .onChange(of: ref) { _, next in
+    .kettuOnChange(of: ref) { _, next in
       app.sessionRefChanged(screen, ref: next)
     }
     .modifier(DeleteFromTitle(isPresented: $deleting, host: model.host, summary: summary) { goBack() })
@@ -697,17 +697,17 @@ struct SessionScreen: View {
     .environment(\.sessionUserBubbleLeadingInset, userBubbleLeadingInset)
     .buttonStyle(.borderless)
     // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
-    .contentMargins(
+    .kettuContentMargins(
       .top, !model.host.state.isConnected && model.host.signal == .failed && step?.summary == nil ? 44 : 8,
       for: .scrollContent
     )
-    .defaultScrollAnchor(.bottom)
+    .kettuDefaultScrollAnchor(.bottom)
     .scrollDismissesKeyboard(.interactively)
 
     return baseList
     // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
     // the end, to 12 pt further up, so most scrolling changes nothing.
-    .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
+    .kettuOnScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
       ThreadOutlineScroll.quantized(
         contentOffsetY: Double(geometry.contentOffset.y),
         contentHeight: Double(geometry.contentSize.height),
@@ -733,16 +733,16 @@ struct SessionScreen: View {
       track.setFollowing(following)
       track.apply(scroll)
     }
-    .onChange(of: following, initial: true) { _, now in
+    .kettuOnChange(of: following, initial: true) { _, now in
       track.setFollowing(now)
     }
-    .onScrollGeometryChange(for: Bool.self) {
+    .kettuOnScrollGeometryChange(for: Bool.self) {
       $0.contentOffset.y + $0.contentInsets.top > 4
     } action: { _, now in
       underBar = now
     }
     .overlay(alignment: .top) { TopBarGround(shown: underBar) }
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       scrollState.dragging = phase == .interacting
       track.setScrolling(phase == .interacting || phase == .decelerating)
       if phase == .interacting {
@@ -758,12 +758,12 @@ struct SessionScreen: View {
     }
     #if DEBUG
       // The scroll bench moves the list as a finger would, so following lets go of the end.
-      .onChange(of: SessionBench.shared.driving) { _, driving in
+      .kettuOnChange(of: SessionBench.shared.driving) { _, driving in
         scrollState.dragging = driving
         track.setScrolling(driving)
       }
     #endif
-    .onChange(of: items.dropFirst(start).first?.id) {
+    .kettuOnChange(of: items.dropFirst(start).first?.id) {
       // Drawn above the item that was on top, which stays where it was, or below the end
       // while the thread follows it.
       track.invalidateOffscreen()
@@ -778,7 +778,7 @@ struct SessionScreen: View {
     .onAppear {
       if following { scrollToEnd(animated: false) }
     }
-    .onChange(of: finder.current) { _, target in
+    .kettuOnChange(of: finder.current) { _, target in
       guard model.finding, let target else { return }
       following = false
       reveal(target, at: finder.position(of: target))
@@ -791,7 +791,7 @@ struct SessionScreen: View {
       try? await Task.sleep(for: .milliseconds(120))
       reveal(target.entryId, at: target.pos)
     }
-    .onChange(of: model.mark) { old, new in
+    .kettuOnChange(of: model.mark) { old, new in
       keepWindow(old, new)
       if following || Self.sentByUser(old, new) {
         following = true
@@ -800,12 +800,12 @@ struct SessionScreen: View {
         newBelow = true
       }
     }
-    .onChange(of: thread.session.status) {
+    .kettuOnChange(of: thread.session.status) {
       if following { follow() }
     }
     // The dock, the reply box or the queue can take the composer's place after the thread first
     // lands at its end, and the end has to stay above whatever is there.
-    .onChange(of: bottomHeight) {
+    .kettuOnChange(of: bottomHeight) {
       guard following else { return }
       // On the next turn, once the list has the new inset.
       scrollToEnd(animated: false)
@@ -889,7 +889,7 @@ struct SessionScreen: View {
     .animation(.easeOut(duration: 0.2), value: offline)
     .animation(.easeOut(duration: 0.2), value: model.host.signal)
     .animation(.easeOut(duration: 0.2), value: backOnline)
-    .onChange(of: model.host.state.isConnected) { was, now in
+    .kettuOnChange(of: model.host.state.isConnected) { was, now in
       guard now, !was else { return }
       backOnline = true
       Task {
@@ -953,7 +953,7 @@ struct SessionScreen: View {
       }
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)
       .animation(.easeOut(duration: 0.22), value: model.replyingInstead)
-      .onChange(of: model.dockRequests.map(\.id)) { old, new in
+      .kettuOnChange(of: model.dockRequests.map(\.id)) { old, new in
         // A new request brings the dock back over a reply being written.
         if new.contains(where: { !old.contains($0) }) { model.replyingInstead = false }
       }
@@ -1566,7 +1566,7 @@ struct SessionScreen: View {
         .focused($titleFocused)
         .submitLabel(.done)
         .onSubmit(finishRename)
-        .onChange(of: titleFocused) { _, focused in
+        .kettuOnChange(of: titleFocused) { _, focused in
           if !focused { finishRename() }
         }
         .frame(maxWidth: titleWidth)

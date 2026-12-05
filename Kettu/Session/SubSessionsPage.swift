@@ -142,7 +142,7 @@ private struct SubSessionNeed: View {
               icon: .clock, text: host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you"))
             CardAnswers {
               Button(action: open) {
-                Label("Open session", image: .external)
+                Label("Open session", icon: .external)
               }
               .buttonStyle(.card(.primary))
             }

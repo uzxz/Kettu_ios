@@ -219,7 +219,7 @@ struct BotsListView: View {
       }
     }
     .plainList()
-    .contentMargins(.bottom, 28, for: .scrollContent)
+    .kettuContentMargins(.bottom, 28, for: .scrollContent)
     .modifier(
       BotsBars(
         tabRoot: tabRoot,
@@ -331,7 +331,7 @@ struct BotsListView: View {
           Button {
             item.host.setBotPaused(item.bot.id, paused: !item.bot.paused)
           } label: {
-            Label(item.bot.paused ? "Resume" : "Pause", image: item.bot.paused ? .play : .pause)
+            Label(item.bot.paused ? "Resume" : "Pause", icon: item.bot.paused ? .play : .pause)
           }
           .tint(item.bot.paused ? Palette.online : Palette.warning)
         }
@@ -441,7 +441,7 @@ struct BotsListView: View {
     Button {
       openNewBot(template: nil)
     } label: {
-      Label("Create custom Bot", image: .plus)
+      Label("Create custom Bot", icon: .plus)
     }
     .buttonStyle(.primary(.large, fill: true))
     .disabled(primaryConnectedHost == nil)
@@ -582,7 +582,7 @@ private struct BotNeedsApprovalCard: View {
         HStack(spacing: 8) {
           if let approve {
             Button(action: approve.action) {
-              Label("Approve", image: .check)
+              Label("Approve", icon: .check)
             }
             .buttonStyle(.primary(.regular, fill: true))
             .disabled(item.targetHost?.state.isConnected != true)
@@ -590,14 +590,14 @@ private struct BotNeedsApprovalCard: View {
             Button {
               onOpenSession(targetHost, sessionId)
             } label: {
-              Label("Review & approve", image: .external)
+              Label("Review & approve", icon: .external)
             }
             .buttonStyle(.primary(.regular, fill: true))
           }
 
           if let deny {
             Button(action: deny.action) {
-              Label("Deny", image: .close)
+              Label("Deny", icon: .close)
             }
             .buttonStyle(.secondary(.regular))
             .disabled(item.targetHost?.state.isConnected != true)

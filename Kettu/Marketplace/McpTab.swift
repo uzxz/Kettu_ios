@@ -95,7 +95,7 @@ struct McpTabSections: View {
           tiles: rest.prefix(3).map { McpTileArt.found(name: $0.name, spec: $0.spec) },
           texts: [Text("Show all \(rows.count)")]
         ) {
-          withAnimation(.snappy) { foundOpen = true }
+          withAnimation(.kettuSnappy) { foundOpen = true }
         }
       }
       ForEach(Array(errors.enumerated()), id: \.offset) { _, error in
@@ -176,7 +176,7 @@ struct McpLibraryRow: View {
         ) {
           Text("\(server.title) on")
         }
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
     }
     .navigationLinkIndicatorVisibility(.hidden)
@@ -247,7 +247,7 @@ struct McpFoundRow: View {
             model.show(String(localized: "Copied the path"))
           } label: {
             Label(
-              "Copy path from \(McpWords.owner(agentId: source.agentId, app: source.app, host: host))", image: .copy)
+              "Copy path from \(McpWords.owner(agentId: source.agentId, app: source.app, host: host))", icon: .copy)
           }
         }
       } label: {

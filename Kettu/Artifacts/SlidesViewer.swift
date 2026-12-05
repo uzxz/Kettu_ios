@@ -55,7 +55,7 @@ struct SlidesViewer: View {
       .padding(.top, topPad)
     }
     .background(Palette.desk)
-    .onChange(of: deck.slides.count) { index = at }
+    .kettuOnChange(of: deck.slides.count) { index = at }
   }
 
   /// Where the slide is in the deck; a long deck shows the dots around it.
@@ -70,7 +70,7 @@ struct SlidesViewer: View {
           .frame(width: i == at ? 16 : 6, height: 6)
       }
     }
-    .animation(reduceMotion ? nil : .snappy(duration: 0.25), value: at)
+    .animation(reduceMotion ? nil : .kettuSnappy(duration: 0.25), value: at)
     .accessibilityHidden(true)
   }
 
@@ -82,7 +82,7 @@ struct SlidesViewer: View {
           ForEach(deck.slides.indices, id: \.self) { i in
             let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
             Button {
-              withAnimation(reduceMotion ? nil : .snappy) { index = i }
+              withAnimation(reduceMotion ? nil : .kettuSnappy) { index = i }
             } label: {
               SlideStage(size: deck.size) {
                 SlideView(deck: deck, slide: deck.slides[i], version: version, files: files)
@@ -110,7 +110,7 @@ struct SlidesViewer: View {
       }
       .scrollIndicators(.hidden)
       .frame(height: thumbWidth * deck.size.height / max(deck.size.width, 1) + 4)
-      .onChange(of: at) { withAnimation { proxy.scrollTo(at, anchor: .center) } }
+      .kettuOnChange(of: at) { withAnimation { proxy.scrollTo(at, anchor: .center) } }
     }
   }
 }

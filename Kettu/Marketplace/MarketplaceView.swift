@@ -181,7 +181,7 @@ private struct MarketplacePage: View {
     }
     .deskForm()
     // The search sits just under the bar, as the frame has it.
-    .contentMargins(.top, -11, for: .scrollContent)
+    .kettuContentMargins(.top, -11, for: .scrollContent)
     .scrollDismissesKeyboard(.immediately)
     .navigationTitle(Text("Marketplace"))
     .navigationBarTitleDisplayMode(.inline)
@@ -196,9 +196,9 @@ private struct MarketplacePage: View {
       // A tap or drag outside the open menu closes it and does not reach what is under it.
       if adding {
         Color.black.opacity(0.06).ignoresSafeArea()
-          .onTapGesture { withAnimation(.snappy) { adding = false } }
+          .onTapGesture { withAnimation(.kettuSnappy) { adding = false } }
           .simultaneousGesture(
-            DragGesture(minimumDistance: 6).onChanged { _ in withAnimation(.snappy) { adding = false } }
+            DragGesture(minimumDistance: 6).onChanged { _ in withAnimation(.kettuSnappy) { adding = false } }
           )
           .accessibilityHidden(true)
           .transition(.opacity)
@@ -212,7 +212,7 @@ private struct MarketplacePage: View {
             topOffset: 0
           )
           MarketAddMenu(host: host, maxHeight: maxHeight) { choice in
-            withAnimation(.snappy) { adding = false }
+            withAnimation(.kettuSnappy) { adding = false }
             sheet = choice
           }
           // Right under the bar's buttons, over the search.
@@ -231,7 +231,7 @@ private struct MarketplacePage: View {
     } content: {
       MarketSheetView(model: model, sheet: $0) { nextSheet = $0 }
     }
-    .onChange(of: sheet != nil) { _, open in if open { adding = false } }
+    .kettuOnChange(of: sheet != nil) { _, open in if open { adding = false } }
     .onDisappear { adding = false }
     .overlay(alignment: .bottom) {
       if let toast = model.toast, sheet == nil {
@@ -241,8 +241,8 @@ private struct MarketplacePage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
-    .animation(.snappy, value: model.finishingOnComputer)
+    .animation(.kettuSnappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.finishingOnComputer)
     .refreshable { await model.refresh() }
     .task(id: host.state.isConnected) {
       guard host.state.isConnected else { return }
@@ -261,7 +261,7 @@ private struct MarketplacePage: View {
     .task { await library.follow() }
     .task(id: host.id) { await McpLibrary.of(host).follow() }
     #if DEBUG
-      .navigationDestination(item: $launchServer) { McpServerPage(model: model, serverId: $0) }
+      .kettuNavigationDestination(item: $launchServer) { McpServerPage(model: model, serverId: $0) }
       .task(id: host.state.isConnected) {
         guard host.state.isConnected,
           UserDefaults.standard.string(forKey: "KettuMcpServer") != nil
@@ -315,7 +315,7 @@ private struct MarketplacePage: View {
   /// The + of the bar, opening the menu card of what can be added.
   private var addButton: some View {
     Button {
-      withAnimation(.snappy) { adding.toggle() }
+      withAnimation(.kettuSnappy) { adding.toggle() }
     } label: {
       Image(icon: .plus)
     }
@@ -344,7 +344,7 @@ private struct MarketplacePage: View {
             Text(
               "Claude Code and Codex plugins are now managed by Claude Code and Codex. The ones you installed keep working there. Kettu plugins work on every agent."
             )
-            Button("Got it") { withAnimation(.snappy) { harnessNoteSeen = true } }
+            Button("Got it") { withAnimation(.kettuSnappy) { harnessNoteSeen = true } }
               .buttonStyle(.secondary(.small))
           }
         }
@@ -367,7 +367,7 @@ private struct MarketplacePage: View {
         if loading || community?.read != true {
           FormLoadingRow().padding(.vertical, 40).formBareRow()
         } else {
-          ContentUnavailableView(
+          KettuContentUnavailableView(
             "Nothing found", image: .search,
             description: Text(
               !model.query.isEmpty
@@ -432,7 +432,7 @@ private struct MarketplacePage: View {
       tiles: rest.prefix(3).map { model.art($0) },
       texts: MarketFold.words(rest.prefix(2).map(\.title), total: rest.count)
     ) {
-      withAnimation(.snappy) { _ = expanded.insert(section.id) }
+      withAnimation(.kettuSnappy) { _ = expanded.insert(section.id) }
     }
   }
 }
@@ -513,7 +513,7 @@ private struct MarketTop: View {
           }
           .padding(.horizontal, 16)
         }
-        .onScrollGeometryChange(for: [Bool].self) { geometry in
+        .kettuOnScrollGeometryChange(for: [Bool].self) { geometry in
           [
             geometry.contentOffset.x <= 1,
             geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 1,
@@ -533,12 +533,12 @@ private struct MarketTop: View {
         }
         .onAppear { reader.scrollTo(model.tab, anchor: .center) }
         // Published joins once the account reads, after the row first appears.
-        .onChange(of: model.tabs) { reader.scrollTo(model.tab, anchor: .center) }
-        .onChange(of: model.tab) { _, tab in
-          withAnimation(.snappy) { reader.scrollTo(tab, anchor: .center) }
+        .kettuOnChange(of: model.tabs) { reader.scrollTo(model.tab, anchor: .center) }
+        .kettuOnChange(of: model.tab) { _, tab in
+          withAnimation(.kettuSnappy) { reader.scrollTo(tab, anchor: .center) }
         }
       }
-      .sensoryFeedback(.selection, trigger: model.tab)
+      .kettuSensoryFeedback(.selection, trigger: model.tab)
     }
     .marketEdgeRow()
   }
@@ -559,7 +559,7 @@ extension View {
       .listRowBackground(Color.clear)
       .listRowInsets(EdgeInsets())
       .listRowSeparator(.hidden)
-      .containerValue(\.formBare, true)
+      .formBareFlag()
   }
 }
 
@@ -586,7 +586,7 @@ private struct MarketFeatured: View {
       .padding(.top, 1)
       .padding(.bottom, 3)
     }
-    .scrollClipDisabled()
+    .kettuScrollClipDisabled()
     .marketEdgeRow()
   }
 

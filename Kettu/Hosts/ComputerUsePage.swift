@@ -19,15 +19,15 @@ struct ComputerUsePage: View {
       case .loading:
         Section { LoadingRow(host: host) }
       case .unsupported:
-        ContentUnavailableView {
-          Label("Computer use needs the desktop app", image: .cursor)
+        KettuContentUnavailableView {
+          Label("Computer use needs the desktop app", icon: .cursor)
         } description: {
           Text("Kettu\u{2019}s desktop app drives desktop apps, and \(host.displayName) runs Kettu without it.")
         }
         .formBareRow()
       case .older:
-        ContentUnavailableView {
-          Label("Computer use state is not available", image: .cursor)
+        KettuContentUnavailableView {
+          Label("Computer use state is not available", icon: .cursor)
         } description: {
           Text(
             "Update Kettu on \(host.displayName) to view its Computer use status, permissions and allowed apps here.")

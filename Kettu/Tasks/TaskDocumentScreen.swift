@@ -42,17 +42,17 @@ struct TaskDocumentScreen: View {
       if let view = model.view, let round, let document = round.document {
         page(view, round, document)
       } else if model.removed {
-        ContentUnavailableView("This task is gone", image: .flowchart)
+        KettuContentUnavailableView("This task is gone", image: .flowchart)
       } else if let failure = model.failure ?? failure {
-        ContentUnavailableView(
+        KettuContentUnavailableView(
           "Couldn't open this document", image: .alert, description: Text(failure))
       } else if model.view != nil {
-        ContentUnavailableView("No document", image: .doc)
+        KettuContentUnavailableView("No document", image: .doc)
       } else {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .task { await model.start() }
     .task(id: round?.document) {
       guard let document = round?.document else { return }
@@ -490,7 +490,7 @@ private struct TaskDocumentCompare: View {
             .padding(.vertical, 8)
           }
         } else if let failure {
-          ContentUnavailableView(
+          KettuContentUnavailableView(
             "Couldn't compare the versions", image: .alert, description: Text(failure))
         } else {
           ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)

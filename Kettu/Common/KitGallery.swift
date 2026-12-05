@@ -254,8 +254,8 @@
           } label: {
             Text(verbatim: "Skip")
           }.buttonStyle(.ghost())
-          Toggle(isOn: $on) { EmptyView() }.labelsHidden()
-          Toggle(isOn: $off) { EmptyView() }.labelsHidden()
+          Toggle(isOn: $on) { EmptyView() }.kettuLabelsHidden()
+          Toggle(isOn: $off) { EmptyView() }.kettuLabelsHidden()
           Pill("Done", tone: .ok)
           Pill("Needs you", tone: .fox)
           Pill("Your step", tone: .warn)
@@ -374,7 +374,7 @@
             Image(icon: .appearance).font(Typography.icon(19)).foregroundStyle(Palette.iconInk)
             Text(verbatim: "Hide tool calls")
             Spacer()
-            Toggle(isOn: $on) { EmptyView() }.labelsHidden()
+            Toggle(isOn: $on) { EmptyView() }.kettuLabelsHidden()
           }
           .padding(.horizontal, 14)
           .frame(minHeight: 50)

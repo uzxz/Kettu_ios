@@ -49,7 +49,7 @@ struct MemoryEntryPage: View {
     }
     .task { await memory.follow() }
     .task(id: scope) { await memory.want(scope) }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       SessionScreen(model: host.session(ref.sessionId))
     }
     .failureAlert($failure)
@@ -92,15 +92,15 @@ struct MemoryEntryPage: View {
           // Moving is the user's own consent, which a global write needs.
           if let project = scope.project {
             Section {
-              Button("Move to global", image: .globe) { move(entry, from: project) }
+              Button("Move to global", icon: .globe) { move(entry, from: project) }
             }
           }
           Section {
-            Button("Delete\u{2026}", image: .trash, role: .destructive) { removing = true }
+            Button("Delete\u{2026}", icon: .trash, role: .destructive) { removing = true }
               .destructiveMenuIcon()
           }
         } label: {
-          Label("More", image: .more)
+          Label("More", icon: .more)
         }
         .disabled(!connected)
       }
@@ -179,8 +179,8 @@ struct MemoryEntryPage: View {
   /// undone write or a delete.
   @ViewBuilder private var missing: some View {
     if let error = memory.layerError(scope) ?? (memory.entries(scope) == nil ? memory.error : nil) {
-      ContentUnavailableView {
-        Label("Something went wrong", image: .alert)
+      KettuContentUnavailableView {
+        Label("Something went wrong", icon: .alert)
       } description: {
         Text("Memory could not be read: \(error)")
       } actions: {
@@ -190,10 +190,10 @@ struct MemoryEntryPage: View {
       if connected {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
-        ContentUnavailableView("Opens once \(host.displayName) is online.", image: .unavailable)
+        KettuContentUnavailableView("Opens once \(host.displayName) is online.", image: .unavailable)
       }
     } else {
-      ContentUnavailableView("This memory entry is no longer here.", image: .brain)
+      KettuContentUnavailableView("This memory entry is no longer here.", image: .brain)
     }
   }
 
@@ -290,27 +290,27 @@ private struct MemoryEditor: View {
     .navigationBarBackButtonHidden()
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("Cancel", image: .close, action: cancel)
+        Button("Cancel", icon: .close, action: cancel)
       }
       ToolbarItem(placement: .confirmationAction) {
         if busy {
           ProgressView()
         } else {
-          Button("Save", image: .check, action: save)
+          Button("Save", icon: .check, action: save)
             .disabled(!ready)
         }
       }
     }
-    .onChange(of: title) { _, new in
+    .kettuOnChange(of: title) { _, new in
       if new.count > MemoryDraft.titleChars { title = String(new.prefix(MemoryDraft.titleChars)) }
     }
-    .onChange(of: summary) { _, new in
+    .kettuOnChange(of: summary) { _, new in
       // The summary is one line in the index agents read, so a pasted break becomes a space.
       var line = new.replacing(/\s*\n\s*/, with: " ")
       if line.count > MemoryDraft.descriptionChars { line = String(line.prefix(MemoryDraft.descriptionChars)) }
       if line != new { summary = line }
     }
-    .onChange(of: content) { _, new in
+    .kettuOnChange(of: content) { _, new in
       if new.count > MemoryDraft.bodyChars { content = String(new.prefix(MemoryDraft.bodyChars)) }
     }
     .onAppear { if id == nil { titleFocused = true } }

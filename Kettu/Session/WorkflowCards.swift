@@ -295,7 +295,7 @@ private struct SuggestionPending: View {
   private func who(_ workflow: Workflow, entry: WorkflowEntry) -> some View {
     CardField(label: Text("Who does each step")) {
       Button(editing ? "Done" : "Edit") {
-        withAnimation(.snappy(duration: 0.25)) { editing.toggle() }
+        withAnimation(.kettuSnappy(duration: 0.25)) { editing.toggle() }
       }
       .fontWeight(.medium)
       .foregroundStyle(Palette.control)

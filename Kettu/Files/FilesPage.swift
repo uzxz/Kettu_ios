@@ -56,7 +56,7 @@ struct FilesPage: View {
       }
       .refreshable { await model.load() }
       .scrollDismissesKeyboard(.immediately)
-      .onChange(of: model.revealCount) {
+      .kettuOnChange(of: model.revealCount) {
         withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(model.selected, anchor: .center) }
       }
     }
@@ -74,7 +74,7 @@ struct FilesPage: View {
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) { moreMenu }
     }
-    .navigationDestination(item: $opened) { target in
+    .kettuNavigationDestination(item: $opened) { target in
       FilePreview(host: host, projectPath: model.projectPath, target: target, change: model.changes[target.path])
     }
     .task { await model.load() }
@@ -98,16 +98,16 @@ struct FilesPage: View {
   private var moreMenu: some View {
     Menu {
       Toggle(isOn: $model.showHidden) {
-        Label("Show hidden files", image: .eye)
+        Label("Show hidden files", icon: .eye)
       }
       Button {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.collapseAll() }
+        withAnimation(reduceMotion ? nil : .kettuSnappy(duration: 0.2)) { model.collapseAll() }
       } label: {
-        Label("Collapse all", image: .shrink)
+        Label("Collapse all", icon: .shrink)
       }
       .disabled(model.expanded.isEmpty)
     } label: {
-      Label("More", image: .more)
+      Label("More", icon: .more)
     }
     .menuOrder(.fixed)
   }
@@ -282,7 +282,7 @@ struct FilesPage: View {
     let change = row.isFolder ? nil : model.changes[row.path]
     return Button {
       if row.isFolder {
-        withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { model.toggle(row.path) }
+        withAnimation(reduceMotion ? nil : .kettuSnappy(duration: 0.2)) { model.toggle(row.path) }
       } else if change != .deleted {
         self.open(row.path)
       }
@@ -328,25 +328,25 @@ struct FilesPage: View {
     Button {
       UIPasteboard.general.string = Self.absolute(path, in: model.projectPath)
     } label: {
-      Label("Copy path", image: .copy)
+      Label("Copy path", icon: .copy)
     }
     Button {
       UIPasteboard.general.string = path
     } label: {
-      Label("Copy relative path", image: .copy)
+      Label("Copy relative path", icon: .copy)
     }
     if mentions {
       Button {
         mention(path)
       } label: {
-        Label("Mention in the conversation", image: .at)
+        Label("Mention in the conversation", icon: .at)
       }
     }
     if host.terminalAllowed && !model.offline {
       Button {
         Task { await openTerminal(beside: path) }
       } label: {
-        Label("Open in terminal", image: .terminal)
+        Label("Open in terminal", icon: .terminal)
       }
     }
     Divider()
@@ -354,7 +354,7 @@ struct FilesPage: View {
       item: HostFileExport(client: host.client, projectPath: model.projectPath, path: path),
       preview: SharePreview(FilePath.name(path))
     ) {
-      Label("Share…", image: .share)
+      Label("Share…", icon: .share)
     }
   }
 

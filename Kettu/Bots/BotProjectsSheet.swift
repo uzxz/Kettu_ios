@@ -301,7 +301,7 @@ struct BotProjectsSheet: View {
       .frame(maxWidth: .infinity, alignment: .leading)
 
       Toggle("Any project on demand", isOn: $anyProject)
-        .labelsHidden()
+        .kettuLabelsHidden()
         .toggleStyle(.soft)
     }
     .padding(.horizontal, 14)

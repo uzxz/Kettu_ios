@@ -43,7 +43,7 @@ struct RequestsPage: View {
       }
       .padding(.bottom, 24)
     }
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       if phase == .interacting { scrolled = true }
     }
     .panelPage(Text("Requests"), subtitle: subtitle)
@@ -242,7 +242,7 @@ struct RequestsPage: View {
   private func row(_ request: ModelRequest) -> some View {
     let hit = Self.hit(request.tokens)
     return Button {
-      withAnimation(.snappy(duration: 0.25)) { openId = openId == request.id ? nil : request.id }
+      withAnimation(.kettuSnappy(duration: 0.25)) { openId = openId == request.id ? nil : request.id }
     } label: {
       RequestColumns(
         time: Text(verbatim: request.sentAt.map(Self.clock) ?? "")
@@ -451,7 +451,7 @@ private struct RequestDetail: View {
     VStack(alignment: .leading, spacing: 0) {
       facts
       if let error = request.error {
-        Label(error, image: .alert)
+        Label(error, icon: .alert)
           .font(Typography.scaled(13, relativeTo: .footnote))
           .foregroundStyle(Palette.dangerStrong)
           .padding(.top, 10)
@@ -568,7 +568,7 @@ private struct RequestDetail: View {
       Button {
         copy()
       } label: {
-        Label(copied ? "Copied" : "Copy JSON", image: copied ? .check : .copy)
+        Label(copied ? "Copied" : "Copy JSON", icon: copied ? .check : .copy)
       }
       .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
       .disabled(raw == nil)

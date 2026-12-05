@@ -127,7 +127,7 @@ struct ChoiceMark: View {
       }
     }
     .frame(width: 18, height: 18)
-    .animation(.snappy(duration: 0.15), value: on)
+    .animation(.kettuSnappy(duration: 0.15), value: on)
     .accessibilityHidden(true)
   }
 }

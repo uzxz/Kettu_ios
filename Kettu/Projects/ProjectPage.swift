@@ -33,7 +33,7 @@ struct ProjectPage: View {
       if let project {
         page(project)
       } else {
-        ContentUnavailableView("This project is gone", image: .folderSearch)
+        KettuContentUnavailableView("This project is gone", image: .folderSearch)
       }
     }
     .heroPage(density: .compact, wideIcons: true)
@@ -117,7 +117,7 @@ struct ProjectPage: View {
         Button {
           app.startNewSession(NewSessionTarget(hostId: host.id, projectPath: project.path))
         } label: {
-          Label("New session", image: .newSession).fontWeight(.medium)
+          Label("New session", icon: .newSession).fontWeight(.medium)
         }
         .labelStyle(TintedLabelStyle())
         .disabled(!online || project.missing)
@@ -162,7 +162,7 @@ struct ProjectPage: View {
           NavigationLink {
             WorktreeSettingsPage(host: host, project: project)
           } label: {
-            Label("Worktree settings…", image: .gitFork)
+            Label("Worktree settings…", icon: .gitFork)
           }
           .disabled(!online || project.missing)
         }
@@ -172,14 +172,14 @@ struct ProjectPage: View {
           LabeledContent {
             Text(archived, format: .number)
           } label: {
-            Label("Archived sessions", image: .archive)
+            Label("Archived sessions", icon: .archive)
           }
         }
       }
       Section {
         Button(role: .destructive, action: askRemove) {
           HStack(spacing: 8) {
-            Label("Remove project…", image: .folderRemove)
+            Label("Remove project…", icon: .folderRemove)
               .labelStyle(DangerLabelStyle())
             if removing { Spacer(); ProgressView() }
           }

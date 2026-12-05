@@ -337,14 +337,14 @@ private struct HostPageContent: View {
         LabeledContent {
           if let name = host.deviceName { Text(verbatim: name) }
         } label: {
-          Label("Name", image: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
+          Label("Name", icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
         }
       }
       NavigationLink(value: AppRoute.hostNotifications(host.id)) {
         LabeledContent {
           if let notificationsValue { notificationsValue }
         } label: {
-          Label("Notifications", image: .bell)
+          Label("Notifications", icon: .bell)
         }
       }
     } header: {
@@ -418,7 +418,7 @@ private struct HostPageContent: View {
           Button {
             iconPickerProject = project
           } label: {
-            Label("Customize icon…", image: .paint)
+            Label("Customize icon…", icon: .paint)
           }
           .disabled(!online)
         }
@@ -426,7 +426,7 @@ private struct HostPageContent: View {
       Button {
         openingFolder = true
       } label: {
-        Label("Open a project…", image: .folderAdd).foregroundStyle(Palette.primaryInk).fontWeight(.medium)
+        Label("Open a project…", icon: .folderAdd).foregroundStyle(Palette.primaryInk).fontWeight(.medium)
       }
       .labelStyle(TintedLabelStyle())
       .disabled(!online)
@@ -493,7 +493,7 @@ private struct HostPageContent: View {
     Section {
       if isOwner {
         NavigationLink(value: AppRoute.marketplace(hostId: host.id, tab: .all)) {
-          Label("Marketplace", image: .marketplace)
+          Label("Marketplace", icon: .marketplace)
         }
         .disabled(!online)
       }
@@ -501,7 +501,7 @@ private struct HostPageContent: View {
         LabeledContent {
           if let routinesValue { Text(verbatim: routinesValue) }
         } label: {
-          Label("Routines", image: .routines)
+          Label("Routines", icon: .routines)
         }
       }
       .disabled(!online)
@@ -509,7 +509,7 @@ private struct HostPageContent: View {
         LabeledContent {
           if let today { Text("\(UsageText.tokens(today.total)) today").monospacedDigit() }
         } label: {
-          Label("Usage", image: .usage)
+          Label("Usage", icon: .usage)
         }
       }
       .disabled(!online)
@@ -545,7 +545,7 @@ private struct HostPageContent: View {
       LabeledContent {
         value()
       } label: {
-        Label(title, image: icon).lineLimit(1)
+        Label(title, icon: icon).lineLimit(1)
       }
     }
   }
@@ -581,7 +581,7 @@ private struct HostPageContent: View {
         LabeledContent {
           Text("\(host.visibleSessions.count) · read only")
         } label: {
-          Label("Saved sessions", image: .sessions)
+          Label("Saved sessions", icon: .sessions)
         }
       }
     }
@@ -591,13 +591,13 @@ private struct HostPageContent: View {
           LabeledContent {
             Text(host.setUpAgents.count, format: .number)
           } label: {
-            Label("Agents", image: .bot)
+            Label("Agents", icon: .bot)
           }
-          Label("Marketplace", image: .marketplace)
-          Label("Routines", image: .routines)
-          Label("Usage", image: .usage)
-          Label("Remote access and devices", image: .devices)
-          Label("Settings", image: .settings)
+          Label("Marketplace", icon: .marketplace)
+          Label("Routines", icon: .routines)
+          Label("Usage", icon: .usage)
+          Label("Remote access and devices", icon: .devices)
+          Label("Settings", icon: .settings)
         }
         .opacity(0.45)
         .disabled(true)
@@ -606,11 +606,11 @@ private struct HostPageContent: View {
             Pill("Restarting…", tone: .blue)
           }
         } else {
-          Label("Updates", image: .download)
+          Label("Updates", icon: .download)
             .opacity(0.45)
             .disabled(true)
         }
-        Label("Report a problem", image: .bug)
+        Label("Report a problem", icon: .bug)
           .opacity(0.45)
           .disabled(true)
       } header: {
@@ -629,28 +629,28 @@ private struct HostPageContent: View {
       Button {
         app.startNewSession(NewSessionTarget(hostId: host.id))
       } label: {
-        Label("New session here", image: .newSession)
+        Label("New session here", icon: .newSession)
       }
       .disabled(!online)
       if isOwner {
         Button {
           renaming = true
         } label: {
-          Label("Rename…", image: .rename)
+          Label("Rename…", icon: .rename)
         }
         .disabled(!online || admin.settings == nil)
       }
       Button {
         host.retry()
       } label: {
-        Label("Reconnect", image: .refresh)
+        Label("Reconnect", icon: .refresh)
       }
       .disabled(online || host.remote == nil)
       Divider()
       Button(role: .destructive) {
         confirmRemove = true
       } label: {
-        Label("Remove from this \(model)…", image: .unlink)
+        Label("Remove from this \(model)…", icon: .unlink)
       }
       .destructiveMenuIcon()
     } label: {
@@ -739,7 +739,7 @@ struct HostProjectsPage: View {
             Button {
               iconPickerProject = project
             } label: {
-              Label("Customize icon…", image: .paint)
+              Label("Customize icon…", icon: .paint)
             }
             .disabled(!host.state.isConnected)
           }
@@ -860,7 +860,7 @@ struct HostRemovedView: View {
         Button {
           app.pairing = PairingStart()
         } label: {
-          Label("Scan again", image: .scan)
+          Label("Scan again", icon: .scan)
         }
         .buttonStyle(.primary(.large, fill: true))
         Button("Remove from list") {

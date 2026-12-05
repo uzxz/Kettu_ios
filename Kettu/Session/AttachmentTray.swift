@@ -25,7 +25,7 @@ struct AttachmentTray: View {
             if attachment.pasted != nil {
               Menu {
                 Section {
-                  Button("Preview", image: .eye) { previewing = attachment }
+                  Button("Preview", icon: .eye) { previewing = attachment }
                 } header: {
                   Text("\(attachment.name) · ^[\(attachment.lines ?? 0) line](inflect: true)")
                 }
@@ -35,13 +35,13 @@ struct AttachmentTray: View {
                       attachments.remove(attachment.id)
                       pasteAsText(text)
                     } label: {
-                      Label("Paste as text", image: .text)
+                      Label("Paste as text", icon: .text)
                       Text("Puts the ^[\(attachment.lines ?? 0) line](inflect: true) back in the box")
                     }
                   }
                 }
                 Section {
-                  Button("Remove", image: .trash, role: .destructive) { attachments.remove(attachment.id) }
+                  Button("Remove", icon: .trash, role: .destructive) { attachments.remove(attachment.id) }
                     .destructiveMenuIcon()
                 }
               } label: {
@@ -68,7 +68,7 @@ struct AttachmentTray: View {
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-              Button("Done", image: .check) { previewing = nil }
+              Button("Done", icon: .check) { previewing = nil }
             }
           }
         }
@@ -189,7 +189,7 @@ private struct AttachmentPickers: ViewModifier {
         isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: max(1, attachments?.room ?? 1),
         matching: .images, preferredItemEncoding: .compatible
       )
-      .onChange(of: photos) { _, picked in
+      .kettuOnChange(of: photos) { _, picked in
         guard !picked.isEmpty else { return }
         photos = []
         for item in picked {

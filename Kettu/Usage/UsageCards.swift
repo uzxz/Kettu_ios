@@ -469,12 +469,19 @@ struct BreakdownCard: View {
     .kitCard()
   }
 
+  @ViewBuilder
   private func donut(_ slices: [UsageSlice], total: Double) -> some View {
-    Chart(slices) { slice in
-      SectorMark(angle: .value("Amount", slice.value), innerRadius: .ratio(0.727), angularInset: 1)
-        .foregroundStyle(slice.color)
+    Group {
+      if #available(iOS 17.0, *) {
+        Chart(slices) { slice in
+          SectorMark(angle: .value("Amount", slice.value), innerRadius: .ratio(0.727), angularInset: 1)
+            .foregroundStyle(slice.color)
+        }
+        .chartLegend(.hidden)
+      } else {
+        legacyDonut(slices, total: total)
+      }
     }
-    .chartLegend(.hidden)
     .frame(width: 132, height: 132)
     .overlay {
       VStack(spacing: 0) {
@@ -490,6 +497,29 @@ struct BreakdownCard: View {
       .padding(.horizontal, 24)
     }
     .accessibilityHidden(true)
+  }
+
+  private func legacyDonut(_ slices: [UsageSlice], total: Double) -> some View {
+    let sum = total > 0 ? total : slices.reduce(0) { $0 + max(0, $1.value) }
+    var ranges: [(slice: UsageSlice, start: Double, end: Double)] = []
+    var cursor = 0.0
+    let gap = slices.count > 1 ? 0.004 : 0.0
+    for slice in slices where slice.value > 0 {
+      let frac = sum > 0 ? slice.value / sum : 0
+      let start = cursor + gap / 2
+      let end = max(start, cursor + frac - gap / 2)
+      ranges.append((slice, start, end))
+      cursor += frac
+    }
+    return ZStack {
+      ForEach(ranges, id: \.slice.id) { item in
+        Circle()
+          .trim(from: item.start, to: item.end)
+          .stroke(item.slice.color, style: StrokeStyle(lineWidth: 18, lineCap: .butt))
+          .rotationEffect(.degrees(-90))
+      }
+    }
+    .padding(9)
   }
 
   private func slices(_ grouping: Grouping) -> [UsageSlice] {

@@ -235,7 +235,7 @@ struct GroupPairSheet: View {
             Button {
               model.matchAll()
             } label: {
-              Label("Codes match", image: .check)
+              Label("Codes match", icon: .check)
             }
             .buttonStyle(.primary(.large, fill: true))
             .disabled(!model.canMatchAll)

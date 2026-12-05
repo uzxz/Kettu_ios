@@ -417,7 +417,7 @@ struct MarketWorkflowSteps<Bar: View>: View {
       Text(verbatim: workflow.text(locale: WorkflowLocale.code).name),
       subtitle: Text("Version \(version) · Read-only preview")
     )
-    .contentMargins(.top, -13, for: .scrollContent)
+    .kettuContentMargins(.top, -13, for: .scrollContent)
     .safeAreaInset(edge: .bottom, spacing: 0) { bar }
   }
 

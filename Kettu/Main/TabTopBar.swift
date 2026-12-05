@@ -92,7 +92,7 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
           .allowsHitTesting(false)
         }
       }
-      .onScrollGeometryChange(for: Bool.self) {
+      .kettuOnScrollGeometryChange(for: Bool.self) {
         $0.contentOffset.y + $0.contentInsets.top > 4
       } action: { _, now in
         scrolled = now
@@ -178,7 +178,7 @@ struct ComputerScope: View {
       }
     }
     .gesture(press)
-    .onChange(of: pillGestureActive) { _, active in
+    .kettuOnChange(of: pillGestureActive) { _, active in
       if !active && touching {
         touching = false
         sliding = false
@@ -190,8 +190,8 @@ struct ComputerScope: View {
       sliding = false
       app.computerMenu.close()
     }
-    .sensoryFeedback(.selection, trigger: app.hostFilter)
-    .sensoryFeedback(.selection, trigger: menu.pressed) { _, now in now != nil }
+    .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
+    .kettuSensoryFeedback(.selection, trigger: menu.pressed) { _, now in now != nil }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text("Computers"))
     .accessibilityValue(chosen.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
@@ -256,12 +256,12 @@ struct HostFilterChips: View {
       if app.hosts.count > Self.fitting {
         ScrollView(.horizontal) { row }
           .scrollIndicators(.hidden)
-          .scrollClipDisabled()
+          .kettuScrollClipDisabled()
       } else {
         row.simultaneousGesture(scrub)
       }
     }
-    .sensoryFeedback(.selection, trigger: app.hostFilter)
+    .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
   }
 
   private var row: some View {
@@ -275,7 +275,7 @@ struct HostFilterChips: View {
         }
       }
     }
-    .coordinateSpace(.named("chips"))
+    .coordinateSpace(name: "chips")
   }
 
   private func chip<Symbol: View>(

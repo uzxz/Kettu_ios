@@ -112,7 +112,7 @@ struct PullRequestSheet: View {
         }
       }
       .buttonStyle(.secondary(.regular, fill: true))
-      .sensoryFeedback(.success, trigger: copied) { _, new in new }
+      .kettuSensoryFeedback(.success, trigger: copied) { _, new in new }
       Button {
         confirming = true
       } label: {

@@ -153,7 +153,7 @@ struct NewSessionView: View {
         NavigationStack {
           page.toolbar {
             ToolbarItem(placement: .cancellationAction) {
-              Button("Close", image: .close) { dismiss() }
+              Button("Close", icon: .close) { dismiss() }
             }
           }
         }
@@ -193,7 +193,7 @@ struct NewSessionView: View {
       // The sheet opens for typing; the pushed page shows its projects first.
       if !pushed { focused = true }
     }
-    .onChange(of: hostId) {
+    .kettuOnChange(of: hostId) {
       if let host, !host.projects.contains(where: { $0.path == projectPath }) {
         projectPath = host.projects.first?.path
       }
@@ -201,7 +201,7 @@ struct NewSessionView: View {
       // another is its own, with its own account and models.
       values = [:]
     }
-    .onChange(of: host?.id, initial: true) { followHost() }
+    .kettuOnChange(of: host?.id, initial: true) { followHost() }
     .task(id: "\(host?.id ?? "")/\(project ?? "")") { await readBranch() }
     .task(id: startKey) { await followPrepared() }
     .task(id: host?.id) { await library?.follow() }
@@ -209,10 +209,10 @@ struct NewSessionView: View {
       guard let host else { return }
       await HostPlugins.of(host).follow()
     }
-    .onChange(of: options) { applyRoleSuggests() }
-    .onChange(of: hostId) { role = nil }
-    .onChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
-    .onChange(of: agents.map(\.id)) { firstToStepAgent() }
+    .kettuOnChange(of: options) { applyRoleSuggests() }
+    .kettuOnChange(of: hostId) { role = nil }
+    .kettuOnChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
+    .kettuOnChange(of: agents.map(\.id)) { firstToStepAgent() }
     .sheet(item: $picking) { choice in
       if let host { stepSheet(choice, host: host) }
     }
@@ -279,9 +279,9 @@ struct NewSessionView: View {
       }
       .padding(.bottom, 24)
     }
-    .defaultScrollAnchor(workflow == nil ? .top : .bottom)
+    .kettuDefaultScrollAnchor(workflow == nil ? .top : .bottom)
     .scrollDismissesKeyboard(.interactively)
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       if phase == .idle { keyboard.reconcileIfNeeded() }
     }
     .listGround()
@@ -315,16 +315,16 @@ struct NewSessionView: View {
     .navigationTitle("New session")
     .navigationBarTitleDisplayMode(.inline)
     .measureMenuSafeTop($safeTop)
-    .navigationDestination(item: $route) { RouteView(route: $0) }
-    .onChange(of: route) { _, next in if next != nil { card = nil } }
-    .onChange(of: openingFolder) { _, open in if open { card = nil } }
-    .onChange(of: choosingWorktree) { _, open in if open { card = nil } }
-    .onChange(of: choosingWorkflow) { _, open in if open { card = nil } }
+    .kettuNavigationDestination(item: $route) { RouteView(route: $0) }
+    .kettuOnChange(of: route) { _, next in if next != nil { card = nil } }
+    .kettuOnChange(of: openingFolder) { _, open in if open { card = nil } }
+    .kettuOnChange(of: choosingWorktree) { _, open in if open { card = nil } }
+    .kettuOnChange(of: choosingWorkflow) { _, open in if open { card = nil } }
     .onDisappear { card = nil }
     .animation(.easeOut(duration: 0.2), value: prompt.isEmpty)
     .task { if app.star.shown(app) { await app.star.refresh(app) } }
-    .onChange(of: prompt) { keepDraft() }
-    .onChange(of: drafts?.saved.items) { keepDraft() }
+    .kettuOnChange(of: prompt) { keepDraft() }
+    .kettuOnChange(of: drafts?.saved.items) { keepDraft() }
     .task(id: attachments.map(ObjectIdentifier.init)) { await attachments?.confirmRestored() }
   }
 
@@ -374,7 +374,7 @@ struct NewSessionView: View {
         WorktreeTrayNote(place: worktreePlace)
       }
     }
-    .coordinateSpace(.named(ComposerCard.space))
+    .coordinateSpace(name: ComposerCard.space)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in

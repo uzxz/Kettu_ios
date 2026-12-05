@@ -276,7 +276,7 @@ private struct GenUiTabsView: View {
           ForEach(node.tabs) { tab in
             let selected = activeTab?.id == tab.id
             Button {
-              withAnimation(.snappy(duration: 0.2)) { activeId = tab.id }
+              withAnimation(.kettuSnappy(duration: 0.2)) { activeId = tab.id }
             } label: {
               Text(verbatim: tab.label)
                 .threadFont(12.5, selected ? .semibold : .medium, relativeTo: .caption)
@@ -324,7 +324,7 @@ private struct GenUiSectionView: View {
     VStack(alignment: .leading, spacing: 8) {
       if node.collapsible == true {
         Button {
-          withAnimation(.snappy(duration: 0.22)) { open.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.22)) { open.toggle() }
         } label: {
           HStack(spacing: 8) {
             heading
@@ -1504,7 +1504,7 @@ private struct GenUiDatePickerView: View {
           DatePicker("", selection: binding, displayedComponents: .date)
         }
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .disabled(ctx.readOnly || ctx.busy)
     }
   }

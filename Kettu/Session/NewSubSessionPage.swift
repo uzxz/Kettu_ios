@@ -74,7 +74,7 @@ struct NewSubSessionPage: View {
       .padding(.bottom, 24)
     }
     .scrollDismissesKeyboard(.interactively)
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       if phase == .idle { keyboard.reconcileIfNeeded() }
     }
     .listGround()
@@ -98,7 +98,7 @@ struct NewSubSessionPage: View {
     .kettuNavigationTitle(Text("New sub-session"), subtitle: parent.map { Text("of \($0.shownTitle) (parent)") })
     .navigationBarTitleDisplayMode(.inline)
     .measureMenuSafeTop($safeTop)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .alert(
       "Couldn't start the session", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
     ) {
@@ -110,7 +110,7 @@ struct NewSubSessionPage: View {
     .onAppear {
       if drafts == nil { drafts = DraftAttachments(host: host) }
     }
-    .onChange(of: agent) { values = [:] }
+    .kettuOnChange(of: agent) { values = [:] }
     .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
   }
 
@@ -175,7 +175,7 @@ struct NewSubSessionPage: View {
         Text(verbatim: branch).lineLimit(1).truncationMode(.middle)
       }
     }
-    .coordinateSpace(.named(ComposerCard.space))
+    .coordinateSpace(name: ComposerCard.space)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in

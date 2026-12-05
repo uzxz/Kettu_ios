@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// One computer on fixtures for Artifacts, for what a test host cannot make: pages published
   /// with an access code and visitors, a canvas an agent is drawing on, a page asking to read files,
@@ -179,8 +178,8 @@
       private let base: [String: JSONValue]
       private let items: [Item]
       private let now: Double
-      private let shares: Mutex<[String: (access: ShareAccess, code: String?)]>
-      private let asked = Mutex(false)
+      private let shares: KettuMutex<[String: (access: ShareAccess, code: String?)]>
+      private let asked = KettuMutex(false)
       private let stream: AsyncStream<ChannelMessage>
       private let events: AsyncStream<ChannelMessage>.Continuation
 
@@ -190,7 +189,7 @@
         self.now = now
         var shares: [String: (access: ShareAccess, code: String?)] = [:]
         for item in items { if let share = item.share { shares[item.id] = share } }
-        self.shares = Mutex(shares)
+        self.shares = KettuMutex(shares)
         (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
         events.yield(.state(.connected))
       }

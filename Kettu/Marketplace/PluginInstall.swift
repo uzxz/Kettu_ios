@@ -165,7 +165,7 @@ struct PluginConsentSheet: View {
             Button {
               Task { await read() }
             } label: {
-              Label("Try again", image: .refresh)
+              Label("Try again", icon: .refresh)
             }
           }
         case .ready(let plan):

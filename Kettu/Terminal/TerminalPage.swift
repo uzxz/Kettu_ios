@@ -48,7 +48,7 @@ struct TerminalPage: View {
           NavigationLink {
             HostManagePage(host: host, page: .remote)
           } label: {
-            Label("Remote access on \(host.displayName)", image: .wifi).labelStyle(.titleAndIcon)
+            Label("Remote access on \(host.displayName)", icon: .wifi).labelStyle(.titleAndIcon)
           }
         }
         .frame(maxHeight: .infinity, alignment: .top)
@@ -64,7 +64,7 @@ struct TerminalPage: View {
       openFirst(model)
       await lock.unlock(automatic: true)
     }
-    .onChange(of: host.terminalAllowed) { _, allowed in
+    .kettuOnChange(of: host.terminalAllowed) { _, allowed in
       if !allowed { turnedOff = true }
     }
     .alert("Terminal turned off", isPresented: $turnedOff) {
@@ -76,17 +76,17 @@ struct TerminalPage: View {
       lock.leave()
       model?.show(nil, in: cwd)
     }
-    .onChange(of: appLocked) { _, locked in
+    .kettuOnChange(of: appLocked) { _, locked in
       if lock.appLockChanged(locked) {
         Task { await lock.unlock(automatic: true) }
       }
     }
-    .onChange(of: scenePhase) { old, phase in
+    .kettuOnChange(of: scenePhase) { old, phase in
       if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
         Task { await lock.unlock(automatic: true) }
       }
     }
-    .onChange(of: canType, initial: true) { model?.canType = canType }
+    .kettuOnChange(of: canType, initial: true) { model?.canType = canType }
   }
 
   // MARK: Parts
@@ -120,19 +120,19 @@ struct TerminalPage: View {
       newName = model.name(info)
       renaming = info
     } label: {
-      Label("Rename", image: .edit)
+      Label("Rename", icon: .edit)
     }
     if info.exitCode != nil || model.stale.contains(info.id) {
       Button {
         Task { await model.restart(info) }
       } label: {
-        Label("Restart", image: .refresh)
+        Label("Restart", icon: .refresh)
       }
     }
     Button(role: .destructive) {
       close(info, model)
     } label: {
-      Label("Close", image: .close)
+      Label("Close", icon: .close)
     }
   }
 
@@ -190,7 +190,7 @@ struct TerminalPage: View {
         controlBar(model, shown)
       }
     }
-    .onChange(of: shown?.id, initial: true) { _, id in model.show(id, in: cwd) }
+    .kettuOnChange(of: shown?.id, initial: true) { _, id in model.show(id, in: cwd) }
     .alert("Open this link?", isPresented: Binding(get: { model.link != nil }, set: { if !$0 { model.link = nil } })) {
       Button("Open") { if let link = model.link { openURL(link) } }
       Button("Cancel", role: .cancel) {}
@@ -252,7 +252,7 @@ struct TerminalPage: View {
           .accessibilityLabel("New terminal")
         }
       }
-      .onChange(of: shown?.id) { _, id in
+      .kettuOnChange(of: shown?.id) { _, id in
         if let id { withAnimation { proxy.scrollTo(id) } }
       }
     }
@@ -274,7 +274,7 @@ struct TerminalPage: View {
         Button {
           Task { await model.restart(info) }
         } label: {
-          Label("Restart", image: .refresh)
+          Label("Restart", icon: .refresh)
         }
         .buttonStyle(.secondary(.small, pill: true))
         .disabled(!canType)
@@ -352,7 +352,7 @@ struct TerminalPage: View {
         agentId: agentId, title: Text("\(agent) is using \(Text("this terminal").fontWeight(.semibold))"),
         note: Text("Typing waits until you take over")
       ) {
-        controlButton(Label("Take over", image: .hand), kind: .primary) { control(model, info, take: true) }
+        controlButton(Label("Take over", icon: .hand), kind: .primary) { control(model, info, take: true) }
           .disabled(switching || !canType)
       }
       .padding(.top, 8)
@@ -361,7 +361,7 @@ struct TerminalPage: View {
         agentId: agentId, title: Text("You took over this terminal").fontWeight(.semibold),
         note: Text("\(agent) is waiting")
       ) {
-        controlButton(Label("Hand back", image: .undo), kind: .secondary) { control(model, info, take: false) }
+        controlButton(Label("Hand back", icon: .undo), kind: .secondary) { control(model, info, take: false) }
           .disabled(switching || !canType)
       }
       .padding(.top, 8)
@@ -424,7 +424,7 @@ struct TerminalPage: View {
           guard let cwd else { return }
           Task { await newTerminal(model, in: cwd) }
         } label: {
-          Label("New terminal", image: .plus)
+          Label("New terminal", icon: .plus)
         }
         .buttonStyle(.secondary(.small, pill: true))
         .disabled(!canType)

@@ -108,15 +108,15 @@ struct WelcomeView: View {
       PairingView(app: app, link: pairing.link, onboarding: way ?? .local, close: pairingClosed)
     }
     .onOpenURL { app.openPairing($0) }
-    .onChange(of: app.openedPairing?.id, initial: true) {
+    .kettuOnChange(of: app.openedPairing?.id, initial: true) {
       // A link opened from another app takes the place of a pairing page already open.
       guard let request = app.openedPairing else { return }
       app.openedPairing = nil
       pairing = request
     }
     .onAppear(perform: restore)
-    .onChange(of: steps) { savedSteps = steps.map(\.rawValue).joined(separator: ",") }
-    .onChange(of: way) { savedWay = way?.rawValue ?? "" }
+    .kettuOnChange(of: steps) { savedSteps = steps.map(\.rawValue).joined(separator: ",") }
+    .kettuOnChange(of: way) { savedWay = way?.rawValue ?? "" }
   }
 
   // MARK: Steps

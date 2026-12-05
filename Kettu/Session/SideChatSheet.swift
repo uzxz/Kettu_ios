@@ -42,7 +42,7 @@ struct SideChatSheet: View {
             .padding(.top, 4)
           }
           .scrollDismissesKeyboard(.interactively)
-          .onChange(of: entries.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
+          .kettuOnChange(of: entries.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
           .onAppear { proxy.scrollTo("end", anchor: .bottom) }
         }
         input
@@ -196,7 +196,7 @@ struct SideChatSheet: View {
         Button {
           call { try await $0.sideStop(model.id) }
         } label: {
-          Label("Stop", image: .stop)
+          Label("Stop", icon: .stop)
         }
         .buttonStyle(.danger(.small, pill: true))
       }
@@ -210,12 +210,12 @@ struct SideChatSheet: View {
         Button {
           quote(entry.answer)
         } label: {
-          Label("Quote in composer", image: .quote)
+          Label("Quote in composer", icon: .quote)
         }
         Button {
           UIPasteboard.general.string = entry.answer
         } label: {
-          Label("Copy", image: .copy)
+          Label("Copy", icon: .copy)
         }
         Spacer(minLength: 0)
         if let end = entry.answeredAt {

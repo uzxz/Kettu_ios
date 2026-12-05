@@ -179,9 +179,9 @@ struct BotQuickDispatchSheet: View {
             if submitting {
               ProgressView().controlSize(.small)
             } else if targetIsOffline {
-              Label("Queue offline", image: .clock)
+              Label("Queue offline", icon: .clock)
             } else {
-              Label("Dispatch work session", image: .bolt)
+              Label("Dispatch work session", icon: .bolt)
             }
           }
           .buttonStyle(.primary(.large, fill: true))
@@ -213,7 +213,7 @@ struct BotQuickDispatchSheet: View {
       refreshingTargets = false
       syncDefaultSelection(preserveCurrent: true)
     }
-    .onChange(of: selectedHostKey) { _, _ in
+    .kettuOnChange(of: selectedHostKey) { _, _ in
       syncProjectSelectionForCurrentHost()
       agentChoice = .botDefault
       errorMessage = nil
@@ -332,7 +332,7 @@ struct BotQuickDispatchSheet: View {
           if retrying {
             ProgressView().controlSize(.mini)
           } else {
-            Label("Retry now", image: .refresh)
+            Label("Retry now", icon: .refresh)
           }
         }
         .buttonStyle(.secondary(.small))
@@ -377,7 +377,7 @@ struct BotQuickDispatchSheet: View {
           if retrying || submitting {
             ProgressView().controlSize(.mini)
           } else {
-            Label("Retry", image: .refresh)
+            Label("Retry", icon: .refresh)
           }
         }
         .buttonStyle(.secondary(.small))
@@ -470,7 +470,7 @@ struct BotQuickDispatchSheet: View {
       Button {
         projectsSheetOpen = true
       } label: {
-        Label("Manage authorized projects", image: .folder)
+        Label("Manage authorized projects", icon: .folder)
       }
       .buttonStyle(.secondary(.small))
     }
@@ -784,7 +784,7 @@ struct BotQuickDispatchSheet: View {
           .frame(maxWidth: .infinity, alignment: .leading)
 
           Toggle("Isolate in git worktree", isOn: $useWorktree)
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
         .padding(.horizontal, 14)

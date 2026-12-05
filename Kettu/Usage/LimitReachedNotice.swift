@@ -48,12 +48,12 @@ struct LimitReachedNotice: View {
           Button {
             model.choosingAgent = true
           } label: {
-            Label("Switch agent", image: .swap)
+            Label("Switch agent", icon: .swap)
           }
           Button {
             app.open(.usage(hostId: model.host.id))
           } label: {
-            Label("View usage", image: .usage)
+            Label("View usage", icon: .usage)
           }
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))

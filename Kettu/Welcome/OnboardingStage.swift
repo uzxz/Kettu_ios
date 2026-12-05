@@ -38,7 +38,7 @@ struct OnboardingStage<Picture: View>: View {
       ZStack(alignment: .top) {
         LinearGradient(
           stops: [
-            .init(color: OnboardingInk.sky, location: 0), .init(color: OnboardingInk.sky.mix(with: OnboardingInk.page, by: 0.3), location: 0.7),
+            .init(color: OnboardingInk.sky, location: 0), .init(color: OnboardingInk.sky.kettuMix(with: OnboardingInk.page, by: 0.3), location: 0.7),
             .init(color: OnboardingInk.page, location: 1),
           ], startPoint: .top, endPoint: .bottom)
         OnboardingSnow()
@@ -70,10 +70,10 @@ private struct OnboardingHills: View {
       let height = proxy.size.height
       ZStack(alignment: .topLeading) {
         hill(
-          OnboardingInk.page.mix(with: OnboardingInk.sky, by: 0.56), left: -0.7 * width, right: 0.34 * width,
+          OnboardingInk.page.kettuMix(with: OnboardingInk.sky, by: 0.56), left: -0.7 * width, right: 0.34 * width,
           top: height - 106, tall: 190, in: width)
         hill(
-          OnboardingInk.page.mix(with: OnboardingInk.sky, by: 0.38), left: 0.3 * width, right: -0.6 * width,
+          OnboardingInk.page.kettuMix(with: OnboardingInk.sky, by: 0.38), left: 0.3 * width, right: -0.6 * width,
           top: height - 124, tall: 220, in: width)
         if near {
           Ellipse()

@@ -37,7 +37,7 @@ struct UsageAccountPage: View {
         }
         .padding(.bottom, 32)
       } else {
-        ContentUnavailableView(
+        KettuContentUnavailableView(
           "No plan limits", image: .speed,
           description: Text("This account no longer reports plan limits on \(host.displayName)."))
       }
@@ -72,14 +72,14 @@ struct UsageAccountPage: View {
         }
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .overlay(alignment: .bottom) {
       if let notice {
         ToastPill(icon: .check, text: Text(verbatim: notice))
           .padding(.bottom, 24)
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .task(id: notice) {
-            AccessibilityNotification.Announcement(notice).post()
+            kettuAnnounce(notice)
             try? await Task.sleep(for: .seconds(4))
             withAnimation { self.notice = nil }
           }
@@ -393,12 +393,16 @@ private struct OptionListCard<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-          row.overlay(alignment: .top) {
-            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 44) }
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+            row.overlay(alignment: .top) {
+              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 44) }
+            }
           }
         }
+      } else {
+        content
       }
     }
     .raised(.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

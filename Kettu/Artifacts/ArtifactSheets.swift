@@ -234,7 +234,7 @@ struct CommentsSheet: View {
             if !resolved.isEmpty {
               Text(verbatim: " · ")
               Button {
-                withAnimation(.snappy(duration: 0.25)) { showResolved.toggle() }
+                withAnimation(.kettuSnappy(duration: 0.25)) { showResolved.toggle() }
               } label: {
                 showResolved ? Text("Hide resolved") : Text("Show \(resolved.count) resolved")
               }

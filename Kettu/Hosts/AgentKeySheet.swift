@@ -76,7 +76,7 @@ struct AgentKeySheet: View {
         Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
         Button("Save key", action: save)
           .buttonStyle(.primary(.large, fill: true))
-          .containerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
+          .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
           .disabled(trimmed.isEmpty || saving)
       }
     }
@@ -209,7 +209,7 @@ struct AgentColorSection: View {
         LabeledContent {
           if let current { Text(AgentDot.name(current)) }
         } label: {
-          Label("Color", image: .paint)
+          Label("Color", icon: .paint)
         }
         HStack(spacing: 0) {
           ForEach(AgentStatus.colors, id: \.self) { color in
@@ -230,7 +230,7 @@ struct AgentColorSection: View {
         }
       }
       .padding(.vertical, 4)
-      .onChange(of: host.agentColor(agent)) { picked = nil }
+      .kettuOnChange(of: host.agentColor(agent)) { picked = nil }
     } footer: {
       FormFootnoteMark {
         Text("The dot on its mark, wherever its sessions show.")

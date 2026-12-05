@@ -49,7 +49,7 @@ struct WorkflowPage: View {
                   .truncationMode(.head)
               } label: {
                 Label(
-                  entry.approval == .changed ? LocalizedStringKey("Changes") : LocalizedStringKey("File"), image: .doc)
+                  entry.approval == .changed ? LocalizedStringKey("Changes") : LocalizedStringKey("File"), icon: .doc)
               }
             }
             .foregroundStyle(Palette.ink)
@@ -66,7 +66,7 @@ struct WorkflowPage: View {
       } else if !library.loaded {
         FormLoadingRow().formBareRow()
       } else {
-        ContentUnavailableView(
+        KettuContentUnavailableView(
           library.error == nil ? "This workflow isn't here" : "Couldn't read the workflows", image: .flowchart,
           description: Text(library.error ?? String(localized: "It may have been deleted."))
         )
@@ -74,7 +74,7 @@ struct WorkflowPage: View {
       }
     }
     .formPage(Text(verbatim: ""))
-    .contentMargins(.top, -16, for: .scrollContent)
+    .kettuContentMargins(.top, -16, for: .scrollContent)
     .toolbar {
       if let entry, entry.source != .official {
         ToolbarItem(placement: .topBarTrailing) { menu(entry) }
@@ -482,7 +482,7 @@ struct WorkflowPage: View {
         Button {
           checkForUpdate(entry)
         } label: {
-          Label(checking ? "Checking…" : "Check for update", image: .refresh)
+          Label(checking ? "Checking…" : "Check for update", icon: .refresh)
         }
         .disabled(checking)
       }
@@ -492,14 +492,14 @@ struct WorkflowPage: View {
         } label: {
           Label(
             entry.approval == .changed ? LocalizedStringKey("View changes") : LocalizedStringKey("View file"),
-            image: .doc)
+            icon: .doc)
         }
       }
       Divider()
       Button(role: .destructive) {
         removing = true
       } label: {
-        Label("Delete…", image: .trash)
+        Label("Delete…", icon: .trash)
       }
       .destructiveMenuIcon()
     } label: {
@@ -674,8 +674,8 @@ struct WorkflowFileSheet: View {
     } else if let code {
       CodeView(code: code)
     } else if let failure {
-      ContentUnavailableView {
-        Label("Couldn't read the file", image: .alert)
+      KettuContentUnavailableView {
+        Label("Couldn't read the file", icon: .alert)
       } description: {
         Text(verbatim: failure)
       } actions: {
@@ -688,7 +688,7 @@ struct WorkflowFileSheet: View {
       }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else if read {
-      ContentUnavailableView("The file is gone.", image: .file)
+      KettuContentUnavailableView("The file is gone.", image: .file)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     } else {
       ProgressView()

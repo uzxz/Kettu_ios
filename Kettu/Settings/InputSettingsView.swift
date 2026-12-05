@@ -12,7 +12,7 @@ struct InputSettingsView: View {
     Form {
       Section {
         Toggle(isOn: $returnToSend) {
-          Label("Send with Return", image: .send)
+          Label("Send with Return", icon: .send)
         }
       } header: {
         Text("Keyboard")

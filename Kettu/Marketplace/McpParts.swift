@@ -144,13 +144,20 @@ struct McpRow<Lines: View, Actions: View, Trailing: View>: View {
         HStack(spacing: 6) { trailing }
           .frame(maxHeight: .infinity, alignment: .center)
       }
-      Group(subviews: actions) { views in
-        if !views.isEmpty {
-          HStack(spacing: 9) { views }
-            .padding(.top, 8)
-            .opacity(dim ? 0.45 : 1)
-            .alignmentGuide(.mcpText) { $0[.leading] }
+      if #available(iOS 18.0, *) {
+        Group(subviews: actions) { views in
+          if !views.isEmpty {
+            HStack(spacing: 9) { views }
+              .padding(.top, 8)
+              .opacity(dim ? 0.45 : 1)
+              .alignmentGuide(.mcpText) { $0[.leading] }
+          }
         }
+      } else if Actions.self != EmptyView.self {
+        HStack(spacing: 9) { actions }
+          .padding(.top, 8)
+          .opacity(dim ? 0.45 : 1)
+          .alignmentGuide(.mcpText) { $0[.leading] }
       }
     }
     .contentShape(Rectangle())

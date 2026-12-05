@@ -50,7 +50,7 @@ struct ProvidersSection: View {
       Button {
         adding = true
       } label: {
-        Label("Add provider", image: .plus)
+        Label("Add provider", icon: .plus)
       }
       .disabled((agent.providers ?? []).isEmpty)
     } header: {
@@ -201,7 +201,7 @@ struct AddProviderSheet: View {
       .formPage(Text("Add a provider"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
       }
     }
@@ -260,11 +260,11 @@ struct ProviderKeyPage: View {
     .toolbar {
       if saved == nil {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
       }
       ToolbarItem(placement: .confirmationAction) {
-        Button("Save", image: .check, action: save)
+        Button("Save", icon: .check, action: save)
           .disabled(trimmed.isEmpty || saving)
       }
     }

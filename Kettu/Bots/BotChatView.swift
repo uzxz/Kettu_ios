@@ -162,7 +162,7 @@ struct BotChatView: View {
           emptyMainChat(bot)
         }
       } else {
-        ContentUnavailableView(
+        KettuContentUnavailableView(
           "Bot not found",
           image: .bot,
           description: Text("This Bot was removed or its computer is not available.")
@@ -209,21 +209,21 @@ struct BotChatView: View {
     .task(id: asks.key(askSources)) {
       await asks.refresh(askSources)
     }
-    .onChange(of: waitingWorkItems.map(\.id)) { old, new in
+    .kettuOnChange(of: waitingWorkItems.map(\.id)) { old, new in
       if new.contains(where: { !old.contains($0) }) || new.isEmpty {
         messageInstead = false
       }
     }
-    .onChange(of: host.state.isConnected) { _, isConnected in
+    .kettuOnChange(of: host.state.isConnected) { _, isConnected in
       if !isConnected { firstModelMenuOpen = false }
     }
-    .onChange(of: shouldShowApprovalDock) { _, shown in
+    .kettuOnChange(of: shouldShowApprovalDock) { _, shown in
       if shown { firstModelMenuOpen = false }
     }
-    .onChange(of: resolvedMainSessionId) { _, sessionId in
+    .kettuOnChange(of: resolvedMainSessionId) { _, sessionId in
       if sessionId != nil { firstModelMenuOpen = false }
     }
-    .onChange(of: botId) {
+    .kettuOnChange(of: botId) {
       pendingModel = nil
       firstModelMenuOpen = false
     }
@@ -326,13 +326,13 @@ struct BotChatView: View {
       .frame(maxWidth: .infinity)
     }
     .scrollDismissesKeyboard(.interactively)
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       if phase == .idle { firstKeyboard.reconcileIfNeeded() }
     }
     .background(Palette.app)
     .navigationBarTitleDisplayMode(.inline)
     .measureMenuSafeTop($firstSafeTop)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
         BotNavTitleView(host: host, bot: bot, waitingCount: waitingWorkItems.count) {
@@ -403,7 +403,7 @@ struct BotChatView: View {
         .zIndex(1)
     }
     .animation(.easeOut(duration: 0.22), value: activeWorkRequest?.id)
-    .coordinateSpace(.named(ComposerCard.space))
+    .coordinateSpace(name: ComposerCard.space)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in
@@ -975,31 +975,31 @@ struct BotNavTrailingActions: View {
       Menu {
         if let onQuickDispatch {
           Button(action: onQuickDispatch) {
-            Label("Quick dispatch", image: .bolt)
+            Label("Quick dispatch", icon: .bolt)
           }
           .disabled(!host.state.isConnected)
         }
         Button(action: onOpenInfo) {
-          Label("Workbench", image: .panel)
+          Label("Workbench", icon: .panel)
         }
         if let onOpenProjects {
           Button(action: onOpenProjects) {
-            Label("Managed projects", image: .folder)
+            Label("Managed projects", icon: .folder)
           }
         }
         if let onEditBot {
           Button(action: onEditBot) {
-            Label("Edit Bot", image: .edit)
+            Label("Edit Bot", icon: .edit)
           }
           .disabled(!host.state.isConnected)
         }
         Divider()
         Button(action: onTogglePause) {
-          Label(bot.paused ? "Resume Bot" : "Pause Bot", image: bot.paused ? .play : .pause)
+          Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
         }
         .disabled(!host.state.isConnected)
         Button(action: onArchiveDone) {
-          Label("Archive completed work", image: .archive)
+          Label("Archive completed work", icon: .archive)
         }
         .disabled(!host.state.isConnected)
       } label: {
@@ -1117,7 +1117,7 @@ struct BotWorkApprovalDock: View {
           Button {
             onOpenSession(targetHost, sessionId)
           } label: {
-            Label("Review & approve", image: .external)
+            Label("Review & approve", icon: .external)
           }
           .buttonStyle(.dock(.primary))
         }
@@ -1125,7 +1125,7 @@ struct BotWorkApprovalDock: View {
         HStack(spacing: 8) {
           if let reject {
             Button(action: reject.action) {
-              Label("Decline", image: .close)
+              Label("Decline", icon: .close)
             }
             .buttonStyle(.secondary(.regular, fill: true))
             .disabled(item.targetHost?.state.isConnected != true)
@@ -1134,7 +1134,7 @@ struct BotWorkApprovalDock: View {
             Button {
               onOpenSession(targetHost, sessionId)
             } label: {
-              Label("Open session", image: .external)
+              Label("Open session", icon: .external)
             }
             .buttonStyle(.quiet(.regular, fill: true))
           }

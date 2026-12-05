@@ -37,17 +37,17 @@ struct DiffPage: View {
     .panelPage(Text(verbatim: FilePath.name(path)), subtitle: subtitle, gradient: false)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Previous file", image: .chevronUp) { step(-1) }
+        Button("Previous file", icon: .chevronUp) { step(-1) }
           .disabled((index ?? 0) == 0)
       }
       KettuToolbarSpacer(placement: .topBarTrailing)
       ToolbarItem(placement: .topBarTrailing) {
-        Button("Next file", image: .chevronDown) { step(1) }
+        Button("Next file", icon: .chevronDown) { step(1) }
           .disabled((index ?? changes.files.count) >= changes.files.count - 1)
       }
     }
-    .onChange(of: path, initial: true) { if let file { changes.open(file) } }
-    .sensoryFeedback(.selection, trigger: path)
+    .kettuOnChange(of: path, initial: true) { if let file { changes.open(file) } }
+    .kettuSensoryFeedback(.selection, trigger: path)
   }
 
   /// The file's folder, the commit when the change is one's, and which file of the change it is.

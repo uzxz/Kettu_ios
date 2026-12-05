@@ -17,7 +17,7 @@ struct TaskFlowchart<Accessory: View>: View {
   @ViewBuilder var accessory: Accessory
   @State private var zoom: CGFloat = 1
   @State private var pinchFrom: CGFloat?
-  @State private var position = ScrollPosition(edge: .top)
+  @State private var scrollCommand: TaskFlowScrollCommand?
   /// 非观察矩形盒子：仅在捏合/按钮缩放计算锚点时读取，彻底消除滚动每帧写入 `@State` 驱动无效状态更新。
   @State private var visibleBox = RectBox()
   @State private var viewport: CGSize = .zero
@@ -35,12 +35,12 @@ struct TaskFlowchart<Accessory: View>: View {
         .frame(width: layout.width * zoom, height: layout.height * zoom, alignment: .topLeading)
         .frame(minWidth: viewport.width, alignment: .leading)
     }
-    .scrollPosition($position)
+    .modifier(TaskFlowScrollPositionModifier(command: scrollCommand))
     .scrollIndicators(.hidden)
     // The column starts just under the view switch, as the canvas sits under it.
-    .contentMargins(.top, -20, for: .scrollContent)
-    .contentMargins(.bottom, Self.bottom, for: .scrollContent)
-    .onScrollGeometryChange(for: CGRect.self) {
+    .kettuContentMargins(.top, -20, for: .scrollContent)
+    .kettuContentMargins(.bottom, Self.bottom, for: .scrollContent)
+    .kettuOnScrollGeometryChange(for: CGRect.self) {
       $0.visibleRect
     } action: { _, rect in
       if GeometrySafety.isValidRect(rect) { visibleBox.rect = rect }
@@ -55,7 +55,16 @@ struct TaskFlowchart<Accessory: View>: View {
         viewport = size
       }
     }
-    .simultaneousGesture(pinch)
+    .modifier(
+      TaskFlowPinchModifier(
+        onChanged: { magnification, location in
+          if pinchFrom == nil { pinchFrom = zoom }
+          let anchor = location ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+          set((pinchFrom ?? zoom) * magnification, around: anchor)
+        },
+        onEnded: { pinchFrom = nil }
+      )
+    )
     .background { TaskFlowDots().ignoresSafeArea(edges: .bottom) }
     // 用顶部 14pt 纯色渐变叠加替代整屏 .mask，视觉一致且消除滚动时全屏 GPU 离屏遮罩合成。
     .overlay(alignment: .top) {
@@ -75,26 +84,18 @@ struct TaskFlowchart<Accessory: View>: View {
         .transition(.opacity)
       }
     }
-    .onChange(of: focus, initial: true) { _, id in
+    .kettuOnChange(of: focus, initial: true) { _, id in
       guard let id, let node = layout.nodes.first(where: { $0.id == id }) else { return }
-      withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
-        // The arrow into it shows above it.
-        position.scrollTo(y: max(0, node.y * zoom - 30))
-      }
+      // The arrow into it shows above it.
+      scrollCommand = TaskFlowScrollCommand(
+        target: .y(max(0, node.y * zoom - 30)),
+        smoothDuration: reduceMotion ? nil : 0.3
+      )
     }
   }
 
-  private var pinch: some Gesture {
-    MagnifyGesture()
-      .onChanged { value in
-        if pinchFrom == nil { pinchFrom = zoom }
-        set((pinchFrom ?? zoom) * value.magnification, around: value.startLocation)
-      }
-      .onEnded { _ in pinchFrom = nil }
-  }
-
   /// Zooms keeping the point under `anchor`, in the screen's coordinates, where it is.
-  private func set(_ next: CGFloat, around anchor: CGPoint) {
+  private func set(_ next: CGFloat, around anchor: CGPoint, smoothDuration: TimeInterval? = nil) {
     let next = min(max(next, Self.zooms.lowerBound), Self.zooms.upperBound)
     guard abs(next - zoom) > 0.001 else { return }
     let ratio = next / zoom
@@ -102,12 +103,15 @@ struct TaskFlowchart<Accessory: View>: View {
     let point = CGPoint(
       x: max(0, (visible.minX + anchor.x) * ratio - anchor.x), y: max(0, (visible.minY + anchor.y) * ratio - anchor.y))
     zoom = next
-    position.scrollTo(point: point)
+    scrollCommand = TaskFlowScrollCommand(target: .point(point), smoothDuration: smoothDuration)
   }
 
   private func step(by factor: CGFloat) {
     let centre = CGPoint(x: viewport.width / 2, y: viewport.height / 2)
-    withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { set(zoom * factor, around: centre) }
+    let duration: TimeInterval? = reduceMotion ? nil : 0.25
+    withAnimation(duration.map { .kettuSmooth(duration: $0) }) {
+      set(zoom * factor, around: centre, smoothDuration: duration)
+    }
   }
 
   /// The whole chart on the screen, no larger than 100%.
@@ -124,9 +128,10 @@ struct TaskFlowchart<Accessory: View>: View {
         containerHeight: availableHeight
       )
     )
-    withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
+    let duration: TimeInterval? = reduceMotion ? nil : 0.3
+    withAnimation(duration.map { .kettuSmooth(duration: $0) }) {
       zoom = GeometrySafety.clamped(next, min: Self.zooms.lowerBound, max: Self.zooms.upperBound)
-      position.scrollTo(point: .zero)
+      scrollCommand = TaskFlowScrollCommand(target: .point(.zero), smoothDuration: duration)
     }
   }
 
@@ -723,5 +728,80 @@ private struct TaskFlowState: View {
     if facts.round?.asking == true { return "Needs your answer" }
     if facts.waiting?.blocked != nil { return "Can't start" }
     return "Needs you"
+  }
+}
+
+private struct TaskFlowScrollCommand: Equatable {
+  enum Target: Equatable {
+    case y(CGFloat)
+    case point(CGPoint)
+  }
+
+  let id = UUID()
+  let target: Target
+  let smoothDuration: TimeInterval?
+}
+
+private struct TaskFlowScrollPositionModifier: ViewModifier {
+  let command: TaskFlowScrollCommand?
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if #available(iOS 18.0, *) {
+      content.modifier(IOS18TaskFlowScrollPosition(command: command))
+    } else {
+      content
+    }
+  }
+}
+
+@available(iOS 18.0, *)
+private struct IOS18TaskFlowScrollPosition: ViewModifier {
+  let command: TaskFlowScrollCommand?
+  @State private var position = ScrollPosition(edge: .top)
+
+  func body(content: Content) -> some View {
+    content
+      .scrollPosition($position)
+      .kettuOnChange(of: command) { _, next in
+        guard let next else { return }
+        let apply = {
+          switch next.target {
+          case .y(let y): position.scrollTo(y: y)
+          case .point(let point): position.scrollTo(point: point)
+          }
+        }
+        if let duration = next.smoothDuration {
+          withAnimation(.kettuSmooth(duration: duration)) { apply() }
+        } else {
+          apply()
+        }
+      }
+  }
+}
+
+private struct TaskFlowPinchModifier: ViewModifier {
+  let onChanged: (CGFloat, CGPoint?) -> Void
+  let onEnded: () -> Void
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if #available(iOS 17.0, *) {
+      content.simultaneousGesture(
+        MagnifyGesture()
+          .onChanged { value in
+            onChanged(value.magnification, value.startLocation)
+          }
+          .onEnded { _ in onEnded() }
+      )
+    } else {
+      content.simultaneousGesture(
+        MagnificationGesture()
+          .onChanged { scale in
+            onChanged(scale, nil)
+          }
+          .onEnded { _ in onEnded() }
+      )
+    }
   }
 }

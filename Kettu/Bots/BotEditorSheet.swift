@@ -335,7 +335,7 @@ struct BotEditorSheet: View {
         TextField("e.g. Release Coordinator", text: $name)
           .font(Typography.scaled(15, .medium, relativeTo: .callout))
           .foregroundStyle(Palette.ink)
-          .onChange(of: name) { _, newValue in
+          .kettuOnChange(of: name) { _, newValue in
             if !isEditing && !handleEditedManually {
               handle = BotDisplay.slugifyHandle(newValue)
             }
@@ -352,7 +352,7 @@ struct BotEditorSheet: View {
             .foregroundStyle(Palette.ink)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
-            .onChange(of: handle) { _, newValue in
+            .kettuOnChange(of: handle) { _, newValue in
               let sanitized = BotDisplay.sanitizeHandleInput(newValue)
               if sanitized != newValue { handle = sanitized }
               handleEditedManually = true

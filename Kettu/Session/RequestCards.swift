@@ -87,7 +87,7 @@ struct PermissionCard: View {
     }
     .requestCard()
     .waitingCard(answersInDock)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .sheet(isPresented: $fullDiff) {
       VStack(spacing: 0) {
         SheetHeader(title: Text(verbatim: FilePath.name(subject)), note: Text(verbatim: subject))
@@ -223,7 +223,7 @@ struct AnsweredLine: View {
     VStack(alignment: .leading, spacing: 6) {
       Button {
         if hasQuestions {
-          withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
         } else {
           details?()
         }

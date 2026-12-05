@@ -144,12 +144,12 @@ struct MediaViewer: View {
       await probeConversationFiles()
     }
     // Activate only the current video and schedule current/neighbor picture loads.
-    .onChange(of: current, initial: true) {
+    .kettuOnChange(of: current, initial: true) {
       syncActiveVideo()
       preloadAdjacentIfNeeded()
       pruneDistantPictures()
     }
-    .onChange(of: gone) {
+    .kettuOnChange(of: gone) {
       preloadAdjacentIfNeeded()
       pruneDistantPictures()
     }

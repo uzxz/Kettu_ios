@@ -76,7 +76,7 @@ struct PhoneReportPage: View {
       guard withCrash, !app.account.isSignedIn, !crashes.isEmpty else { return }
       shared = try? PhoneBundle.make(device: deviceFacts, log: false, crashes: crashes, screenshot: nil).zip
     }
-    .onChange(of: picked) { Task { await loadScreenshot() } }
+    .kettuOnChange(of: picked) { Task { await loadScreenshot() } }
     .onDisappear {
       if let shared { try? FileManager.default.removeItem(at: shared) }
       bundle?.discard()
@@ -176,7 +176,7 @@ struct PhoneReportPage: View {
         }
       } else {
         PhotosPicker(selection: $picked, matching: .screenshots) {
-          Label("Add a screenshot…", image: .image).foregroundStyle(Palette.ink)
+          Label("Add a screenshot…", icon: .image).foregroundStyle(Palette.ink)
         }
       }
     } header: {
@@ -195,7 +195,7 @@ struct PhoneReportPage: View {
     if !app.account.isSignedIn && withCrash && !crashes.isEmpty, let shared {
       Section {
         ShareLink(item: shared) {
-          Label("Share the crash report", image: .share)
+          Label("Share the crash report", icon: .share)
         }
       }
     }
@@ -269,7 +269,7 @@ struct PhoneReportPage: View {
         Button {
           UIPasteboard.general.string = id
         } label: {
-          Label("Copy id", image: .copy)
+          Label("Copy id", icon: .copy)
         }
         .buttonStyle(.secondary(.small, pill: true))
         .padding(.top, 4)

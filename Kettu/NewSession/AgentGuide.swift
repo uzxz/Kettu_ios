@@ -48,7 +48,7 @@ struct AgentGuide: View {
         Button {
           open(.manage(host.id, .agents))
         } label: {
-          Label("Add an agent…", image: .plus)
+          Label("Add an agent…", icon: .plus)
         }
         Spacer(minLength: 0)
       }
@@ -79,7 +79,7 @@ struct AgentGuide: View {
           .foregroundStyle(Palette.ink)
         Group {
           if found {
-            Label("Found on this computer", image: .check).labelStyle(NoteLabelStyle()).foregroundStyle(Palette.success)
+            Label("Found on this computer", icon: .check).labelStyle(NoteLabelStyle()).foregroundStyle(Palette.success)
           } else {
             Text(failure ?? Self.about(status.id))
               .foregroundStyle(failure == nil ? Palette.ink3 : Palette.dangerStrong)
@@ -102,7 +102,7 @@ struct AgentGuide: View {
           install(status)
         } label: {
           if failure != nil {
-            Label("Retry", image: .refresh)
+            Label("Retry", icon: .refresh)
           } else {
             Text("Install")
           }

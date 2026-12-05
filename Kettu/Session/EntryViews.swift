@@ -613,7 +613,7 @@ struct TurnFooter: View {
             .contentShape(Rectangle().inset(by: -8))
         }
         .accessibilityLabel(copied ? "Copied" : "Copy")
-        .sensoryFeedback(.selection, trigger: copied)
+        .kettuSensoryFeedback(.selection, trigger: copied)
         if model.origin != .subagent && forksAtMessage {
           Button {
             Task {
@@ -819,14 +819,14 @@ struct NoticeCard: View {
           resumed = true
           model.resume()
         } label: {
-          Label("Resume", image: .play)
+          Label("Resume", icon: .play)
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
       } else {
         Button {
           model.retry()
         } label: {
-          Label("Retry", image: .refresh)
+          Label("Retry", icon: .refresh)
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
       }
@@ -834,15 +834,15 @@ struct NoticeCard: View {
         UIPasteboard.general.string = [entry.title, entry.description].compactMap(\.self).joined(separator: "\n")
         copied = true
       } label: {
-        Label(copied ? "Copied" : "Copy details", image: copied ? .check : .copy)
+        Label(copied ? "Copied" : "Copy details", icon: copied ? .check : .copy)
       }
       .buttonStyle(KettuButtonStyle(kind: .ghost, size: .small))
-      .sensoryFeedback(.selection, trigger: copied)
+      .kettuSensoryFeedback(.selection, trigger: copied)
       if entry.cause == "out_of_credit" {
         Button {
           app.open(.usage(hostId: model.host.id))
         } label: {
-          Label("View usage", image: .usage)
+          Label("View usage", icon: .usage)
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
       }

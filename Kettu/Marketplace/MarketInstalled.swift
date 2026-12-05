@@ -164,7 +164,7 @@ struct InstalledList: View {
         "\(server.title) on",
         isOn: Binding(get: { server.on }, set: { on in Task { await model.changeServer(server.id) { $0.on = on } } })
       )
-      .labelsHidden()
+      .kettuLabelsHidden()
     }
   }
 
@@ -218,7 +218,7 @@ struct InstalledList: View {
             "\(title) on",
             isOn: Binding(get: { skill.on }, set: { on in Task { await model.changeSkill(skill.id) { $0.on = on } } })
           )
-          .labelsHidden()
+          .kettuLabelsHidden()
         }
       }
     }
@@ -274,7 +274,7 @@ struct InstalledList: View {
             "\(model.pluginName(plugin)) on",
             isOn: Binding(get: { plugin.enabled }, set: { on in Task { await model.setPluginOn(plugin, on) } })
           )
-          .labelsHidden()
+          .kettuLabelsHidden()
         }
       }
     }

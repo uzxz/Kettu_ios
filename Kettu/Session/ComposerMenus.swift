@@ -78,7 +78,7 @@ struct ModeMenu: View {
     }
     .frame(maxWidth: 330)
     .disabled(option.idleOnly == true && running)
-    .sensoryFeedback(.selection, trigger: option.stringValue)
+    .kettuSensoryFeedback(.selection, trigger: option.stringValue)
   }
 
   private func row(_ choice: ConfigOption.Choice, full: Bool) -> some View {

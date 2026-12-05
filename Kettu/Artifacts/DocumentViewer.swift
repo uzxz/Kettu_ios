@@ -44,7 +44,7 @@ struct DocumentViewer: View {
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity)
     }
-    .onScrollGeometryChange(for: CGFloat.self) {
+    .kettuOnScrollGeometryChange(for: CGFloat.self) {
       $0.contentOffset.y + $0.contentInsets.top
     } action: { old, new in
       guard new >= 0 else { return }
@@ -261,7 +261,7 @@ struct DocumentTableView: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel(copied ? "Copied" : "Copy table")
-      .sensoryFeedback(.selection, trigger: copied)
+      .kettuSensoryFeedback(.selection, trigger: copied)
     }
   }
 

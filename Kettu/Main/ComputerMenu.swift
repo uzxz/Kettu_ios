@@ -25,14 +25,14 @@ final class ComputerMenu {
   }
 
   func beginPillPress() -> Bool {
-    withAnimation(.snappy) {
+    withAnimation(.kettuSnappy) {
       state.beginPillPress()
     }
   }
 
   func endPillPress(sliding: Bool, wasOpen: Bool) {
     pressed = nil
-    withAnimation(.snappy) {
+    withAnimation(.kettuSnappy) {
       _ = state.endPillPress(sliding: sliding, pickedRow: false, wasOpen: wasOpen)
     }
   }
@@ -44,7 +44,7 @@ final class ComputerMenu {
 
   func toggle() {
     pressed = nil
-    withAnimation(.snappy) {
+    withAnimation(.kettuSnappy) {
       _ = state.toggle()
     }
   }
@@ -53,7 +53,7 @@ final class ComputerMenu {
     pressed = nil
     guard state.isOpen || state.isTrackingPill else { return }
     if animated {
-      withAnimation(.snappy) { _ = state.dismiss() }
+      withAnimation(.kettuSnappy) { _ = state.dismiss() }
     } else {
       _ = state.dismiss()
     }
@@ -61,7 +61,7 @@ final class ComputerMenu {
 
   func pick(_ row: Row, in app: AppModel) {
     pressed = nil
-    withAnimation(.snappy) {
+    withAnimation(.kettuSnappy) {
       _ = state.dismiss()
       switch row {
       case .all: app.hostFilter = nil

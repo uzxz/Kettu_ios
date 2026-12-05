@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Bots 全流程调试夹具：支持 `-KettuGallery bots`（有待审批、运行中、多渠道、工作域文件）与
   /// `-KettuGallery bots-empty`（0 Bot 首次引导空态），仅编入 Debug 构建。
@@ -26,7 +25,7 @@
 
   private final class BotsGalleryChannel: HostChannel {
     private let base: [String: JSONValue]
-    private let state: Mutex<State>
+    private let state: KettuMutex<State>
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
@@ -42,7 +41,7 @@
 
     init(base: [String: JSONValue], now: Double, empty: Bool) {
       self.base = base
-      self.state = Mutex(Self.makeState(now: now, empty: empty))
+      self.state = KettuMutex(Self.makeState(now: now, empty: empty))
       let (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       self.stream = stream
       self.events = events

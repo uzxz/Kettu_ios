@@ -46,20 +46,20 @@ struct AppearanceView: View {
         LabeledContent {
           Text(reduceMotion ? "On · follows iOS" : "Follows iOS")
         } label: {
-          Label("Reduce motion", image: .activity)
+          Label("Reduce motion", icon: .activity)
         }
         NavigationLink(value: AppRoute.you(.appIcon)) {
           LabeledContent {
             AppIconValue(choice: icon)
           } label: {
-            Label("App icon", image: .apps)
+            Label("App icon", icon: .apps)
           }
         }
         NavigationLink(value: AppRoute.language) {
           LabeledContent {
             app.language.shownName
           } label: {
-            Label("Language", image: .language)
+            Label("Language", icon: .language)
           }
         }
       }
@@ -241,6 +241,7 @@ enum TextSizeChoice {
   /// Sets the stored size on every window scene, or removes the override so iOS's size shows.
   static func apply(_ stored: Int) {
     Typography.sizeTraits = traits(stored)
+    guard #available(iOS 17.0, *) else { return }
     for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
       if sizes.indices.contains(stored) {
         scene.traitOverrides.preferredContentSizeCategory = sizes[stored]

@@ -26,7 +26,7 @@ struct OverviewDetail: View {
       if let row {
         content(row, app.overview.facts(row, hostCount: app.hosts.count))
       } else {
-        ContentUnavailableView("Not found", image: .eyeOff)
+        KettuContentUnavailableView("Not found", image: .eyeOff)
       }
     }
     .deskForm()

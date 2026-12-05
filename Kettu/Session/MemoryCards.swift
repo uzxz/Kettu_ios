@@ -39,7 +39,7 @@ struct MemoryProposalCard: View {
     }
     .requestCard()
     .waitingCard(answersInDock)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Memory request")
   }
@@ -64,7 +64,7 @@ struct MemoryProposalCard: View {
         .clipped()
       if long {
         Button(open ? "Show less" : "Show more") {
-          withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
         }
         .threadFont(12.5, .medium, relativeTo: .caption)
         .foregroundStyle(.secondary)

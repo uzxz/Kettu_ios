@@ -41,7 +41,7 @@ struct RoutineRow: View {
           Toggle(isOn: Binding(get: { routine.enabled }, set: { toggle($0) })) {
             Text(routine.enabled ? "Turn off \(routine.name)" : "Turn on \(routine.name)")
           }
-          .labelsHidden()
+          .kettuLabelsHidden()
           .disabled(
             readOnly
               || routine.state == .done

@@ -146,7 +146,7 @@ struct PublishCard: View {
         Button {
           confirm()
         } label: {
-          Label(confirmTitle, image: entry.action == .unlist ? .eyeOff : .upload)
+          Label(confirmTitle, icon: entry.action == .unlist ? .eyeOff : .upload)
         }
         .buttonStyle(.dock(.primary))
         .tint(Palette.primaryInk)
@@ -154,7 +154,7 @@ struct PublishCard: View {
         Button {
           answer(.later)
         } label: {
-          Label(laterTitle ?? String(localized: "Not now"), image: laterTitle == nil ? .clock : .close)
+          Label(laterTitle ?? String(localized: "Not now"), icon: laterTitle == nil ? .clock : .close)
         }
         .buttonStyle(.dock(.secondary))
         .tint(Palette.ink)
@@ -325,7 +325,7 @@ struct PublishCard: View {
         }
         Spacer(minLength: 6)
         Button(filesOpen ? "Hide files" : "View files") {
-          withAnimation(.snappy(duration: 0.25)) { filesOpen.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.25)) { filesOpen.toggle() }
         }
         .threadFont(14, .medium, relativeTo: .subheadline)
         .foregroundStyle(Palette.primaryInk)
@@ -527,12 +527,16 @@ private struct PublishFacts<Content: View>: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          row.overlay(alignment: .top) {
-            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            row.overlay(alignment: .top) {
+              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+            }
           }
         }
+      } else {
+        content
       }
     }
   }
@@ -601,7 +605,7 @@ struct PublishLine: View {
       AnsweredRequestLine(mark: mark, answer: title, subject: subject, device: model.otherDevice(entry.device)) {
         if case .failed(_, let problems) = entry.outcome, !problems.isEmpty {
           Button {
-            withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
           } label: {
             HStack(spacing: 4) {
               Text(open ? "Hide problems" : "Show ^[\(problems.count) problem](inflect: true)")

@@ -65,7 +65,7 @@ struct RoutineWhereRows: View {
         }
       }
     } label: {
-      Label("Project", image: .folder)
+      Label("Project", icon: .folder)
     }
     LabeledContent {
       Menu {
@@ -93,7 +93,7 @@ struct RoutineWhereRows: View {
         }
       }
     } label: {
-      Label("Agent", image: .bot)
+      Label("Agent", icon: .bot)
     }
     if let model = option(.model) {
       let effort = option(.thoughtLevel)
@@ -116,7 +116,7 @@ struct RoutineWhereRows: View {
               verbatim: [choiceName(model), effortSummary].compactMap(\.self).joined(separator: " · ")))
         }
       } label: {
-        Label("Model", image: .cpu)
+        Label("Model", icon: .cpu)
       }
     }
   }
@@ -148,13 +148,13 @@ struct RoutineWhereRows: View {
           .foregroundStyle(Palette.ink2)
         }
       } label: {
-        Label("Computer", image: .computer)
+        Label("Computer", icon: .computer)
       }
     } else {
       LabeledContent {
         name
       } label: {
-        Label("Computer", image: .computer)
+        Label("Computer", icon: .computer)
       }
     }
   }
@@ -255,7 +255,7 @@ struct RoutineScopeRows: View {
         MenuValue(text: Text(RoutineFormat.minutes(timeLimitMinutes)))
       }
     } label: {
-      Label("Time limit", image: .timer)
+      Label("Time limit", icon: .timer)
     }
   }
 

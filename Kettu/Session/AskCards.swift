@@ -46,8 +46,8 @@ private struct QuestionCardBody: View {
     .requestCard()
     .waitingCard(true)
     .disabled(!connected)
-    .sensoryFeedback(.success, trigger: sent)
-    .sensoryFeedback(.selection, trigger: picked)
+    .kettuSensoryFeedback(.success, trigger: sent)
+    .kettuSensoryFeedback(.selection, trigger: picked)
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Questions")
   }
@@ -120,7 +120,7 @@ private struct QuestionCardBody: View {
         .padding(.horizontal, 14)
         .padding(.bottom, 10)
       }
-      .onChange(of: current) { _, target in
+      .kettuOnChange(of: current) { _, target in
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
           proxy.scrollTo(target, anchor: .center)
         }
@@ -390,7 +390,7 @@ struct PlanApprovalCard: View {
     .requestCard()
     .waitingCard(answersInDock)
     .disabled(!model.host.state.isConnected)
-    .sensoryFeedback(.success, trigger: sent)
+    .kettuSensoryFeedback(.success, trigger: sent)
     .sheet(isPresented: $full) {
       if let plan = permission?.plan {
         FullPlanPage(markdown: plan.markdown, title: heading, subtitle: model.session?.title)
@@ -493,7 +493,7 @@ struct PlanApprovalCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(copied ? "Copied" : "Copy the plan")
-        .sensoryFeedback(.selection, trigger: copied)
+        .kettuSensoryFeedback(.selection, trigger: copied)
       }
       .contentShape(shape)
       .onTapGesture { full = true }
@@ -523,7 +523,7 @@ struct PlanApprovalCard: View {
       .padding(.vertical, -2)
     }
     .buttonStyle(ChoiceStyle(selected: selected))
-    .sensoryFeedback(.selection, trigger: selected)
+    .kettuSensoryFeedback(.selection, trigger: selected)
     .accessibilityAddTraits(selected ? .isSelected : [])
   }
 

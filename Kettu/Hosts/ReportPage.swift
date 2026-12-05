@@ -190,7 +190,7 @@ struct ReportPage: View {
         Button {
           saving = ZipDocument(data: report.zip)
         } label: {
-          Label("Save locally", image: .arrowUp)
+          Label("Save locally", icon: .arrowUp)
         }
       } else {
         Button {
@@ -205,7 +205,7 @@ struct ReportPage: View {
       }
       if let file {
         ShareLink(item: file) {
-          Label("Share the file", image: .share)
+          Label("Share the file", icon: .share)
         }
       }
     }
@@ -220,7 +220,7 @@ struct ReportPage: View {
           .font(Typography.facts).foregroundStyle(Palette.ink3).multilineTextAlignment(.center)
         if let file {
           ShareLink(item: file) {
-            Label("Share the file", image: .share)
+            Label("Share the file", icon: .share)
           }
           .buttonStyle(.secondary(.small))
           .padding(.top, 4)
@@ -242,7 +242,7 @@ struct ReportPage: View {
           Button {
             UIPasteboard.general.string = sent.id
           } label: {
-            Label("Copy id", image: .copy)
+            Label("Copy id", icon: .copy)
           }
           if let issue = issueURL(sent) {
             Link(destination: issue) {

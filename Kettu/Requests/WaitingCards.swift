@@ -35,7 +35,7 @@ struct SettingsChangeCard: View {
       .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
       if let viewInSettings {
         Button(action: viewInSettings) {
-          Label("View in Settings", image: .external)
+          Label("View in Settings", icon: .external)
             .threadFont(13, .medium, relativeTo: .footnote)
             .foregroundStyle(Palette.primaryInk)
         }

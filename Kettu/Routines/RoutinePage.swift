@@ -43,7 +43,7 @@ struct RoutinePage: View {
               .listRowInsets(EdgeInsets())
               .listRowBackground(Color.clear)
               .listRowSeparator(.hidden)
-              .containerValue(\.formBare, true)
+              .formBareFlag()
           }
           head(routine)
             .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
@@ -107,9 +107,9 @@ struct RoutinePage: View {
     }
     .scrollDismissesKeyboard(.interactively)
     .formPage(Text("Routine"))
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
     .toolbar { toolbar }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       RoutineRunScreen(ref: ref, host: host)
     }
     .navigationDestination(isPresented: $editingSchedule) {
@@ -119,9 +119,9 @@ struct RoutinePage: View {
     .task(id: asks.key(RoutineNeeds.sources(waiting))) {
       await asks.refresh(RoutineNeeds.sources(waiting))
     }
-    .onChange(of: routine?.unseen) { markSeen() }
-    .onChange(of: routine?.prompt) { if !promptFocused, let saved = routine?.prompt { prompt = saved } }
-    .onChange(of: promptFocused) { if !promptFocused { savePrompt() } }
+    .kettuOnChange(of: routine?.unseen) { markSeen() }
+    .kettuOnChange(of: routine?.prompt) { if !promptFocused, let saved = routine?.prompt { prompt = saved } }
+    .kettuOnChange(of: promptFocused) { if !promptFocused { savePrompt() } }
     .deleteRoutineAlert($deleting, store: store) { close() }
     .alert(
       "Something went wrong",
@@ -145,18 +145,18 @@ struct RoutinePage: View {
           Button {
             renaming = true
           } label: {
-            Label("Rename…", image: .edit)
+            Label("Rename…", icon: .edit)
           }
           Button {
             store.duplicate(host, routine)
           } label: {
-            Label("Duplicate", image: .copy)
+            Label("Duplicate", icon: .copy)
           }
           Divider()
           Button(role: .destructive) {
             deleting = (host, routine)
           } label: {
-            Label("Delete…", image: .trash)
+            Label("Delete…", icon: .trash)
           }
           .destructiveMenuIcon()
         } label: {
@@ -199,18 +199,18 @@ struct RoutinePage: View {
         Toggle(isOn: Binding(get: { routine.enabled }, set: { save(.enabled($0)) })) {
           Text(routine.enabled ? "Turn off \(routine.name)" : "Turn on \(routine.name)")
         }
-        .labelsHidden()
+        .kettuLabelsHidden()
         .disabled(readOnly)
       }
       Group {
         if blocked == nil {
           Button(action: runNow) {
-            Label("Run now", image: .play)
+            Label("Run now", icon: .play)
           }
           .buttonStyle(.primary(fill: true))
         } else {
           Button(action: runNow) {
-            Label("Run now", image: .play)
+            Label("Run now", icon: .play)
           }
           .buttonStyle(.secondary(fill: true))
           .disabled(true)
@@ -433,8 +433,8 @@ struct SchedulePage: View {
       }
     }
     .formPage(Text("Schedule"))
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .onChange(of: schedule) {
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
+    .kettuOnChange(of: schedule) {
       guard schedule != routine.schedule, schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) == nil else {
         return
       }

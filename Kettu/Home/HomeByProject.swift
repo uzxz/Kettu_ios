@@ -60,7 +60,7 @@ struct HomeByProject: View {
   private func toggle(_ host: HostModel) {
     var set = folded
     if set.contains(host.id) { set.remove(host.id) } else { set.insert(host.id) }
-    withAnimation(.smooth(duration: 0.3)) { foldedHosts = set.sorted().joined(separator: "\n") }
+    withAnimation(.kettuSmooth(duration: 0.3)) { foldedHosts = set.sorted().joined(separator: "\n") }
   }
 
   /// No project first, then the computer's projects in its own order, each with its sessions and
@@ -161,20 +161,20 @@ private struct ProjectHeading: View {
       if let path {
         if let customizeIcon {
           Button(action: customizeIcon) {
-            Label("Customize icon…", image: .paint)
+            Label("Customize icon…", icon: .paint)
           }
           .disabled(!host.state.isConnected)
         }
         Button {
           app.startNewSession(NewSessionTarget(hostId: host.id, projectPath: path))
         } label: {
-          Label("New session", image: .newSession)
+          Label("New session", icon: .newSession)
         }
         .disabled(!host.state.isConnected)
         Button {
           app.open(.project(hostId: host.id, path: path))
         } label: {
-          Label("Project details", image: .folder)
+          Label("Project details", icon: .folder)
         }
       }
     }

@@ -9,7 +9,7 @@ struct UsageView: View {
   @Environment(\.inSplitLayout) private var inSplitLayout
   @State private var model = UsagePageModel()
   @State private var scrolled = false
-  @State private var position = ScrollPosition(edge: .top)
+  @State private var scrollToY: CGFloat?
   @State private var spending: ResetRequest?
   /// What the last spent reset did, shown a few seconds over the tab bar.
   @State private var notice: String?
@@ -42,7 +42,7 @@ struct UsageView: View {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
         if hosts.isEmpty {
-          ContentUnavailableView(
+          KettuContentUnavailableView(
             "No computer yet", image: .computer,
             description: Text("Usage shows here once a computer is added.")
           )
@@ -54,8 +54,8 @@ struct UsageView: View {
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.bottom, 24)
     }
-    .scrollPosition($position)
-    .onScrollGeometryChange(for: Bool.self) {
+    .modifier(UsageScrollPositionModifier(scrollToY: $scrollToY))
+    .kettuOnScrollGeometryChange(for: Bool.self) {
       $0.contentOffset.y + $0.contentInsets.top > 4
     } action: { _, now in
       scrolled = now
@@ -78,7 +78,7 @@ struct UsageView: View {
           .padding(.bottom, 90)
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .task(id: notice) {
-            AccessibilityNotification.Announcement(notice).post()
+            kettuAnnounce(notice)
             try? await Task.sleep(for: .seconds(4))
             withAnimation { self.notice = nil }
           }
@@ -88,8 +88,8 @@ struct UsageView: View {
     #if DEBUG
       .task { await stage() }
     #endif
-    .onChange(of: model.range) { reload() }
-    .onChange(of: model.scope) { reload() }
+    .kettuOnChange(of: model.range) { reload() }
+    .kettuOnChange(of: model.scope) { reload() }
     .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
       // Today, and the heatmap that ends on it, move on.
       reload()
@@ -118,8 +118,8 @@ struct UsageView: View {
       try? await Task.sleep(for: .seconds(2.5))
       let cards = PlanCard.cards(app.hosts, readings: app.planReadings).cards
       switch stage {
-      case "scrolled": withAnimation { position.scrollTo(y: 560) }
-      case "charts": withAnimation { position.scrollTo(y: 1095) }
+      case "scrolled": scrollToY = 560
+      case "charts": scrollToY = 1095
       case "range": model.choosingRange = true
       case "filters": model.filtering = true
       case "spend":
@@ -229,7 +229,7 @@ private struct UsageBars: ViewModifier {
       content
         .kettuNavigationTitle(Text("Usage"), subtitle: host?.displayName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .kettuToolbarVisibility(.hidden, for: .tabBar)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { barButton } }
     } else if inSplitLayout {
       content
@@ -883,8 +883,8 @@ private struct UsageEmpty: View {
   let fromComputer: Bool
 
   var body: some View {
-    ContentUnavailableView {
-      Label("No usage yet", image: .chart)
+    KettuContentUnavailableView {
+      Label("No usage yet", icon: .chart)
     } description: {
       if fromComputer {
         Text("Kettu counts the tokens of every turn it runs on \(names.place) from now on.")
@@ -895,5 +895,34 @@ private struct UsageEmpty: View {
       }
     }
     .padding(.vertical, 24)
+  }
+}
+
+private struct UsageScrollPositionModifier: ViewModifier {
+  @Binding var scrollToY: CGFloat?
+
+  @ViewBuilder
+  func body(content: Content) -> some View {
+    if #available(iOS 18.0, *) {
+      content.modifier(IOS18UsageScrollPosition(scrollToY: $scrollToY))
+    } else {
+      content
+    }
+  }
+}
+
+@available(iOS 18.0, *)
+private struct IOS18UsageScrollPosition: ViewModifier {
+  @Binding var scrollToY: CGFloat?
+  @State private var position = ScrollPosition(edge: .top)
+
+  func body(content: Content) -> some View {
+    content
+      .scrollPosition($position)
+      .kettuOnChange(of: scrollToY) { _, y in
+        guard let y else { return }
+        withAnimation { position.scrollTo(y: y) }
+        scrollToY = nil
+      }
   }
 }

@@ -186,12 +186,12 @@ struct BotDispatchCard: View {
           if canOpenSession {
             if needsApproval {
               Button(action: openWorkSession) {
-                Label("Open session", image: .external)
+                Label("Open session", icon: .external)
               }
               .buttonStyle(.primary(.small))
             } else {
               Button(action: openWorkSession) {
-                Label("Open session", image: .external)
+                Label("Open session", icon: .external)
               }
               .buttonStyle(.secondary(.small))
             }
@@ -204,7 +204,7 @@ struct BotDispatchCard: View {
               if busyAction == .detach {
                 ProgressView().controlSize(.mini)
               } else {
-                Label("Move to regular session", image: .unlink)
+                Label("Move to regular session", icon: .unlink)
               }
             }
             .buttonStyle(.quiet(.small))
@@ -217,7 +217,7 @@ struct BotDispatchCard: View {
                 if busyAction == .retry {
                   ProgressView().controlSize(.mini)
                 } else {
-                  Label("Dispatch now", image: .play)
+                  Label("Dispatch now", icon: .play)
                 }
               }
               .buttonStyle(.primary(.small))
@@ -227,7 +227,7 @@ struct BotDispatchCard: View {
                 if busyAction == .retry {
                   ProgressView().controlSize(.mini)
                 } else {
-                  Label("Retry", image: .refresh)
+                  Label("Retry", icon: .refresh)
                 }
               }
               .buttonStyle(.secondary(.small))
@@ -285,20 +285,20 @@ struct BotDispatchCard: View {
   @ViewBuilder private var contextMenuItems: some View {
     if canOpenSession {
       Button(action: openWorkSession) {
-        Label("Open session", image: .external)
+        Label("Open session", icon: .external)
       }
     }
     if canDetachToRegularSession {
       Button {
         confirmingDetach = true
       } label: {
-        Label("Move to regular session", image: .unlink)
+        Label("Move to regular session", icon: .unlink)
       }
       .disabled(!model.host.state.isConnected || isBusy)
     }
     if canRetry {
       Button(action: retryRequest) {
-        Label(status == .waitingHost ? "Dispatch now" : "Retry", image: status == .waitingHost ? .play : .refresh)
+        Label(status == .waitingHost ? "Dispatch now" : "Retry", icon: status == .waitingHost ? .play : .refresh)
       }
       .disabled(!model.host.state.isConnected || isBusy)
     }
@@ -306,7 +306,7 @@ struct BotDispatchCard: View {
       Button(role: .destructive) {
         cancelRequest()
       } label: {
-        Label("Cancel request", image: .stopCircle)
+        Label("Cancel request", icon: .stopCircle)
       }
       .destructiveMenuIcon()
       .disabled(!model.host.state.isConnected || isBusy)

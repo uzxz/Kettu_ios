@@ -296,7 +296,7 @@ struct McpImportSheet: View {
         }
       }
       .deskForm()
-      .contentMargins(.top, 0, for: .scrollContent)
+      .kettuContentMargins(.top, 0, for: .scrollContent)
       .safeAreaInset(edge: .bottom, spacing: 0) {
         McpSheetFoot(
           note: Text("The agents’ own entries stay in place and keep working in the terminal."),
@@ -318,7 +318,7 @@ struct McpImportSheet: View {
     guard !row.differentKeys.isEmpty, !pick.copy, copies.count == 1 else { return nil }
     return {
       guard let index = picks.firstIndex(where: { $0.id == pick.id }) else { return }
-      withAnimation(.snappy) { picks.insert(McpImportPick(row: row, checked: false, copy: true), at: index + 1) }
+      withAnimation(.kettuSnappy) { picks.insert(McpImportPick(row: row, checked: false, copy: true), at: index + 1) }
     }
   }
 

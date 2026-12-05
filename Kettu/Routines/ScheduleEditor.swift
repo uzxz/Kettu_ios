@@ -60,7 +60,7 @@ struct ScheduleEditor: View {
           selection: Binding(get: { Self.date(fromOnce: at) }, set: { schedule = .once(at: Self.once($0)) }),
           in: Date.now...
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .padding(.top, 4)
     case .every(let minutes, let from):
@@ -84,7 +84,7 @@ struct ScheduleEditor: View {
             set: { schedule = .every(minutes: minutes, from: ($0.timeIntervalSince1970 * 1000).rounded()) }),
           displayedComponents: .hourAndMinute
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .overlay(alignment: .top) { SchedHairline() }
     case .weekly(let days, let time):
@@ -98,7 +98,7 @@ struct ScheduleEditor: View {
             get: { Self.date(fromClock: time) }, set: { schedule = .weekly(days: days, time: Self.clock($0)) }),
           displayedComponents: .hourAndMinute
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .padding(.top, 4)
     case .cron:
@@ -122,7 +122,7 @@ struct ScheduleEditor: View {
       .padding(.top, 12)
       .padding(.bottom, 2)
       .onAppear { if case .cron(let expression) = schedule { cronText = expression } }
-      .onChange(of: cronFocused) { if !cronFocused { schedule = .cron(expression: cronText) } }
+      .kettuOnChange(of: cronFocused) { if !cronFocused { schedule = .cron(expression: cronText) } }
     case .unknown:
       Text("This schedule's kind is newer than the app.")
         .font(Typography.scaled(14, relativeTo: .subheadline))

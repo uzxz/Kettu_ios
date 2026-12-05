@@ -118,7 +118,7 @@ struct DiagramStreamingView: View {
         Spacer(minLength: 0)
         if !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
           Button {
-            withAnimation(.snappy(duration: 0.18)) { showSource.toggle() }
+            withAnimation(.kettuSnappy(duration: 0.18)) { showSource.toggle() }
           } label: {
             Text(showSource ? "Hide source" : "Show the source")
               .threadFont(12, .medium, relativeTo: .caption)
@@ -164,7 +164,7 @@ private struct DiagramFailureView: View {
           .lineLimit(2)
         Spacer(minLength: 4)
         Button {
-          withAnimation(.snappy(duration: 0.18)) { showSource.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.18)) { showSource.toggle() }
         } label: {
           Text(showSource ? "Hide source" : "Show the source")
             .threadFont(12, .medium, relativeTo: .caption)
@@ -182,7 +182,7 @@ private struct DiagramFailureView: View {
           UIPasteboard.general.string = code
           copied = true
         }
-        .sensoryFeedback(.selection, trigger: copied)
+        .kettuSensoryFeedback(.selection, trigger: copied)
       }
       .padding(.leading, 12)
       .padding(.trailing, 4)
@@ -371,7 +371,7 @@ struct MermaidBlockView: View {
       UIPasteboard.general.string = code
       copied = true
     }
-    .sensoryFeedback(.selection, trigger: copied)
+    .kettuSensoryFeedback(.selection, trigger: copied)
   }
 
   var body: some View {
@@ -455,11 +455,11 @@ private struct DiagramViewer: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Close", image: .close) { dismiss() }
+          Button("Close", icon: .close) { dismiss() }
         }
         ToolbarItemGroup(placement: .primaryAction) {
           Button(
-            source ? "Show the diagram" : "Show the source", image: .code
+            source ? "Show the diagram" : "Show the source", icon: .code
           ) {
             source.toggle()
           }

@@ -49,7 +49,7 @@ struct KettuApp: App {
       .foregroundStyle(Palette.ink, Palette.ink2, Palette.ink3)
       .id(drawnTextSize)
       .onAppear { TextSizeChoice.apply(textSize) }
-      .onChange(of: textSize) { _, next in
+      .kettuOnChange(of: textSize) { _, next in
         TextSizeChoice.apply(next)
         drawnTextSize = next
       }
@@ -72,10 +72,10 @@ private struct LanguageStage: ViewModifier {
       .blur(radius: hidden && !reduceMotion ? 4 : 0)
       .offset(y: hidden && !reduceMotion ? 4 : 0)
       .background(Palette.app.ignoresSafeArea())
-      .onChange(of: app.language) { _, next in
+      .kettuOnChange(of: app.language) { _, next in
         let code = next.localization
         guard code != (shown ?? ShownLanguage.code ?? Bundle.main.preferredLocalizations.first) else { return }
-        withAnimation(.easeOut(duration: 0.14)) {
+        kettuWithAnimation(.easeOut(duration: 0.14), duration: 0.14) {
           hidden = true
         } completion: {
           ShownLanguage.show(code)
@@ -119,9 +119,9 @@ struct RootView: View {
       case .main: MainView()
       }
     }
-    .onChange(of: app.phase == .main, initial: true) { _, main in app.lock.showsMain(main) }
+    .kettuOnChange(of: app.phase == .main, initial: true) { _, main in app.lock.showsMain(main) }
     // Its first phase counts too: the model starts in the background until the scene says otherwise.
-    .onChange(of: scenePhase, initial: true) { old, new in
+    .kettuOnChange(of: scenePhase, initial: true) { old, new in
       if old == .active && new == .inactive {
         // Refresh the Live Activity as soon as the app begins leaving the foreground so the
         // Dynamic Island already reflects the focused session before the swipe-up transition ends.

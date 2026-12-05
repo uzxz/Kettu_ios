@@ -179,7 +179,7 @@ struct MarketInstalledBar<Items: View>: View {
       MarketInstalledState(title: title, note: note)
       if let on {
         Toggle(isOn: on) { switchLabel }
-          .labelsHidden()
+          .kettuLabelsHidden()
           .toggleStyle(.soft)
       }
       MarketBarMore { items }

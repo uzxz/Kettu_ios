@@ -48,7 +48,7 @@ private struct FolderRequestCard: View {
     }
     .requestCard()
     .waitingCard(answersInDock && !calm)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(label)
   }

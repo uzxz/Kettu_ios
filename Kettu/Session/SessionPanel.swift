@@ -147,6 +147,6 @@ struct SessionPanelPage: View {
       case .requests: RequestsPage(session: session)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
   }
 }

@@ -345,7 +345,7 @@ struct BotWorkbenchSheet: View {
           Button {
             quickDispatchOpen = true
           } label: {
-            Label("Quick dispatch", image: .bolt)
+            Label("Quick dispatch", icon: .bolt)
           }
           .buttonStyle(.primary(.regular, fill: true))
           .disabled(!host.state.isConnected)
@@ -487,7 +487,7 @@ struct BotWorkbenchSheet: View {
             Button {
               quickDispatchOpen = true
             } label: {
-              Label("Quick dispatch", image: .bolt)
+              Label("Quick dispatch", icon: .bolt)
             }
             .buttonStyle(.secondary(.small))
             .disabled(!host.state.isConnected)
@@ -594,7 +594,7 @@ struct BotWorkbenchSheet: View {
           if busy {
             ProgressView().controlSize(.mini)
           } else {
-            Label("Dispatch now", image: .play)
+            Label("Dispatch now", icon: .play)
           }
         }
         .buttonStyle(.primary(.small))
@@ -715,7 +715,7 @@ struct BotWorkbenchSheet: View {
               if busy {
                 ProgressView().controlSize(.mini)
               } else {
-                Label("Move to regular session", image: .unlink)
+                Label("Move to regular session", icon: .unlink)
               }
             }
             .buttonStyle(.quiet(.small))
@@ -729,7 +729,7 @@ struct BotWorkbenchSheet: View {
               if busy {
                 ProgressView().controlSize(.mini)
               } else {
-                Label("Retry", image: .refresh)
+                Label("Retry", icon: .refresh)
               }
             }
             .buttonStyle(.secondary(.small))
@@ -747,14 +747,14 @@ struct BotWorkbenchSheet: View {
           dismiss()
           app.open(SessionRef(hostId: targetHost.id, sessionId: sid), regular: sizeClass == .regular)
         } label: {
-          Label("Open session", image: .external)
+          Label("Open session", icon: .external)
         }
       }
       if canDetach {
         Button {
           detachingRequest = req
         } label: {
-          Label("Move to regular session", image: .unlink)
+          Label("Move to regular session", icon: .unlink)
         }
         .disabled(!host.state.isConnected || busy)
       }
@@ -763,7 +763,7 @@ struct BotWorkbenchSheet: View {
           retryWorkRequest(req)
         } label: {
           Label(
-            req.status == .waitingHost ? "Dispatch now" : "Retry", image: req.status == .waitingHost ? .play : .refresh)
+            req.status == .waitingHost ? "Dispatch now" : "Retry", icon: req.status == .waitingHost ? .play : .refresh)
         }
         .disabled(!host.state.isConnected || busy)
       }
@@ -771,7 +771,7 @@ struct BotWorkbenchSheet: View {
         Button(role: .destructive) {
           cancelWorkRequest(req)
         } label: {
-          Label("Cancel request", image: .stopCircle)
+          Label("Cancel request", icon: .stopCircle)
         }
         .destructiveMenuIcon()
         .disabled(!host.state.isConnected || busy)
@@ -983,7 +983,7 @@ struct BotWorkbenchSheet: View {
           if revealing {
             ProgressView().controlSize(.mini)
           } else {
-            Label("Reveal on \(host.displayName)", image: .external)
+            Label("Reveal on \(host.displayName)", icon: .external)
           }
         }
         .buttonStyle(.secondary(.regular, fill: true))
@@ -995,7 +995,7 @@ struct BotWorkbenchSheet: View {
           if cleaning {
             ProgressView().controlSize(.mini)
           } else {
-            Label("Clean temp", image: .trash)
+            Label("Clean temp", icon: .trash)
           }
         }
         .buttonStyle(.quiet(.regular))
@@ -1194,7 +1194,7 @@ struct BotWorkbenchSheet: View {
           set: { next in toggleRoutine(routine, enabled: next) }
         )
       )
-      .labelsHidden()
+      .kettuLabelsHidden()
       .toggleStyle(.soft)
       .disabled(!host.state.isConnected)
     }
@@ -1223,7 +1223,7 @@ struct BotWorkbenchSheet: View {
                 set: { host.setBotPaused(liveBot.id, paused: !$0) }
               )
             )
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
             .disabled(!host.state.isConnected)
           }
@@ -1317,7 +1317,7 @@ struct BotWorkbenchSheet: View {
           Button {
             confirmingResetMain = true
           } label: {
-            Label("Start fresh main thread", image: .refresh)
+            Label("Start fresh main thread", icon: .refresh)
           }
           .buttonStyle(.secondary(.large, fill: true))
           .disabled(!host.state.isConnected || maintenanceBusy)
@@ -1325,7 +1325,7 @@ struct BotWorkbenchSheet: View {
           Button {
             confirmingDelete = true
           } label: {
-            Label("Delete Bot", image: .trash)
+            Label("Delete Bot", icon: .trash)
           }
           .buttonStyle(.danger(.large, fill: true))
           .disabled(!host.state.isConnected || maintenanceBusy)
@@ -1528,10 +1528,10 @@ private struct BotWorkspaceFilePreviewSheet: View {
           ProgressView()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else if let errorMessage {
-          ContentUnavailableView("Couldn't read file", image: .alert, description: Text(verbatim: errorMessage))
+          KettuContentUnavailableView("Couldn't read file", image: .alert, description: Text(verbatim: errorMessage))
         } else if let fileContent {
           if fileContent.binary {
-            ContentUnavailableView(
+            KettuContentUnavailableView(
               "Binary file",
               image: .file,
               description: Text("Reveal this file on \(host.displayName) to open it with a desktop app.")
@@ -1571,14 +1571,14 @@ private struct BotWorkspaceFilePreviewSheet: View {
               copied = false
             }
           } label: {
-            Label(copied ? "Copied" : "Copy text", image: copied ? .check : .copy)
+            Label(copied ? "Copied" : "Copy text", icon: copied ? .check : .copy)
           }
           .buttonStyle(.secondary(.regular, fill: true))
 
           Button {
             Task { _ = try? await host.botWorkspaceReveal(botId, path: entry.path) }
           } label: {
-            Label("Reveal", image: .external)
+            Label("Reveal", icon: .external)
           }
           .buttonStyle(.quiet(.regular))
           .disabled(!host.state.isConnected)

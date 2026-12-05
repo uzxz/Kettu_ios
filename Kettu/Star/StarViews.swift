@@ -88,7 +88,7 @@ struct StarGlyph: View {
         }
       }
       .onAppear { seen = app.star.burst }
-      .onChange(of: app.star.burst) { _, _ in
+      .kettuOnChange(of: app.star.burst) { _, _ in
         guard !reduceMotion else { return }
         thrown = false
         withAnimation(.spring(response: 0.42, dampingFraction: 0.55)) { thrown = true }

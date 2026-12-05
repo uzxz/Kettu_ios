@@ -96,7 +96,7 @@ struct MainView: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
-    .animation(.snappy, value: CrashReports.shared.notice)
+    .animation(.kettuSnappy, value: CrashReports.shared.notice)
     .overlay(alignment: .bottom) {
       if let toast = app.toast {
         ToastView(toast: toast) { app.toast = nil }
@@ -105,10 +105,10 @@ struct MainView: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: app.toast?.id)
+    .animation(.kettuSnappy, value: app.toast?.id)
     .allowsHitTesting(!app.computerMenu.blocksBackground)
     .overlay { ComputerMenuLayer() }
-    .onChange(of: computerMenuDismissKey) { app.computerMenu.close() }
+    .kettuOnChange(of: computerMenuDismissKey) { app.computerMenu.close() }
     .sheet(item: $app.newSession) { target in
       NewSessionView(target: target)
     }
@@ -117,13 +117,13 @@ struct MainView: View {
       PairingView(app: app, link: request.link) { app.pairing = nil }
     }
     .onOpenURL { app.handle($0, regular: sizeClass == .regular) }
-    .onChange(of: app.openedPairing?.id, initial: true) { showOpenedPairing() }
-    .onChange(of: app.lock.locked) { showOpenedPairing() }
-    .onChange(of: sizeClass, initial: true) {
+    .kettuOnChange(of: app.openedPairing?.id, initial: true) { showOpenedPairing() }
+    .kettuOnChange(of: app.lock.locked) { showOpenedPairing() }
+    .kettuOnChange(of: sizeClass, initial: true) {
       let isRegular = sizeClass == .regular
       if app.regular != isRegular { app.regular = isRegular }
     }
-    .onChange(of: sharedKey, initial: true) { openShared() }
+    .kettuOnChange(of: sharedKey, initial: true) { openShared() }
     .alert(
       "Something went wrong",
       isPresented: Binding(
@@ -245,6 +245,37 @@ private struct TabsMain: View {
   @State private var startingNewSession = false
 
   var body: some View {
+    Group {
+      if #available(iOS 18.0, *) {
+        ios18Tabs
+      } else {
+        legacyTabs
+      }
+    }
+    // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
+    .tint(Palette.ink)
+    .kettuTabBarMinimizeOnScrollDown()
+    .kettuOnChange(of: tab) { old, new in
+      switch new {
+      case .section(let section):
+        app.section = section
+        if startingNewSession {
+          startingNewSession = false
+          app.startNewSession()
+        }
+      case .newSession:
+        // Switching back inside the change itself left the section's stack with the tab bar over
+        // its pushed pages and without their top inset, so the tabs go back on the next turn and
+        // New session is pushed once they are there.
+        startingNewSession = true
+        DispatchQueue.main.async { tab = old }
+      }
+    }
+    .kettuOnChange(of: app.section, initial: true) { tab = .section(app.section) }
+  }
+
+  @available(iOS 18.0, *)
+  private var ios18Tabs: some View {
     TabView(selection: $tab) {
       Tab(value: Choice.section(.sessions)) {
         SectionStack(section: .sessions) { HomeView() }
@@ -275,30 +306,33 @@ private struct TabsMain: View {
         Self.icon(.newSession, "New session")
       }
     }
-    // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
-    .tint(Palette.ink)
-    .kettuTabBarMinimizeOnScrollDown()
-    .onChange(of: tab) { old, new in
-      switch new {
-      case .section(let section):
-        app.section = section
-        if startingNewSession {
-          startingNewSession = false
-          app.startNewSession()
-        }
-      case .newSession:
-        // Switching back inside the change itself left the section's stack with the tab bar over
-        // its pushed pages and without their top inset, so the tabs go back on the next turn and
-        // New session is pushed once they are there.
-        startingNewSession = true
-        DispatchQueue.main.async { tab = old }
-      }
+  }
+
+  private var legacyTabs: some View {
+    TabView(selection: $tab) {
+      SectionStack(section: .sessions) { HomeView() }
+        .tabItem { Self.icon(.sessions, "Sessions") }
+        .tag(Choice.section(.sessions))
+        .badge(app.needsYouCount)
+      SectionStack(section: .bots) { BotsListView(root: true) }
+        .tabItem { Self.icon(.bot, "Bots") }
+        .tag(Choice.section(.bots))
+        .badge(app.botNeedsYouCount)
+      SectionStack(section: .artifacts) { ArtifactsView() }
+        .tabItem { Self.icon(.artifacts, "Artifacts") }
+        .tag(Choice.section(.artifacts))
+      SectionStack(section: .usage) { UsageView() }
+        .tabItem { Self.icon(.usage, "Usage") }
+        .tag(Choice.section(.usage))
+      Color.clear
+        .tabItem { Self.icon(.newSession, "New session") }
+        .tag(Choice.newSession)
     }
-    .onChange(of: app.section, initial: true) { tab = .section(app.section) }
   }
 
   /// iOS 27+ 用 `.prominent`、iOS 26 用 `.search` 将新建会话拆成独立悬浮圆钮；
   /// iOS 18 底栏不支持分离角色，返回 `nil` 作为常规第 5 个标签触发新建会话。
+  @available(iOS 18.0, *)
   private static var separate: TabRole? {
     #if compiler(>=6.4)
       if #available(iOS 27.0, *) {
@@ -341,7 +375,7 @@ struct SectionStack<Root: View>: View {
   var body: some View {
     NavigationStack(path: Binding(get: { app.paths[section] ?? NavigationPath() }, set: { app.paths[section] = $0 })) {
       root().navigationDestination(for: AppRoute.self) { route in
-        RouteView(route: route).toolbarVisibility(.hidden, for: .tabBar)
+        RouteView(route: route).kettuToolbarVisibility(.hidden, for: .tabBar)
       }
     }
     .tint(Palette.control)

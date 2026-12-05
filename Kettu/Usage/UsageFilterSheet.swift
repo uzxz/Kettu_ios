@@ -160,12 +160,16 @@ struct OptionList<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
-          row.overlay(alignment: .top) {
-            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 44) }
+      if #available(iOS 18.0, *) {
+        Group(subviews: content) { rows in
+          ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+            row.overlay(alignment: .top) {
+              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 44) }
+            }
           }
         }
+      } else {
+        content
       }
     }
     .raised(.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))

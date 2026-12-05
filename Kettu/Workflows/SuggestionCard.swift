@@ -785,7 +785,7 @@ private struct SuggestionFileSheet: View {
         if let text {
           CodeView(code: CodeLines(text, language: CodeLanguage(path: "workflow.yaml")))
         } else if let failure {
-          ContentUnavailableView("Couldn't read the file", image: .alert, description: Text(verbatim: failure))
+          KettuContentUnavailableView("Couldn't read the file", image: .alert, description: Text(verbatim: failure))
         } else {
           ProgressView()
         }

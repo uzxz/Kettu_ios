@@ -67,7 +67,7 @@ struct ChangesCard: View {
         Button {
           Task { await readWhole(file) }
         } label: {
-          Label("Couldn't read", image: .refresh)
+          Label("Couldn't read", icon: .refresh)
             .threadFont(13, relativeTo: .footnote)
             .foregroundStyle(Palette.ink3)
         }

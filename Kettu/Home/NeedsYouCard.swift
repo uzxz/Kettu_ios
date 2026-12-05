@@ -96,7 +96,7 @@ struct NeedsYouCard: View {
       ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
         let isOpen = item.id == open?.id
         NeedRow(item: item, open: isOpen, asks: asks, view: view(item)) {
-          withAnimation(.smooth(duration: 0.32)) { openId = item.id }
+          withAnimation(.kettuSmooth(duration: 0.32)) { openId = item.id }
         }
         .overlay(alignment: .top) {
           if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 54) }
@@ -327,7 +327,7 @@ private struct NeedRow: View {
           RequestLead(icon: .clock, text: line)
           CardAnswers {
             Button(action: openTarget) {
-              Label("Open session", image: .external)
+              Label("Open session", icon: .external)
             }
             .buttonStyle(.card(.primary))
           }
@@ -349,7 +349,7 @@ private struct NeedRow: View {
           RequestLead(icon: .clock, text: line)
           CardAnswers {
             Button(action: openTarget) {
-              Label("Open run", image: .external)
+              Label("Open run", icon: .external)
             }
             .buttonStyle(.card(.primary))
           }
@@ -385,7 +385,7 @@ private struct SuggestionBody: View {
         ))
       CardAnswers {
         Button(action: open) {
-          Label("Open session", image: .external)
+          Label("Open session", icon: .external)
         }
         .buttonStyle(.card(.primary))
       }

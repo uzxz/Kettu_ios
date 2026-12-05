@@ -65,7 +65,7 @@ struct AddedServerSheet: View {
         done
       }
     }
-    .onChange(of: model.connecting) { _, now in
+    .kettuOnChange(of: model.connecting) { _, now in
       // Connected: the sheet closes and the page's toast says who can use it.
       if now == nil, added.flow == "device", model.toast != nil { dismiss() }
     }
@@ -120,7 +120,7 @@ struct AddedServerSheet: View {
         ))
     case .failed(let why)?:
       VStack(alignment: .leading, spacing: 2) {
-        Label("It didn't connect", image: .alertCircle)
+        Label("It didn't connect", icon: .alertCircle)
           .font(.subheadline.weight(.semibold)).foregroundStyle(Palette.danger)
         Text(why).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
       }
@@ -202,7 +202,7 @@ private struct FolderSkillPage: View {
           Text(verbatim: InstalledList.homeShort(path)).font(Typography.mono(13.5, relativeTo: .footnote))
             .lineLimit(1).truncationMode(.head)
         } label: {
-          Label("Folder", image: .folder)
+          Label("Folder", icon: .folder)
         }
       }
       Section {
@@ -245,7 +245,7 @@ private struct FolderSkillPage: View {
         if busy {
           ProgressView()
         } else {
-          Button("Add", image: .check, action: add)
+          Button("Add", icon: .check, action: add)
             .disabled(skill == nil || chosen.isEmpty)
         }
       }

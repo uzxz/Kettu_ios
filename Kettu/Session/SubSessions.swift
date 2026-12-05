@@ -241,7 +241,7 @@ struct StartedSessionCard: View {
       }
     }
     .sessionCard(attention: summary?.needsAnswer == true, in: shape)
-    .sensoryFeedback(.success, trigger: answered)
+    .kettuSensoryFeedback(.success, trigger: answered)
     .task(id: summary.map { SubSessionDetails.key(host, [$0]) }) {
       // Its thread is read only for the request it waits on, never for the mode alone.
       if let summary, summary.needsAnswer { await details.refresh(host, [summary]) }

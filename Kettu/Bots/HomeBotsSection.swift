@@ -192,18 +192,18 @@ struct BotCompactRow: View {
       Button {
         host.setBotPaused(bot.id, paused: !bot.paused)
       } label: {
-        Label(bot.paused ? "Resume Bot" : "Pause Bot", image: bot.paused ? .play : .pause)
+        Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
       }
       .disabled(!host.state.isConnected)
       if let onEditProjects {
         Button(action: onEditProjects) {
-          Label("Managed projects", image: .folder)
+          Label("Managed projects", icon: .folder)
         }
         .disabled(!host.state.isConnected)
       }
       if let onEdit {
         Button(action: onEdit) {
-          Label("Edit Bot", image: .edit)
+          Label("Edit Bot", icon: .edit)
         }
         .disabled(!host.state.isConnected)
       }

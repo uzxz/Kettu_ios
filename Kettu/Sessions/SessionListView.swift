@@ -75,7 +75,7 @@ struct SessionListView: View {
     SwiftUI.Group {
       if let sidebar { sidebarList(sidebar) } else { page }
     }
-    .onChange(of: app.hostFilter) { projectFilter = nil }
+    .kettuOnChange(of: app.hostFilter) { projectFilter = nil }
   }
 
   // MARK: Sidebar
@@ -94,10 +94,10 @@ struct SessionListView: View {
       }
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
-      .selectionDisabled()
+      .kettuSelectionDisabled()
       let groups = groups
       if groups.isEmpty {
-        Text("No sessions yet").foregroundStyle(.secondary).selectionDisabled()
+        Text("No sessions yet").foregroundStyle(.secondary).kettuSelectionDisabled()
       }
       ForEach(groups, id: \.id) { group in
         Section {
@@ -132,10 +132,10 @@ struct SessionListView: View {
     .listStyle(.sidebar)
     .navigationTitle("")
     .navigationBarTitleDisplayMode(.inline)
-    .onChange(of: app.selection, initial: true) { _, selected in
+    .kettuOnChange(of: app.selection, initial: true) { _, selected in
       ensureSelectedParentExpanded(for: selected)
     }
-    .onChange(of: selectedSummaryLoaded) { _, loaded in
+    .kettuOnChange(of: selectedSummaryLoaded) { _, loaded in
       if loaded { ensureSelectedParentExpanded(for: app.selection) }
     }
     .toolbar {
@@ -181,7 +181,7 @@ struct SessionListView: View {
   ) -> some View {
     // Keep `.tag` outermost so SwiftUI `List(selection:)` preserves the row's selection tag
     // when a badge modifier is attached.
-    Label(title, image: icon)
+    Label(title, icon: icon)
       .badge(badge)
       .tag(SidebarItem.section(section))
   }
@@ -208,7 +208,7 @@ struct SessionListView: View {
       .plainRow()
     }
     .plainList()
-    .contentMargins(.bottom, 24, for: .scrollContent)
+    .kettuContentMargins(.bottom, 24, for: .scrollContent)
     .navigationTitle(title)
     .navigationBarTitleDisplayMode(.inline)
   }

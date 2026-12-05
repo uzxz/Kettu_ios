@@ -117,7 +117,7 @@ struct WorkLine: View {
     }
     .animation(reduceMotion ? nil : .easeOutQuint(0.36), value: open)
     .padding(.vertical, -4)
-    .onChange(of: steps.count) { settled = steps.count }
+    .kettuOnChange(of: steps.count) { settled = steps.count }
   }
 
   private var tools: [ToolEntry] { steps.compactMap(\.tool) }
@@ -234,7 +234,7 @@ struct Unfold<Content: View>: View {
         }
       }
     }
-    .onChange(of: open) { _, now in
+    .kettuOnChange(of: open) { _, now in
       handleOpenChange(now)
     }
   }
@@ -1003,7 +1003,7 @@ struct ToolCallDetails: View {
         Button {
           Task { await model.readWhole(tool.id) }
         } label: {
-          Label("Couldn't read", image: .refresh)
+          Label("Couldn't read", icon: .refresh)
             .threadFont(13, relativeTo: .footnote)
             .foregroundStyle(Palette.ink3)
         }
@@ -1099,7 +1099,7 @@ private struct CardSection<Content: View>: View {
           }
           .buttonStyle(.plain)
           .accessibilityLabel(copied ? "Copied" : "Copy")
-          .sensoryFeedback(.selection, trigger: copied)
+          .kettuSensoryFeedback(.selection, trigger: copied)
         }
       }
       content()

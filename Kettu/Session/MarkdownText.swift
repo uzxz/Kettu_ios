@@ -888,7 +888,7 @@ struct CodeBlockView: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel(copied ? "Copied" : "Copy the code")
-    .sensoryFeedback(.selection, trigger: copied)
+    .kettuSensoryFeedback(.selection, trigger: copied)
   }
 
   var body: some View {
@@ -942,7 +942,7 @@ struct CodeBlockView: View {
       if canCollapse {
         let remaining = max(1, lineCount - Self.collapsedPreviewLines)
         Button {
-          withAnimation(.snappy(duration: 0.2)) { expanded.toggle() }
+          withAnimation(.kettuSnappy(duration: 0.2)) { expanded.toggle() }
         } label: {
           HStack(spacing: 4) {
             if expanded {
@@ -1424,8 +1424,13 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
 private struct ChipsDrawn: ViewModifier {
   let on: Bool
 
+  @ViewBuilder
   func body(content: Content) -> some View {
-    if on { content.textRenderer(ChipRenderer()) } else { content }
+    if #available(iOS 18.0, *), on {
+      content.textRenderer(ChipRenderer())
+    } else {
+      content
+    }
   }
 }
 

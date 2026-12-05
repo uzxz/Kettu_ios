@@ -120,7 +120,7 @@ struct RoutinesView: View {
         tabRoot: tabRoot, regularRoot: root && inSplitLayout, showAdd: !empty, canAdd: canAdd
       ) { route = .new(nil) }
     )
-    .navigationDestination(item: $route) { route in
+    .kettuNavigationDestination(item: $route) { route in
       switch route {
       case .routine(let hostId, let routineId):
         if let host = app.host(hostId) {
@@ -132,7 +132,7 @@ struct RoutinesView: View {
         }
       }
     }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     }
     .task(id: states) {
@@ -248,7 +248,7 @@ struct RoutinesView: View {
     Button {
       store.runNow(host, routine)
     } label: {
-      Label("Run now", image: .play)
+      Label("Run now", icon: .play)
     }
     .disabled(readOnly || routine.activeRun != nil)
     Button {
@@ -264,14 +264,14 @@ struct RoutinesView: View {
     Button {
       store.duplicate(host, routine)
     } label: {
-      Label("Duplicate", image: .copy)
+      Label("Duplicate", icon: .copy)
     }
     .disabled(readOnly)
     Divider()
     Button(role: .destructive) {
       deleting = (host, routine)
     } label: {
-      Label("Delete…", image: .trash)
+      Label("Delete…", icon: .trash)
     }
     .destructiveMenuIcon()
     .disabled(readOnly)

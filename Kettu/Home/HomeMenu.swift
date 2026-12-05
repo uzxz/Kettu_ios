@@ -22,7 +22,7 @@ struct HomeSessionMenu: View {
         Button {
           host.stop(summary.id)
         } label: {
-          Label("Stop", image: .stop)
+          Label("Stop", icon: .stop)
         }
       }
     }
@@ -49,7 +49,7 @@ struct HomeSessionMenu: View {
         }
       }
       Button(action: rename) {
-        Label("Rename…", image: .edit)
+        Label("Rename…", icon: .edit)
       }
       if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
         Button {
@@ -71,12 +71,12 @@ struct HomeSessionMenu: View {
           }
         }
       } label: {
-        Label("Fork", image: .gitFork)
+        Label("Fork", icon: .gitFork)
       }
       Button {
         app.open(.newSubSession(SessionRef(hostId: host.id, sessionId: summary.id)))
       } label: {
-        Label("New sub-session", image: .subsession)
+        Label("New sub-session", icon: .subsession)
       }
     }
     let pr = summary.pr.flatMap { pr in URL(string: pr.url).map { (pr.number, $0) } }
@@ -87,14 +87,14 @@ struct HomeSessionMenu: View {
           Button {
             openURL(url)
           } label: {
-            Label("Pull request #\(String(number))", image: .pr)
+            Label("Pull request #\(String(number))", icon: .pr)
           }
         }
         if let resume {
           Button {
             UIPasteboard.general.string = resume
           } label: {
-            Label("Copy resume command", image: .terminal)
+            Label("Copy resume command", icon: .terminal)
           }
         }
       }
@@ -103,20 +103,20 @@ struct HomeSessionMenu: View {
       if summary.parentId == nil {
         if hasKids {
           Button(action: archive) {
-            Label("Archive all", image: .archive)
+            Label("Archive all", icon: .archive)
           }
           Button {
             archiveOnly(app: app, host: host, summary: summary)
           } label: {
-            Label("Archive only this session", image: .doc)
+            Label("Archive only this session", icon: .doc)
           }
         } else {
           Button(action: archive) {
-            Label("Archive", image: .archive)
+            Label("Archive", icon: .archive)
           }
         }
       }
-      Button("Delete…", image: .trash, role: .destructive, action: delete)
+      Button("Delete…", icon: .trash, role: .destructive, action: delete)
         .destructiveMenuIcon()
     }
   }
@@ -214,7 +214,7 @@ private struct RenameSessionAlert: ViewModifier {
           }
         }
       }
-      .onChange(of: isPresented) { _, now in if now { title = summary.title ?? "" } }
+      .kettuOnChange(of: isPresented) { _, now in if now { title = summary.title ?? "" } }
   }
 }
 

@@ -67,7 +67,7 @@ struct MarketItemPage: View {
       }
     }
     .deskForm()
-    .contentMargins(.top, -16, for: .scrollContent)
+    .kettuContentMargins(.top, -16, for: .scrollContent)
     .navigationTitle(Text(verbatim: ""))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -88,7 +88,7 @@ struct MarketItemPage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.toast)
     .confirmationDialog(uninstallTitle, isPresented: $confirming, titleVisibility: .visible) {
       Button(uninstallVerb, role: .destructive) { Task { await uninstall() } }
     } message: {
@@ -166,25 +166,25 @@ struct MarketItemPage: View {
           Button {
             sheet = .keys(kept)
           } label: {
-            Label("Change keys…", image: .key)
+            Label("Change keys…", icon: .key)
           }
         }
         Button {
           sheet = .serverAgents(kept)
         } label: {
-          Label("Choose agents…", image: .users)
+          Label("Choose agents…", icon: .users)
         }
         if kept.spec.oauthFlow != nil {
           Button {
             sheet = .connect(nil, kept)
           } label: {
-            Label("Reconnect…", image: .refresh)
+            Label("Reconnect…", icon: .refresh)
           }
           if case .connected? = model.connections[kept.id] {
             Button {
               Task { await model.disconnect(kept) }
             } label: {
-              Label("Disconnect", image: .unlink)
+              Label("Disconnect", icon: .unlink)
             }
           }
         }
@@ -193,7 +193,7 @@ struct MarketItemPage: View {
           Button(role: .destructive) {
             confirming = true
           } label: {
-            Label("Uninstall…", image: .trash)
+            Label("Uninstall…", icon: .trash)
           }
           .destructiveMenuIcon()
         }
@@ -242,14 +242,14 @@ struct MarketItemPage: View {
         Button {
           sheet = .skillAgents(kept)
         } label: {
-          Label("Choose agents…", image: .users)
+          Label("Choose agents…", icon: .users)
         }
         if fromPlugin == nil {
           Divider()
           Button(role: .destructive) {
             confirming = true
           } label: {
-            Label("Remove…", image: .trash)
+            Label("Remove…", icon: .trash)
           }
           .destructiveMenuIcon()
         }
@@ -385,7 +385,7 @@ struct MarketItemPage: View {
             LabeledContent {
               Text(verbatim: publisher)
             } label: {
-              Label("Publisher", image: .user)
+              Label("Publisher", icon: .user)
             }
           }
         }

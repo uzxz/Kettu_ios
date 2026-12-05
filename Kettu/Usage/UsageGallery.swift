@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Three computers on fixtures for Usage, for what a test host cannot make: several accounts, a
   /// window for one model, reset credits, an offline computer read yesterday and a year of usage.
@@ -394,12 +393,12 @@
     /// that fails or waits where a state needs it.
     final class Channel: HostChannel {
       private let base: [String: JSONValue]
-      private let agents: Mutex<[JSONValue]>
+      private let agents: KettuMutex<[JSONValue]>
       private let usage: Usage
       private let failing: Set<String>
       private let waiting: Set<String>
       private let spendFails: Bool
-      private let spends = Mutex(0)
+      private let spends = KettuMutex(0)
       private let stream: AsyncStream<ChannelMessage>
       private let events: AsyncStream<ChannelMessage>.Continuation
 
@@ -408,7 +407,7 @@
         spendFails: Bool, offline: Bool
       ) {
         self.base = base
-        self.agents = Mutex(agents)
+        self.agents = KettuMutex(agents)
         self.usage = usage
         self.failing = failing
         self.waiting = waiting

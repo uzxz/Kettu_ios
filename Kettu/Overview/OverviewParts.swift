@@ -126,13 +126,13 @@ struct OverviewCounts: View {
       }
       .padding(.horizontal, 20)
     }
-    .sensoryFeedback(.selection, trigger: filter)
+    .kettuSensoryFeedback(.selection, trigger: filter)
   }
 
   private func chip(_ state: OverviewState?, _ title: Text, _ count: Int) -> some View {
     let on = state == filter
     return Button {
-      withAnimation(.snappy(duration: 0.2)) { filter = state }
+      withAnimation(.kettuSnappy(duration: 0.2)) { filter = state }
     } label: {
       HStack(spacing: 6) {
         if let state { Circle().fill(state.color).frame(width: 7, height: 7) }

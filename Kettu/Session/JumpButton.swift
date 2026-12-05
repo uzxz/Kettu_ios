@@ -32,7 +32,7 @@ struct JumpButton: View {
     }
     .buttonStyle(PressScale(scale: 0.92))
     .onAppear { beat += 1 }
-    .onChange(of: state) { beat += 1 }
+    .kettuOnChange(of: state) { beat += 1 }
     .accessibilityLabel("Jump to the latest")
   }
 
@@ -45,20 +45,24 @@ struct JumpButton: View {
     case .waiting:
       WaitDot()
     case .newBelow:
-      Image(icon: .chevronDown).font(Typography.icon(14))
-        .foregroundStyle(Palette.fox)
-        .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : beat) { content, y in
+      let arrow = Image(icon: .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.fox)
+      if #available(iOS 17.0, *) {
+        arrow.keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : beat) { content, y in
           content.offset(y: y)
         } keyframes: { _ in
           CubicKeyframe(3, duration: 0.14)
           CubicKeyframe(-1, duration: 0.14)
           CubicKeyframe(0, duration: 0.14)
         }
+      } else {
+        arrow
+      }
     case .failed:
-      Text(verbatim: "!")
+      let bang = Text(verbatim: "!")
         .font(.system(size: 17, weight: .bold))
         .foregroundStyle(Palette.dangerStrong)
-        .keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : beat) { content, x in
+      if #available(iOS 17.0, *) {
+        bang.keyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : beat) { content, x in
           content.offset(x: x)
         } keyframes: { _ in
           CubicKeyframe(-3, duration: 0.1)
@@ -66,6 +70,9 @@ struct JumpButton: View {
           CubicKeyframe(-2, duration: 0.1)
           CubicKeyframe(0, duration: 0.1)
         }
+      } else {
+        bang
+      }
     }
   }
 }

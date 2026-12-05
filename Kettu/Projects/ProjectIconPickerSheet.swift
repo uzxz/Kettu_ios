@@ -66,7 +66,7 @@ struct ProjectIconPickerSheet: View {
       }
       .padding(.horizontal, 16)
       .padding(.bottom, 12)
-      .onChange(of: tab) { emojiError = nil }
+      .kettuOnChange(of: tab) { emojiError = nil }
 
       Group {
         switch tab {
@@ -94,7 +94,7 @@ struct ProjectIconPickerSheet: View {
 
       SheetFooter(line: true) {
         Button(action: reset) {
-          Label("Reset", image: .undo)
+          Label("Reset", icon: .undo)
         }
         .buttonStyle(.secondary(.large, fill: true))
         .disabled(saving || draft == nil)
@@ -116,7 +116,7 @@ struct ProjectIconPickerSheet: View {
     .kettuSheet()
     .presentationDetents([.large])
     .interactiveDismissDisabled(saving)
-    .sensoryFeedback(.selection, trigger: selectionTick)
+    .kettuSensoryFeedback(.selection, trigger: selectionTick)
   }
 
   // MARK: Header
@@ -274,7 +274,7 @@ struct ProjectIconPickerSheet: View {
           .submitLabel(.done)
           .disabled(saving)
           .onSubmit(applyCustomEmoji)
-          .onChange(of: customEmoji) { emojiError = nil }
+          .kettuOnChange(of: customEmoji) { emojiError = nil }
           .padding(.horizontal, 12)
           .frame(minHeight: 38)
           .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))

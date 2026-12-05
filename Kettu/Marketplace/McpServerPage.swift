@@ -62,12 +62,12 @@ struct McpServerPage: View {
       if let server {
         page(server)
       } else {
-        ContentUnavailableView("This server is no longer in Kettu.", image: .mcp)
+        KettuContentUnavailableView("This server is no longer in Kettu.", image: .mcp)
       }
     }
     .formPage(Text("MCP server"), computer: host)
     .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .navigationDestination(item: $openSession) { ref in
+    .kettuNavigationDestination(item: $openSession) { ref in
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
     }
     .overlay(alignment: .bottom) {
@@ -78,7 +78,7 @@ struct McpServerPage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.toast)
     .task(id: serverId) {
       // Its tools and what each agent carries change as sessions list them; read them while shown.
       while !Task.isCancelled {
@@ -127,7 +127,7 @@ struct McpServerPage: View {
           .background(Palette.dangerTint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
           .formBareRow()
         }
-        .listSectionSpacing(10)
+        .kettuListSectionSpacing(10)
       }
       Section {
         Segmented(selection: $tab, options: tabs, small: true) { tab in
@@ -142,7 +142,7 @@ struct McpServerPage: View {
         .accessibilityLabel(Text("Server sections"))
         .formBareRow()
       }
-      .listSectionSpacing(14)
+      .kettuListSectionSpacing(14)
       switch tab {
       case .overview:
         McpOverviewTab(model: model, server: server, check: check, insight: insight, sheet: $sheet) {
@@ -159,7 +159,7 @@ struct McpServerPage: View {
       case .settings: McpSettingsTab(model: model, server: server, sheet: $sheet) { removing = true }
       }
     }
-    .contentMargins(.top, 8, for: .scrollContent)
+    .kettuContentMargins(.top, 8, for: .scrollContent)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) { more(server) }
     }
@@ -183,31 +183,31 @@ struct McpServerPage: View {
       Toggle(
         isOn: Binding(get: { server.on }, set: { on in Task { await model.changeServer(server.id) { $0.on = on } } })
       ) {
-        Label("On", image: .power)
+        Label("On", icon: .power)
       }
       if !server.spec.inputs.isEmpty {
         Button {
           sheet = .keys(server)
         } label: {
-          Label("Change keys…", image: .key)
+          Label("Change keys…", icon: .key)
         }
       }
       Button {
         sheet = .serverAgents(server)
       } label: {
-        Label("Choose agents…", image: .users)
+        Label("Choose agents…", icon: .users)
       }
       if server.spec.oauthFlow != nil {
         Button {
           sheet = .connect(nil, server)
         } label: {
-          Label("Reconnect…", image: .refresh)
+          Label("Reconnect…", icon: .refresh)
         }
         if case .connected? = model.connections[server.id] {
           Button {
             Task { await model.disconnect(server) }
           } label: {
-            Label("Disconnect", image: .unlink)
+            Label("Disconnect", icon: .unlink)
           }
         }
       }
@@ -216,7 +216,7 @@ struct McpServerPage: View {
         Button(role: .destructive) {
           removing = true
         } label: {
-          Label("Remove from Kettu…", image: .trash)
+          Label("Remove from Kettu…", icon: .trash)
         }
         .destructiveMenuIcon()
       }
@@ -396,7 +396,7 @@ struct McpOverviewTab: View {
         LabeledContent {
           Text(projectsWords)
         } label: {
-          Label("Projects", image: .folder)
+          Label("Projects", icon: .folder)
         }
       }
       ForEach(costs, id: \.agentId) { cost in

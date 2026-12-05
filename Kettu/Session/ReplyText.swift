@@ -540,16 +540,31 @@ final class ReplyTextView: UIView {
     layer.addSublayer(ink)
     isAccessibilityElement = true
     accessibilityTraits = .staticText
-    registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitDisplayScale.self]) {
-      (self: ReplyTextView, _: UITraitCollection) in
-      self.placedText = nil
-      self.redrawsAll = true
-      self.setNeedsLayout()
+    if #available(iOS 17.0, *) {
+      registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitDisplayScale.self]) {
+        (self: ReplyTextView, _: UITraitCollection) in
+        self.placedText = nil
+        self.redrawsAll = true
+        self.setNeedsLayout()
+      }
     }
   }
 
   @available(*, unavailable)
   required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+  @available(iOS, deprecated: 17.0)
+  override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+    super.traitCollectionDidChange(previousTraitCollection)
+    if #unavailable(iOS 17.0),
+      traitCollection.hasDifferentColorAppearance(comparedTo: previousTraitCollection)
+        || traitCollection.displayScale != previousTraitCollection?.displayScale
+    {
+      placedText = nil
+      redrawsAll = true
+      setNeedsLayout()
+    }
+  }
 
   /// The text's size at `width`, or its natural size for nil, kept until the text changes: each
   /// layout asks the same few widths again, and laying out the text is what costs.

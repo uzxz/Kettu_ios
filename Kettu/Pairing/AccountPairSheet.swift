@@ -98,7 +98,7 @@ struct AccountPairSheet: View {
           Button {
             Task { await pairing?.match(true) }
           } label: {
-            Label("Codes match", image: .check)
+            Label("Codes match", icon: .check)
           }
           .buttonStyle(.primary(.large, fill: true))
           .layoutPriority(1.6)

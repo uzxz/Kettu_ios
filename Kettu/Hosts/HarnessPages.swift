@@ -161,7 +161,7 @@ struct HarnessesPage: View {
           checkedLine.font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(2)
           Spacer(minLength: 4)
           Button(action: check) {
-            Label("Check for updates", image: .refresh)
+            Label("Check for updates", icon: .refresh)
           }
           .buttonStyle(.secondary(.small))
           .fixedSize()
@@ -525,7 +525,7 @@ struct HarnessInstallSection: View {
             Button {
               UIPasteboard.general.string = method.command
             } label: {
-              Label("Copy command", image: .copy).labelStyle(.iconOnly)
+              Label("Copy command", icon: .copy).labelStyle(.iconOnly)
             }
             .buttonStyle(.borderless)
           }
@@ -548,7 +548,7 @@ struct HarnessInstallSection: View {
       }
       if agent.task == nil && !agent.isInstalling && HarnessRow.canInstall(agent) {
         Button(action: install) {
-          Label("Install on \(host.displayName)", image: .download)
+          Label("Install on \(host.displayName)", icon: .download)
         }
         .disabled(busy)
       }
@@ -586,7 +586,7 @@ struct HarnessPage: View {
       if let harness {
         page(harness)
       } else {
-        ContentUnavailableView("This harness is gone", image: .help)
+        KettuContentUnavailableView("This harness is gone", image: .help)
       }
     }
     .heroPage(density: .compact)
@@ -650,7 +650,7 @@ struct HarnessPage: View {
             HarnessLogPage(host: host, harnessId: harness.id)
           } label: {
             if harness.task?.state == "failed" {
-              Label("Update failed", image: .xCircle).foregroundStyle(Palette.dangerStrong)
+              Label("Update failed", icon: .xCircle).foregroundStyle(Palette.dangerStrong)
             } else {
               HStack(spacing: 10) {
                 RowSpinner()
@@ -961,7 +961,7 @@ private struct HarnessUninstallSheet: View {
       .formPage(Text("Uninstall \(name)?"))
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", image: .close) { dismiss() }
+          Button("Cancel", icon: .close) { dismiss() }
         }
       }
       .failureAlert($failure)

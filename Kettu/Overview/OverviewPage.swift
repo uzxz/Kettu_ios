@@ -65,13 +65,13 @@ struct OverviewPage: View {
               Text("By project").tag(OverviewGrouping.project)
             }
           } label: {
-            Label("More", image: .more)
+            Label("More", icon: .more)
           }
         }
       }
     }
-    .onChange(of: layout) { _, now in OverviewPrefs.layout = now }
-    .onChange(of: grouping) { _, now in OverviewPrefs.grouping = now }
+    .kettuOnChange(of: layout) { _, now in OverviewPrefs.layout = now }
+    .kettuOnChange(of: grouping) { _, now in OverviewPrefs.grouping = now }
     .task(id: OverviewRow.key(rows)) { await app.overview.refresh(rows) }
   }
 
@@ -159,7 +159,7 @@ struct OverviewFlowRow: View {
         if !facts.outputs.isEmpty { OverviewOutputs(outputs: facts.outputs, host: row.host) }
         if !subs.isEmpty {
           Button {
-            withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
           } label: {
             HStack(spacing: 5) {
               Image(icon: .chevronRight).font(Typography.icon(13))
@@ -244,7 +244,7 @@ struct OverviewInbox: View {
   private func folded(_ state: OverviewState, _ list: [OverviewRow]) -> some View {
     let open = unfolded.contains(state)
     return Button {
-      withAnimation(.snappy(duration: 0.25)) {
+      withAnimation(.kettuSnappy(duration: 0.25)) {
         if open { unfolded.remove(state) } else { unfolded.insert(state) }
       }
     } label: {
@@ -332,12 +332,12 @@ private struct OverviewViewBar: View {
     }
     .padding(4)
     .kettuGlass(in: Capsule(), interactive: true)
-    .sensoryFeedback(.selection, trigger: layout)
+    .kettuSensoryFeedback(.selection, trigger: layout)
   }
 
   private func item(_ value: OverviewLayout, _ title: Text) -> some View {
     Button {
-      withAnimation(.snappy(duration: 0.25)) { layout = value }
+      withAnimation(.kettuSnappy(duration: 0.25)) { layout = value }
     } label: {
       title
         .font(Typography.scaled(15, .medium, relativeTo: .subheadline))

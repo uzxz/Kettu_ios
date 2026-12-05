@@ -55,14 +55,14 @@ struct HarnessLogPage: View {
     .formPage(title)
     .confirmation($confirm)
     .failureAlert($failure)
-    .onChange(of: harness?.task?.kind, initial: true) { _, now in if let now { kind = now } }
-    .onChange(of: harness?.installsPackage == true, initial: true) { _, now in
+    .kettuOnChange(of: harness?.task?.kind, initial: true) { _, now in if let now { kind = now } }
+    .kettuOnChange(of: harness?.installsPackage == true, initial: true) { _, now in
       if now {
         kind = "install"
         followedPackage = true
       }
     }
-    .onChange(of: harness?.progress, initial: true) { _, now in
+    .kettuOnChange(of: harness?.progress, initial: true) { _, now in
       if harness?.installsPackage == true, let now { packageLines = now }
     }
     .confirmationDialog("Install a different way", isPresented: $otherWays, titleVisibility: .visible) {

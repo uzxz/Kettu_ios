@@ -46,7 +46,7 @@ struct HostMemoryPage: View {
     .task(id: memory.project?.path) {
       if let path = memory.project?.path { await memory.want(.project(path)) }
     }
-    .navigationDestination(item: $adding) { MemoryEntryPage(host: host, scope: $0, id: nil) }
+    .kettuNavigationDestination(item: $adding) { MemoryEntryPage(host: host, scope: $0, id: nil) }
     .sheet(isPresented: $importing) {
       imported = justImported
       justImported = nil
@@ -179,7 +179,7 @@ struct HostMemoryPage: View {
     ForEach(cut ? Array(entries.prefix(Self.short)) : entries) { MemoryRow(host: host, scope: scope, entry: $0) }
     if cut {
       Button("Show \(entries.count - Self.short) more") {
-        withAnimation(.snappy) { _ = whole.insert(scope) }
+        withAnimation(.kettuSnappy) { _ = whole.insert(scope) }
       }
       .frame(maxWidth: .infinity)
     }
@@ -200,7 +200,7 @@ struct HostMemoryPage: View {
       Button {
         adding = scope
       } label: {
-        Label("Add", image: .plus).font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+        Label("Add", icon: .plus).font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
           .labelStyle(TintedLabelStyle())
       }
       .textCase(nil)
@@ -228,7 +228,7 @@ struct HostMemoryPage: View {
     let project = memory.project
     let local = project.flatMap { memory.entries(.project($0.path)) }?.filter(matches) ?? []
     if global.isEmpty && local.isEmpty {
-      ContentUnavailableView("No memory matches \u{201C}\(needle)\u{201D}", image: .search)
+      KettuContentUnavailableView("No memory matches \u{201C}\(needle)\u{201D}", image: .search)
         .formBareRow()
     }
     if !global.isEmpty {

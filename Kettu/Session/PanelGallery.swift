@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// One computer on fixtures for the session panel's states a test host cannot make: Claude Code's
   /// requests with their token make-up, a pull request with a failing check, background commands
@@ -287,7 +286,7 @@
     let delay: (@Sendable (_ method: String, _ id: String) -> Duration?)?
     /// The calls answered so far, by method.
     var answered: [String: Int] { calls.withLock { $0 } }
-    private let calls = Mutex<[String: Int]>([:])
+    private let calls = KettuMutex<[String: Int]>([:])
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
     private static let idKeys = ["taskId", "id", "deviceId", "sessionId"]

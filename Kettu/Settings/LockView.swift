@@ -13,7 +13,7 @@ struct LockView: View {
     Form {
       Section {
         Toggle(isOn: $openKettu) {
-          Label("Require Face ID to open Kettu", image: .face)
+          Label("Require Face ID to open Kettu", icon: .face)
         }
       } footer: {
         FormFootnoteMark {
@@ -39,10 +39,10 @@ struct LockView: View {
 
       Section {
         Toggle(isOn: $beforeAllowing) {
-          Label("Require it to allow a request", image: .shieldCheck)
+          Label("Require it to allow a request", icon: .shieldCheck)
         }
         Toggle(isOn: $beforeFullAccess) {
-          Label("Require it to choose Full access", image: .shield)
+          Label("Require it to choose Full access", icon: .shield)
         }
       } footer: {
         FormFootnoteMark {
@@ -54,7 +54,7 @@ struct LockView: View {
     }
     .formPage(Text("Face ID"))
     .animation(.easeInOut(duration: 0.25), value: openKettu)
-    .onChange(of: openKettu) { _, enabled in app?.lock.setEnabled(enabled) }
+    .kettuOnChange(of: openKettu) { _, enabled in app?.lock.setEnabled(enabled) }
   }
 
   private func name(_ seconds: Int) -> Text {

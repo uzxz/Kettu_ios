@@ -508,7 +508,7 @@ struct ArtifactThumbnail: View {
     .accessibilityHidden(true)
     .onAppear { claim(key) }
     .onDisappear { release() }
-    .onChange(of: key) { claim(key) }
+    .kettuOnChange(of: key) { claim(key) }
   }
 
   private func claim(_ next: String) {

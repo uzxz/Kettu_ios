@@ -14,8 +14,8 @@ struct SharingSettingsPage: View {
   var body: some View {
     Form {
       if admin.details?.sharing == false {
-        ContentUnavailableView {
-          Label("Sharing needs the desktop app", image: .share)
+        KettuContentUnavailableView {
+          Label("Sharing needs the desktop app", icon: .share)
         } description: {
           Text("Kettu\u{2019}s desktop app publishes artifacts, and \(host.displayName) runs Kettu without it.")
         }
@@ -69,7 +69,7 @@ struct SharingSettingsPage: View {
           Text("Not signed in")
         }
       } label: {
-        Label("Kettu account", image: .user)
+        Label("Kettu account", icon: .user)
       }
       if let storage = status.kettu.storage, storage.limit > 0 {
         StorageBar(
@@ -158,11 +158,11 @@ private struct PublishedPageRow: View {
   private var menu: some View {
     Menu {
       Section {
-        Button("Copy link", image: .link) {
+        Button("Copy link", icon: .link) {
           UIPasteboard.general.string =
             page.code.map { String(localized: "\(page.url)\nAccess code: \($0)") } ?? page.url
         }
-        Button("Open in Safari", image: .browser) {
+        Button("Open in Safari", icon: .browser) {
           Task {
             let own = page.target == .kettu && changeable ? try? await host.client.openSharedLink(page.id) : nil
             if let url = own ?? URL(string: page.url) { openURL(url) }
@@ -170,7 +170,7 @@ private struct PublishedPageRow: View {
         }
       }
       Section {
-        Button("Unpublish\u{2026}", image: .eyeOff, role: .destructive) { asking = true }
+        Button("Unpublish\u{2026}", icon: .eyeOff, role: .destructive) { asking = true }
           .disabled(!changeable || !host.state.isConnected)
       } footer: {
         FormFootnoteMark {
@@ -262,7 +262,7 @@ private struct CloudflareSection: View {
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .disabled(checking)
-          .onChange(of: token) {
+          .kettuOnChange(of: token) {
             refusal = nil
             accounts = nil
             chosen = nil

@@ -130,7 +130,7 @@ struct AppIconView: View {
     Task {
       do {
         try await UIApplication.shared.setAlternateIconName(item.alternateName)
-        withAnimation(.snappy) { choice = item }
+        withAnimation(.kettuSnappy) { choice = item }
       } catch {
         failure = error.localizedDescription
       }

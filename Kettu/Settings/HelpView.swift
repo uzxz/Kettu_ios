@@ -16,14 +16,14 @@ struct HelpView: View {
           LabeledContent {
             Text(verbatim: AboutView.version)
           } label: {
-            Label("What's new", image: .sparkles)
+            Label("What's new", icon: .sparkles)
           }
         }
       }
 
       Section {
         NavigationLink(value: AppRoute.phoneReport(crash: false)) {
-          Label("Report a problem", image: .bug)
+          Label("Report a problem", icon: .bug)
         }
         Button {
           Task { await app.star.star(app) { openURL($0) } }

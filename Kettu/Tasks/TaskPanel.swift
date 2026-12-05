@@ -57,7 +57,7 @@ struct TaskPanelPage: View {
         documentsList
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
   }
 
   /// The documents handed in, newest first, each at the version its round handed in.
@@ -90,8 +90,8 @@ struct TaskPanelPage: View {
     .plainList()
     .overlay {
       if rounds.isEmpty {
-        ContentUnavailableView {
-          Label("No documents yet", image: .doc)
+        KettuContentUnavailableView {
+          Label("No documents yet", icon: .doc)
         } description: {
           Text("The documents the task's steps hand in show here.")
         }

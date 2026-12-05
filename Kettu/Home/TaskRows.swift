@@ -188,12 +188,12 @@ struct HomeTaskRow<Label: View>: View {
         Button {
           update { _ = try await host.client.updateTask(task.id, archived: true) }
         } label: {
-          SwiftUI.Label("Archive", image: .archive)
+          SwiftUI.Label("Archive", icon: .archive)
         }
         Button(role: .destructive) {
           deleting = true
         } label: {
-          SwiftUI.Label("Delete…", image: .trash)
+          SwiftUI.Label("Delete…", icon: .trash)
         }
         .destructiveMenuIcon()
       }

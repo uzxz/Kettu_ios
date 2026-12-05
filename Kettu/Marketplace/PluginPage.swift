@@ -139,7 +139,7 @@ struct PluginMenu: View {
     Button {
       Task { await model.checkPluginUpdate(plugin) }
     } label: {
-      Label("Check for updates", image: .refresh)
+      Label("Check for updates", icon: .refresh)
     }
     if let previous = plugin.previous {
       Button {
@@ -147,14 +147,14 @@ struct PluginMenu: View {
       } label: {
         Label(
           previous.version.map { String(localized: "Roll back to \($0)") } ?? String(localized: "Roll back"),
-          image: .undo)
+          icon: .undo)
       }
     }
     Divider()
     Button(role: .destructive) {
       uninstalling = true
     } label: {
-      Label("Uninstall…", image: .trash)
+      Label("Uninstall…", icon: .trash)
     }
     .destructiveMenuIcon()
   }
@@ -234,7 +234,7 @@ struct KettuPluginPage: View {
       }
     }
     .deskForm()
-    .contentMargins(.top, -16, for: .scrollContent)
+    .kettuContentMargins(.top, -16, for: .scrollContent)
     .navigationTitle(Text(verbatim: ""))
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -251,7 +251,7 @@ struct KettuPluginPage: View {
           .id(toast.id)
       }
     }
-    .animation(.snappy, value: model.toast)
+    .animation(.kettuSnappy, value: model.toast)
     .confirmationDialog(
       plugin.map { Text("Uninstall \(model.pluginName($0))?") } ?? Text("Uninstall?"), isPresented: $uninstalling,
       titleVisibility: .visible
@@ -336,19 +336,19 @@ struct PluginSide: View {
       LabeledContent {
         Text(verbatim: publisher)
       } label: {
-        Label("Publisher", image: .user)
+        Label("Publisher", icon: .user)
       }
       if let license = contents.license {
         LabeledContent {
           Text(verbatim: license)
         } label: {
-          Label("License", image: .doc)
+          Label("License", icon: .doc)
         }
       }
       LabeledContent {
         Text("Agent Plugins")
       } label: {
-        Label("Format", image: .package)
+        Label("Format", icon: .package)
       }
       if let site = contents.homepage.flatMap(URL.init(string:)) {
         OutLink(

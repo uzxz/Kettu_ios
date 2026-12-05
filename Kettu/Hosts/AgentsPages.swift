@@ -36,7 +36,7 @@ struct AgentsPage: View {
           LabeledContent {
             harnessesValue
           } label: {
-            Label("Harnesses", image: .package)
+            Label("Harnesses", icon: .package)
           }
         }
       }
@@ -594,7 +594,7 @@ struct AddAgentPage: View {
       if harness.isEmpty, let first = harnesses.first { harness = AgentMark.harness(first.id) }
       if canUseCurrent { config = .current }
     }
-    .onChange(of: harness) {
+    .kettuOnChange(of: harness) {
       config = canUseCurrent ? .current : .new
       if chosen?.apiKey == nil { withKey = false }
     }

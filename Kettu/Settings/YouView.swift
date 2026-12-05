@@ -77,7 +77,7 @@ struct YouView: View {
       Section("Computers") {
         ForEach(app.hosts) { computer($0) }
         NavigationLink(value: AppRoute.addComputer) {
-          Label("Add a computer…", image: .plus)
+          Label("Add a computer…", icon: .plus)
         }
       }
 
@@ -88,18 +88,18 @@ struct YouView: View {
               CountBadge(count: app.totalBotCount, blue: true)
             }
           } label: {
-            Label("Bots", image: .bot)
+            Label("Bots", icon: .bot)
           }
         }
         if let host = marketHost {
           NavigationLink(value: AppRoute.marketplace(hostId: host.id, tab: .all)) {
-            Label("Marketplace", image: .marketplace)
+            Label("Marketplace", icon: .marketplace)
           }
           NavigationLink(value: AppRoute.routines(hostId: nil)) {
             LabeledContent {
               if let routinesOn { Text("\(routinesOn) on") }
             } label: {
-              Label("Routines", image: .routines)
+              Label("Routines", icon: .routines)
             }
           }
           NavigationLink(value: AppRoute.usage(hostId: nil)) {
@@ -116,7 +116,7 @@ struct YouView: View {
                 }
               }
             } label: {
-              Label("Usage", image: .usage)
+              Label("Usage", icon: .usage)
             }
           }
         }
@@ -127,56 +127,56 @@ struct YouView: View {
           LabeledContent {
             Text(verbatim: app.deviceName)
           } label: {
-            Label("Name", image: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
+            Label("Name", icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
           }
         }
         NavigationLink(value: AppRoute.you(.notifications)) {
           LabeledContent {
             NotificationsModel.shared.authorization.isAllowed ? Text("On") : Text("Off")
           } label: {
-            Label("Notifications", image: .bell)
+            Label("Notifications", icon: .bell)
           }
         }
         NavigationLink(value: AppRoute.you(.lock)) {
           LabeledContent {
             faceID ? Text("On") : Text("Off")
           } label: {
-            Label("Face ID", image: .face)
+            Label("Face ID", icon: .face)
           }
         }
         NavigationLink(value: AppRoute.you(.input)) {
           LabeledContent {
             Text(runningSendMode.name)
           } label: {
-            Label("Input", image: .keyboard)
+            Label("Input", icon: .keyboard)
           }
         }
         NavigationLink(value: AppRoute.you(.appearance)) {
           LabeledContent {
             Text(appearance.name)
           } label: {
-            Label("Appearance", image: .appearance)
+            Label("Appearance", icon: .appearance)
           }
         }
         NavigationLink(value: AppRoute.language) {
           LabeledContent {
             app.language.shownName
           } label: {
-            Label("Language", image: .language)
+            Label("Language", icon: .language)
           }
         }
         NavigationLink(value: AppRoute.you(.appIcon)) {
           LabeledContent {
             AppIconValue(choice: icon)
           } label: {
-            Label("App icon", image: .apps)
+            Label("App icon", icon: .apps)
           }
         }
         NavigationLink(value: AppRoute.you(.storage)) {
           LabeledContent {
             if let stored { Text(verbatim: StoredPart.bytes(stored)) }
           } label: {
-            Label("Storage", image: .database)
+            Label("Storage", icon: .database)
           }
         }
       } header: {
@@ -190,7 +190,7 @@ struct YouView: View {
             relayValue(for: relayUse)
               .lineLimit(1)
           } label: {
-            Label("Relay", image: .relay)
+            Label("Relay", icon: .relay)
           }
         }
       } header: {
@@ -213,16 +213,16 @@ struct YouView: View {
 
       Section("About") {
         NavigationLink(value: AppRoute.you(.help)) {
-          Label("Help", image: .help)
+          Label("Help", icon: .help)
         }
         NavigationLink(value: AppRoute.you(.whatsNew)) {
-          Label("What's new", image: .sparkles)
+          Label("What's new", icon: .sparkles)
         }
         NavigationLink(value: AppRoute.you(.about)) {
           LabeledContent {
             Text(verbatim: AboutView.version)
           } label: {
-            Label("About Kettu", image: .info)
+            Label("About Kettu", icon: .info)
           }
         }
       }
