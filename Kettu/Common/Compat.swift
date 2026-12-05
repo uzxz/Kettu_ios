@@ -494,6 +494,16 @@ extension View {
     }
   }
 
+  /// iOS 16.4+ 兼容的 `navigationLinkIndicatorVisibility(_:)`。
+  @ViewBuilder
+  func kettuNavigationLinkIndicatorVisibility(_ visibility: Visibility) -> some View {
+    if #available(iOS 17.0, *) {
+      navigationLinkIndicatorVisibility(visibility)
+    } else {
+      self
+    }
+  }
+
   /// iOS 16.4+ 兼容的 `onScrollGeometryChange(for:of:action:)`。
   @ViewBuilder
   func kettuOnScrollGeometryChange<T: Equatable>(

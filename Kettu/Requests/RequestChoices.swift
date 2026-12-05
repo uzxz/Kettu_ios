@@ -195,10 +195,10 @@ extension OpenRequest {
   /// `mono` is the size of a command or a path within it.
   func headline(computer: String, folder: String?, mono size: CGFloat) -> Text {
     func mono(_ text: String) -> Text {
-      Text(verbatim: text).font(Typography.mono(size, relativeTo: .subheadline)).foregroundStyle(Palette.ink)
+      Text(verbatim: text).font(Typography.mono(size, relativeTo: .subheadline)).foregroundColor(Palette.ink)
     }
     func bold(_ text: String) -> Text {
-      Text(verbatim: text).fontWeight(.semibold).foregroundStyle(Palette.ink)
+      Text(verbatim: text).fontWeight(.semibold).foregroundColor(Palette.ink)
     }
     switch self {
     case .permission(let tool):

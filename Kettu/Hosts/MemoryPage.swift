@@ -310,7 +310,7 @@ struct MemoryRow: View {
         // `.mem`: 10 points of padding and the kit's line heights, 20 and 18.
         .padding(.vertical, 2)
       }
-      .navigationLinkIndicatorVisibility(.hidden)
+      .kettuNavigationLinkIndicatorVisibility(.hidden)
     }
   }
 }

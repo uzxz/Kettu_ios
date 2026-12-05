@@ -343,7 +343,7 @@ struct SearchField: View {
   var body: some View {
     HStack(spacing: 7) {
       Image(icon: .search).font(Typography.icon(17)).foregroundStyle(Palette.ink3)
-      TextField(text: $text, prompt: prompt.foregroundStyle(Palette.faint)) { prompt }
+      TextField(text: $text, prompt: prompt.foregroundColor(Palette.faint)) { prompt }
         .font(Typography.body)
         .foregroundStyle(Palette.ink)
       if !text.isEmpty {
@@ -370,7 +370,7 @@ extension ContentUnavailableView where Label == SwiftUI.Label<Text, Image>, Desc
   /// An empty or failed state led by a kit icon.
   init(_ title: LocalizedStringKey, image: ImageResource, description: Text? = nil) {
     self.init {
-      SwiftUI.Label(title, image: image)
+      SwiftUI.Label(title, icon: image)
     } description: {
       description
     }

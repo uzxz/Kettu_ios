@@ -997,7 +997,7 @@ struct GitLine: View {
   }
 
   private static func mono(_ text: String) -> Text {
-    Text(verbatim: text).font(Typography.mono(12.5, relativeTo: .footnote)).foregroundStyle(Palette.threadText)
+    Text(verbatim: text).font(Typography.mono(12.5, relativeTo: .footnote)).foregroundColor(Palette.threadText)
   }
 }
 

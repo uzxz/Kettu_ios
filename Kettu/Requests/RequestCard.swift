@@ -683,7 +683,7 @@ private struct CardPlan: View {
   }
 
   private func lead(_ steps: Int) -> Text {
-    let ready = Text("Plan ready").fontWeight(.medium).foregroundStyle(Palette.ink)
+    let ready = Text("Plan ready").fontWeight(.medium).foregroundColor(Palette.ink)
     return steps > 0 ? Text("\(ready) · \(Text("\(steps) steps"))") : ready
   }
 

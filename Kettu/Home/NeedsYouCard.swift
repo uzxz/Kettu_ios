@@ -412,7 +412,7 @@ enum TaskNeedWords {
   {
     func name(_ id: String) -> Text {
       let text = Text(verbatim: step(id, view: view, task: task))
-      return strong ? text.fontWeight(.medium).foregroundStyle(Palette.ink) : text
+      return strong ? text.fontWeight(.medium).foregroundColor(Palette.ink) : text
     }
     return switch need {
     case .review(let id, _): Text("\(name(id)) is waiting for your review")

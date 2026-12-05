@@ -186,7 +186,7 @@ struct WorktreeSettingsPage: View {
   }
 
   private func token(_ name: String) -> Text {
-    Text(verbatim: name).font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.primaryInk)
+    Text(verbatim: name).font(Typography.mono(13, relativeTo: .footnote)).foregroundColor(Palette.primaryInk)
   }
 
   /// The folder this project's worktrees go in, as the host picks it.

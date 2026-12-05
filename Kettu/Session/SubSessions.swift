@@ -301,7 +301,7 @@ struct StartedSessionCard: View {
       } else {
         SubSessionStateMark(summary: summary, size: 11)
         (summary.endedInError
-          ? Text("Failed").foregroundStyle(Palette.dangerStrong) : running ? Text("Running") : Text("Done"))
+          ? Text("Failed").foregroundColor(Palette.dangerStrong) : running ? Text("Running") : Text("Done"))
         Text(verbatim: "·")
       }
       Text(verbatim: parts.joined(separator: " · ")).lineLimit(1)

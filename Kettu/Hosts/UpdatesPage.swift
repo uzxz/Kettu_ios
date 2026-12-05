@@ -903,21 +903,21 @@ struct UpdatesPage: View {
     switch row.state {
     case .running:
       return Text(verbatim: [String(localized: "Updating…"), versions].compactMap { $0 }.joined(separator: " · "))
-        .foregroundStyle(Palette.ink3)
+        .foregroundColor(Palette.ink3)
     case .failed(let error):
-      return Text(verbatim: [row.offer?.to, error].compactMap { $0 }.joined(separator: " · ")).foregroundStyle(
+      return Text(verbatim: [row.offer?.to, error].compactMap { $0 }.joined(separator: " · ")).foregroundColor(
         Palette.danger)
     case .waiting(let count):
       return count == 1
-        ? Text("After its running session ends").foregroundStyle(Palette.ink3)
-        : Text("After its \(count) running sessions end").foregroundStyle(Palette.ink3)
+        ? Text("After its running session ends").foregroundColor(Palette.ink3)
+        : Text("After its \(count) running sessions end").foregroundColor(Palette.ink3)
     case .skipped:
       return Text(
         verbatim: [String(localized: "Skipped this version"), row.offer?.to].compactMap { $0 }.joined(separator: " · ")
       )
-      .foregroundStyle(Palette.ink3)
+      .foregroundColor(Palette.ink3)
     case .offered:
-      return Text(verbatim: versions ?? "").foregroundStyle(Palette.ink3)
+      return Text(verbatim: versions ?? "").foregroundColor(Palette.ink3)
     }
   }
 

@@ -128,8 +128,8 @@ struct ProvidersSection: View {
   private func line(_ provider: AgentProvider, shown: AgentProvider.Account?, signInOnly: Bool) -> Text {
     if shown?.needsAuth == true {
       return signInOnly
-        ? Text("Not connected · sign in on \(host.displayName)").foregroundStyle(.secondary)
-        : Text("Needs sign-in").foregroundStyle(Palette.att)
+        ? Text("Not connected · sign in on \(host.displayName)").foregroundColor(.secondary)
+        : Text("Needs sign-in").foregroundColor(Palette.att)
     }
     var parts: [String] = []
     if let shown { parts.append(shown.label.isEmpty ? ProviderText.method(shown.method) : shown.label) }
@@ -138,7 +138,7 @@ struct ProvidersSection: View {
       let money = balance.amount.formatted(.currency(code: balance.currency))
       parts.append(String(localized: "\(money) left"))
     }
-    return Text(verbatim: parts.joined(separator: " · ")).foregroundStyle(.secondary)
+    return Text(verbatim: parts.joined(separator: " · ")).foregroundColor(.secondary)
   }
 
   private func activate(_ provider: AgentProvider, _ credentialId: String) async throws {

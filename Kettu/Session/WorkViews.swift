@@ -142,11 +142,11 @@ struct WorkLine: View {
     if running, let live = steps.last(where: \.isActive)?.tool {
       let words = live.words(done: false, projectPath: model.folder, session: model.host.sessionTitle)
       let line = [words.verb, words.target].compactMap(\.self).joined(separator: " ")
-      return Text(verbatim: line + "\u{2026}").foregroundStyle(Palette.threadText)
+      return Text(verbatim: line + "\u{2026}").foregroundColor(Palette.threadText)
     }
     var summary = counts
     if latest, let title = steps.lazy.reversed().compactMap(Self.thoughtTitle).first {
-      summary = Text("\(summary)\(Text(verbatim: " · " + title).foregroundStyle(Palette.threadText))")
+      summary = Text("\(summary)\(Text(verbatim: " · " + title).foregroundColor(Palette.threadText))")
     }
     return summary
   }
@@ -163,14 +163,14 @@ struct WorkLine: View {
         if case .thought(let thought) = step { sum + (thought.durationMs ?? 0) } else { sum }
       }
       let text = ms >= 1000 ? Text("Thought for \(Int((ms / 1000).rounded())) s") : Text("Thought")
-      return text.foregroundStyle(Palette.threadText)
+      return text.foregroundColor(Palette.threadText)
     }
     let parts = WorkSummary.parts(tools, memory: memories)
     var pieces: [Text] = []
     var first = true
     func add(_ text: String, _ color: Color) {
       let words = first ? WorkSummary.capitalized(text) : text
-      pieces.append(Text(verbatim: first ? words : ", " + words).foregroundStyle(color))
+      pieces.append(Text(verbatim: first ? words : ", " + words).foregroundColor(color))
       first = false
     }
     if !parts.done.isEmpty { add(parts.done, Palette.threadText) }

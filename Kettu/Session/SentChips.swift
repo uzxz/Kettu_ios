@@ -74,20 +74,20 @@ enum SentChips {
             ? .browser
             : token.hasSuffix("/") ? .folder : .file
       inner = [
-        Text(Image(icon: icon)).font(Typography.icon(14)).foregroundStyle(Palette.ink3),
-        Text(verbatim: unbroken(String(token.dropFirst()))).foregroundStyle(Palette.threadInk),
+        Text(Image(icon: icon)).font(Typography.icon(14)).foregroundColor(Palette.ink3),
+        Text(verbatim: unbroken(String(token.dropFirst()))).foregroundColor(Palette.threadInk),
       ]
     } else if let url = URL(string: token), let found = context.reference(url, text: token) {
-      inner = [Text(Image(icon: found.look.icon)).font(Typography.icon(14)).foregroundStyle(found.look.color)]
+      inner = [Text(Image(icon: found.look.icon)).font(Typography.icon(14)).foregroundColor(found.look.color)]
       let number = GitHubReference(link: url).map { "#\($0.number)" } ?? token
-      inner.append(Text(verbatim: " " + number).fontWeight(.medium).foregroundStyle(Palette.threadInk))
-      if let title = found.title { inner.append(Text(verbatim: " " + title).foregroundStyle(Palette.threadMuted)) }
+      inner.append(Text(verbatim: " " + number).fontWeight(.medium).foregroundColor(Palette.threadInk))
+      if let title = found.title { inner.append(Text(verbatim: " " + title).foregroundColor(Palette.threadMuted)) }
     } else {
       var shown = token.replacing(/^https?:\/\//, with: "")
       if shown.hasPrefix("www.") { shown.removeFirst(4) }
       inner = [
-        Text(Image(icon: .globe)).font(Typography.icon(14)).foregroundStyle(Palette.ink3),
-        Text(verbatim: unbroken(shown)).foregroundStyle(Palette.threadInk),
+        Text(Image(icon: .globe)).font(Typography.icon(14)).foregroundColor(Palette.ink3),
+        Text(verbatim: unbroken(shown)).foregroundColor(Palette.threadInk),
       ]
     }
     let combined = ([pad] + inner + [pad]).reduce(Text(verbatim: "")) { Text("\($0)\($1)") }
@@ -112,6 +112,6 @@ enum SentChips {
     guard let match = whole.prefixMatch(of: /\/[A-Za-z0-9_:.-]+/) else { return nil }
     var rest = piece
     rest.characters.removeFirst(whole.distance(from: whole.startIndex, to: match.range.upperBound))
-    return (Text(verbatim: String(whole[match.range])).foregroundStyle(Palette.control), rest)
+    return (Text(verbatim: String(whole[match.range])).foregroundColor(Palette.control), rest)
   }
 }

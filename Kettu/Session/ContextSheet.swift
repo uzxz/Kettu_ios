@@ -780,7 +780,7 @@ private struct PromptCacheRows: View {
     } else {
       raw = Text(verbatim: "")
     }
-    return warn ? raw.foregroundStyle(Palette.warning) : raw
+    return warn ? raw.foregroundColor(Palette.warning) : raw
   }
 
   private func statusSummary(nowMs: Double, expired: Bool) -> Text? {

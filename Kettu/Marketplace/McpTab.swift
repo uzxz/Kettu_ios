@@ -182,7 +182,7 @@ struct McpLibraryRow: View {
           .kettuLabelsHidden()
         }
       }
-      .navigationLinkIndicatorVisibility(.hidden)
+      .kettuNavigationLinkIndicatorVisibility(.hidden)
       .mcpRowInsets()
       .task { if let url = model.siteURL(.kept(server)) { await SiteIcons.shared.load([url]) } }
     }

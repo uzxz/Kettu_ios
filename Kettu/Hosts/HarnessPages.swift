@@ -250,7 +250,7 @@ struct HarnessesPage: View {
     }
     let count =
       updates > 0
-      ? Text("\(updates) updates").fontWeight(.medium).foregroundStyle(Palette.primaryInk) : nil
+      ? Text("\(updates) updates").fontWeight(.medium).foregroundColor(Palette.primaryInk) : nil
     switch (checked, count) {
     case (let checked?, let count?): return Text("\(checked) · \(count)")
     case (let checked?, nil): return checked

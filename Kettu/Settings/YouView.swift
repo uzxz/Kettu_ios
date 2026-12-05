@@ -57,7 +57,7 @@ struct YouView: View {
             NavigationLink(value: AppRoute.you(.account)) {
               YouAccountCard(account: account)
             }
-            .navigationLinkIndicatorVisibility(.hidden)
+            .kettuNavigationLinkIndicatorVisibility(.hidden)
             .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
           } else {
             Button(action: signIn) {

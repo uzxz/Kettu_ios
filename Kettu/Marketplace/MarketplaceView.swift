@@ -649,7 +649,7 @@ struct MarketItemRow: View {
           MarketRowAction(model: model, item: item, sheet: $sheet)
         }
       }
-      .navigationLinkIndicatorVisibility(.hidden)
+      .kettuNavigationLinkIndicatorVisibility(.hidden)
       .marketRowInsets()
       .task {
         if let url = model.siteURL(item) { await SiteIcons.shared.load([url]) }

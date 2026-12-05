@@ -121,14 +121,14 @@ struct WorkflowSheet: View {
       group.forEach { placed.insert($0.id) }
       groups.append(group)
     }
-    let arrow = Text(verbatim: " \u{2192} ").foregroundStyle(Palette.faint)
+    let arrow = Text(verbatim: " \u{2192} ").foregroundColor(Palette.faint)
     var line = Text(verbatim: "")
     for (at, group) in groups.enumerated() {
       if at > 0 { line = Text("\(line)\(arrow)") }
       for (index, step) in group.enumerated() {
         if index > 0 { line = Text("\(line)\(Text(verbatim: ", "))") }
         let name = Text(verbatim: workflow.shownName(step.id))
-        line = Text("\(line)\(step.by == .you || step.youReview ? name.foregroundStyle(Palette.warning) : name)")
+        line = Text("\(line)\(step.by == .you || step.youReview ? name.foregroundColor(Palette.warning) : name)")
       }
     }
     return line

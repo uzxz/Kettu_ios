@@ -114,7 +114,7 @@ struct ProjectSettingsDock: View {
       return Text("Declared in the project’s .mcp.json. Once used, they run on this computer as you.")
     }
     let named = files.map {
-      Text(verbatim: $0).font(Typography.mono(12, relativeTo: .footnote)).foregroundStyle(Palette.ink)
+      Text(verbatim: $0).font(Typography.mono(12, relativeTo: .footnote)).foregroundColor(Palette.ink)
     }
     let list = named.isEmpty ? Text(verbatim: "") : Self.joined(named)
     var text = Text(

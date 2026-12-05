@@ -568,10 +568,10 @@ private struct McpLogBox: View {
     guard !line.isEmpty else { return Text(verbatim: " ") }
     let range = NSRange(line.startIndex..., in: line)
     guard let match = Self.time.firstMatch(in: line, range: range), let end = Range(match.range, in: line) else {
-      return Text(verbatim: line).foregroundStyle(ink)
+      return Text(verbatim: line).foregroundColor(ink)
     }
-    return Text(verbatim: String(line[end])).foregroundStyle(Palette.faint)
-      + Text(verbatim: String(line[end.upperBound...])).foregroundStyle(ink)
+    return Text(verbatim: String(line[end])).foregroundColor(Palette.faint)
+      + Text(verbatim: String(line[end.upperBound...])).foregroundColor(ink)
   }
 
   private func ground(_ kind: Kind) -> Color {
@@ -730,7 +730,7 @@ struct McpSettingsTab: View {
         ForEach(McpRun.modes, id: \.self) { mode in
           RadioRow(
             title: Text(verbatim: McpRunWords.title(mode)),
-            note: Text(verbatim: McpRunWords.line(mode)).foregroundStyle(
+            note: Text(verbatim: McpRunWords.line(mode)).foregroundColor(
               mode == "agent" ? Palette.warning : Palette.ink3),
             on: server.runMode == mode
           ) {

@@ -432,65 +432,74 @@ struct ArtifactViewer: View {
 
   var body: some View {
     WithPerceptionTracking {
-      GeometryReader { geometry in
-        surface(safe: geometry.safeAreaInsets)
-      }
-      .onGeometryChange(for: Bool.self) {
-        $0.size.width > $0.size.height
+      viewerWithLifecycle
+    }
+  }
+
+  private var viewerSurface: some View {
+    GeometryReader { geometry in
+      surface(safe: geometry.safeAreaInsets)
+    }
+    .onGeometryChange(for: Bool.self) {
+      $0.size.width > $0.size.height
+    } action: {
+      isLandscape = $0
+    }
+    .background(ground)
+    .overlay(alignment: .top) {
+      topBars.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
       } action: {
-        isLandscape = $0
+        topRoom = $0
       }
-      .background(ground)
-      .overlay(alignment: .top) {
-        topBars.onGeometryChange(for: CGFloat.self) {
+      .offset(y: chromeHidden ? -24 : 0)
+      .opacity(chromeHidden ? 0 : 1)
+      .allowsHitTesting(!chromeHidden)
+      .disabled(chromeHidden)
+      .accessibilityElement(children: chromeHidden ? .ignore : .contain)
+      .accessibilityHidden(chromeHidden)
+      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+    }
+    .overlay(alignment: .topTrailing) {
+      if supportsRotationButton, !chromeHidden, !model.inTrash {
+        rotationButton
+          .padding(.trailing, isLandscape ? 6 : 16)
+          .padding(.top, isLandscape ? 2 : 4)
+          .transition(.opacity)
+      }
+    }
+    .overlay(alignment: .bottom) {
+      if let canvas = model.canvas, !canvas.pages.isEmpty || !canvas.notes.isEmpty, showsPage {
+        canvasBar.onGeometryChange(for: CGFloat.self) {
           $0.size.height
         } action: {
-          topRoom = $0
+          bottomRoom = $0
         }
-        .offset(y: chromeHidden ? -24 : 0)
+        .offset(y: chromeHidden ? 90 : 0)
         .opacity(chromeHidden ? 0 : 1)
         .allowsHitTesting(!chromeHidden)
         .disabled(chromeHidden)
         .accessibilityElement(children: chromeHidden ? .ignore : .contain)
         .accessibilityHidden(chromeHidden)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+      } else if showsPage, model.publishes, model.summary != nil, !model.inTrash, !slides, !offline {
+        publishedPill
+          .offset(y: capsuleHidden ? 90 : 0)
+          .opacity(capsuleHidden ? 0 : 1)
+          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: capsuleHidden)
       }
-      .overlay(alignment: .topTrailing) {
-        if supportsRotationButton, !chromeHidden, !model.inTrash {
-          rotationButton
-            .padding(.trailing, isLandscape ? 6 : 16)
-            .padding(.top, isLandscape ? 2 : 4)
-            .transition(.opacity)
-        }
+    }
+    .overlay(alignment: .bottomTrailing) {
+      if chromeHidden, model.canvas != nil, showsPage {
+        immersivePill
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
       }
-      .overlay(alignment: .bottom) {
-        if let canvas = model.canvas, !canvas.pages.isEmpty || !canvas.notes.isEmpty, showsPage {
-          canvasBar.onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-          } action: {
-            bottomRoom = $0
-          }
-          .offset(y: chromeHidden ? 90 : 0)
-          .opacity(chromeHidden ? 0 : 1)
-          .allowsHitTesting(!chromeHidden)
-          .disabled(chromeHidden)
-          .accessibilityElement(children: chromeHidden ? .ignore : .contain)
-          .accessibilityHidden(chromeHidden)
-          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
-        } else if showsPage, model.publishes, model.summary != nil, !model.inTrash, !slides, !offline {
-          publishedPill
-            .offset(y: capsuleHidden ? 90 : 0)
-            .opacity(capsuleHidden ? 0 : 1)
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: capsuleHidden)
-        }
-      }
-      .overlay(alignment: .bottomTrailing) {
-        if chromeHidden, model.canvas != nil, showsPage {
-          immersivePill
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
-        }
-      }
-      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+    }
+    .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+  }
+
+  private var viewerWithOverlays: some View {
+    viewerSurface
       .overlay(alignment: .bottom) {
         if offline {
           PageOfflineCapsule(name: host.displayName)
@@ -528,6 +537,10 @@ struct ArtifactViewer: View {
           .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
         }
       }
+  }
+
+  private var viewerWithChrome: some View {
+    viewerWithOverlays
       .kettuOnChange(of: host.state.isConnected) { _, connected in
         if connected { model.reconnected() }
       }
@@ -562,6 +575,10 @@ struct ArtifactViewer: View {
           if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
         }
       }
+  }
+
+  private var viewerWithLifecycle: some View {
+    viewerWithChrome
       .kettuOnChange(of: openSession) { _, next in if next != nil { menuOpen = false } }
       .onDisappear { menuOpen = false }
       .sheet(item: $sheet) { sheet in
@@ -599,7 +616,6 @@ struct ArtifactViewer: View {
       } message: {
         Text(model.actionError ?? "")
       }
-    }
   }
 
   private var slides: Bool {

@@ -237,8 +237,8 @@ struct RoutinePage: View {
     switch routine.state {
     case .off: Text("Off").fontWeight(.medium)
     case .done: Text("Done").fontWeight(.medium)
-    case .paused: Text("Paused").fontWeight(.medium).foregroundStyle(Palette.warning)
-    default: Text("On").fontWeight(.medium).foregroundStyle(Palette.success)
+    case .paused: Text("Paused").fontWeight(.medium).foregroundColor(Palette.warning)
+    default: Text("On").fontWeight(.medium).foregroundColor(Palette.success)
     }
   }
 

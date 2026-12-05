@@ -642,7 +642,7 @@ struct MarkdownText: View {
         if let reference = context.reference(url, text: String(piece.characters)) {
           parts.append(
             Text(Image(icon: reference.look.icon)).font(Typography.icon(15))
-              .foregroundStyle(reference.look.color))
+              .foregroundColor(reference.look.color))
           parts.append(Text(verbatim: "\u{2009}"))
           // A bare address reads as the short form and the title; the agent's own words stay.
           if let short = reference.short {
@@ -663,7 +663,7 @@ struct MarkdownText: View {
         if let pr, url.absoluteString == pr.url {
           parts.append(
             Text(Image(icon: PullRequestLook.icon(pr.state))).font(Typography.icon(15))
-              .foregroundStyle(PullRequestLook.color(pr.state)))
+              .foregroundColor(PullRequestLook.color(pr.state)))
         } else if web, let icon = SiteIcons.shared.icon(for: url), let image = icon.cgImage {
           parts.append(Text(Image(decorative: image, scale: icon.scale)).baselineOffset(-3))
         } else {
@@ -671,7 +671,7 @@ struct MarkdownText: View {
           let isImage = !web && FilePath.mediaKind(LocalFileLink.splitLineSuffix(target).path) == .image
           parts.append(
             Text(Image(icon: web ? .globe : (isImage ? .image : .doc))).font(Typography.icon(15))
-              .foregroundStyle(web ? Palette.ink3 : FileReference.color))
+              .foregroundColor(web ? Palette.ink3 : FileReference.color))
         }
         parts.append(Text(verbatim: "\u{2009}"))
         if web {
@@ -698,7 +698,7 @@ struct MarkdownText: View {
         if let icon = SiteIcons.shared.icon(for: imageURL), let image = icon.cgImage {
           parts.append(Text(Image(decorative: image, scale: icon.scale)).baselineOffset(-3))
         } else {
-          parts.append(Text(Image(icon: .globe)).font(Typography.icon(15)).foregroundStyle(Palette.ink3))
+          parts.append(Text(Image(icon: .globe)).font(Typography.icon(15)).foregroundColor(Palette.ink3))
         }
         parts.append(Text(verbatim: "\u{2009}"))
         parts.append(Text(linked))
@@ -754,8 +754,8 @@ struct MarkdownText: View {
     if !before.isEmpty { parts.append(Text(before)) }
     parts.append(
       Text(Image(icon: PullRequestLook.icon(pr.state))).font(Typography.icon(15))
-        .foregroundStyle(color))
-    parts.append(Text(verbatim: token).foregroundStyle(Palette.ink).fontWeight(.medium))
+        .foregroundColor(color))
+    parts.append(Text(verbatim: token).foregroundColor(Palette.ink).fontWeight(.medium))
     if !after.isEmpty { parts.append(Text(after)) }
     return parts
   }

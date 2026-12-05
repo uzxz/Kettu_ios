@@ -159,12 +159,12 @@ struct HostPathPage: View {
     case .program:
       if exact.kind == "file" && exact.executable {
         return Text("\(Image(icon: .checkCircle)) A program \(host.info.name) can run")
-          .foregroundStyle(Palette.ok)
+          .foregroundColor(Palette.ok)
       }
       return Text("Not a program \(host.info.name) can run")
     case .folder:
       return exact.kind == "folder"
-        ? Text("\(Image(icon: .checkCircle)) A folder on \(host.info.name)").foregroundStyle(Palette.ok)
+        ? Text("\(Image(icon: .checkCircle)) A folder on \(host.info.name)").foregroundColor(Palette.ok)
         : Text("Not a folder")
     }
   }

@@ -395,36 +395,10 @@ struct WorkflowPage: View {
     if !servers.isEmpty || !skills.isEmpty {
       Section {
         ForEach(servers, id: \.self) { name in
-          let server = kept?.mcp.first { $0.name == name || $0.id == name }
-          MarketRow(
-            tile: MarketTile(
-              art: server.map { MarketTileArt.of(.kept($0)) } ?? .tinted(MarketTileArt.server, MarketHue.of(name)),
-              size: .list),
-            title: server?.title ?? name, tight: true
-          ) {
-            MarketFacts(kind: MarketKind.of(kind: "mcp-server"), parts: [serverState(server)])
-          } trailing: {
-            if server?.on == true { MarketDone() }
-          }
-          .marketRowInsets(tight: true)
+          serverRow(name)
         }
         ForEach(skills, id: \.self) { name in
-          let skill = kept?.skills.first { $0.name == name || $0.id == name }
-          MarketRow(
-            tile: MarketTile(art: MarketTileArt.skillArt(skill?.name ?? name), size: .list),
-            title: MarketText.title(skill?.name ?? name), tight: true
-          ) {
-            MarketFacts(
-              kind: MarketKind.of(kind: "skill"),
-              parts: [
-                skill == nil
-                  ? Text("Not installed on \(host.displayName)").foregroundStyle(Palette.warning)
-                  : Text("Installed on \(host.displayName)")
-              ])
-          } trailing: {
-            if skill?.on == true { MarketDone() }
-          }
-          .marketRowInsets(tight: true)
+          skillRow(name)
         }
       } header: {
         Text("Uses")
@@ -432,14 +406,48 @@ struct WorkflowPage: View {
     }
   }
 
+  private func serverRow(_ name: String) -> some View {
+    let server = kept?.mcp.first { $0.name == name || $0.id == name }
+    return MarketRow(
+      tile: MarketTile(
+        art: server.map { MarketTileArt.of(.kept($0)) } ?? .tinted(MarketTileArt.server, MarketHue.of(name)),
+        size: .list),
+      title: server?.title ?? name, tight: true
+    ) {
+      MarketFacts(kind: MarketKind.of(kind: "mcp-server"), parts: [serverState(server)])
+    } trailing: {
+      if server?.on == true { MarketDone() }
+    }
+    .marketRowInsets(tight: true)
+  }
+
+  private func skillRow(_ name: String) -> some View {
+    let skill = kept?.skills.first { $0.name == name || $0.id == name }
+    return MarketRow(
+      tile: MarketTile(art: MarketTileArt.skillArt(skill?.name ?? name), size: .list),
+      title: MarketText.title(skill?.name ?? name), tight: true
+    ) {
+      MarketFacts(
+        kind: MarketKind.of(kind: "skill"),
+        parts: [
+          skill == nil
+            ? Text("Not installed on \(host.displayName)").foregroundColor(Palette.warning)
+            : Text("Installed on \(host.displayName)")
+        ])
+    } trailing: {
+      if skill?.on == true { MarketDone() }
+    }
+    .marketRowInsets(tight: true)
+  }
+
   private func serverState(_ server: MarketServer?) -> Text {
-    guard let server else { return Text("Not installed on \(host.displayName)").foregroundStyle(Palette.warning) }
+    guard let server else { return Text("Not installed on \(host.displayName)").foregroundColor(Palette.warning) }
     if !server.on { return Text("Off on \(host.displayName)") }
     guard server.spec.oauthFlow != nil else { return Text("Installed on \(host.displayName)") }
     if case .connected? = connections[server.id] {
-      return Text("Connected on \(host.displayName)").foregroundStyle(Palette.success)
+      return Text("Connected on \(host.displayName)").foregroundColor(Palette.success)
     }
-    return Text("Not connected on \(host.displayName)").foregroundStyle(Palette.warning)
+    return Text("Not connected on \(host.displayName)").foregroundColor(Palette.warning)
   }
 
   private static func unique(_ names: [String]) -> [String] {

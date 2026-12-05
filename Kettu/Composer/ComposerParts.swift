@@ -282,9 +282,9 @@ struct ModelChipLabel: View {
     let effortName = options.first { $0.category == .thoughtLevel && !$0.isBoolean }?.shownEffortName
     let speed = ComposerOptions.activeSpeed(options)
     let ultra = ComposerOptions.ultracodeOn(options)
-    let plain = Text(model?.valueName ?? fallback).fontWeight(.medium).foregroundStyle(Palette.ink)
+    let plain = Text(model?.valueName ?? fallback).fontWeight(.medium).foregroundColor(Palette.ink)
     let modelName =
-      role.map { Text("\(Text(verbatim: $0).fontWeight(.medium).foregroundStyle(Palette.ink)) · \(plain)") } ?? plain
+      role.map { Text("\(Text(verbatim: $0).fontWeight(.medium).foregroundColor(Palette.ink)) · \(plain)") } ?? plain
     HStack(spacing: 6) {
       OnlineMark(agentId: agentId, size: 16, online: online)
       if let speed, speed.isSelect {
@@ -293,7 +293,7 @@ struct ModelChipLabel: View {
           selectRow(modelName: modelName, speed: speed, effortName: effortName, ultra: ultra, compact: true)
         }
       } else {
-        let bolt = Text(Image(icon: .bolt)).font(Typography.icon(14)).foregroundStyle(Palette.control)
+        let bolt = Text(Image(icon: .bolt)).font(Typography.icon(14)).foregroundColor(Palette.control)
         let name = speed != nil ? Text("\(modelName) \(bolt)") : modelName
         if ultra {
           name
@@ -301,7 +301,7 @@ struct ModelChipLabel: View {
             .lineLimit(1)
             .layoutPriority(1)
         } else if let effortName {
-          Text("\(name) \(Text(verbatim: effortName).foregroundStyle(Palette.threadMuted))")
+          Text("\(name) \(Text(verbatim: effortName).foregroundColor(Palette.threadMuted))")
         } else {
           name
         }

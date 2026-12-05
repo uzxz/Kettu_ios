@@ -194,7 +194,7 @@ struct AgentPage: View {
       }
       if agent.account == nil {
         LabeledContent("Account") {
-          agent.signIn == "required" ? Text("Needs sign-in").foregroundStyle(Palette.att) : Text("Not reported")
+          agent.signIn == "required" ? Text("Needs sign-in").foregroundColor(Palette.att) : Text("Not reported")
         }
       }
       if hasWindows(agent) {
@@ -434,9 +434,9 @@ struct AgentPage: View {
   }
 
   private func compactValue(_ value: Int?, other: String?, settings: AutoCompactSettings) -> Text {
-    if let value { return Text(verbatim: CompactText.value(value, unit: settings.unit)).foregroundStyle(Palette.ink2) }
-    if let other { return Text(verbatim: other).foregroundStyle(Palette.ink2) }
-    return Text("Auto").foregroundStyle(Palette.ink3)
+    if let value { return Text(verbatim: CompactText.value(value, unit: settings.unit)).foregroundColor(Palette.ink2) }
+    if let other { return Text(verbatim: other).foregroundColor(Palette.ink2) }
+    return Text("Auto").foregroundColor(Palette.ink3)
   }
 
   private func readCompact() async {

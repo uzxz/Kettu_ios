@@ -181,89 +181,98 @@ struct SessionScreen: View {
 
   var body: some View {
     WithPerceptionTracking {
-      Group {
-        if let thread = model.thread {
-          conversation(thread)
-        } else if let failure = model.failure {
-          KettuContentUnavailableView {
-            Label("Can't open this session", icon: .alert)
-          } description: {
-            Text(failure)
-          } actions: {
-            Button("Try again") { Task { await model.load() } }
-              .buttonStyle(.primary)
+      screenWithLifecycle
+    }
+  }
+
+  private var baseContent: some View {
+    Group {
+      if let thread = model.thread {
+        conversation(thread)
+      } else if let failure = model.failure {
+        KettuContentUnavailableView {
+          Label("Can't open this session", icon: .alert)
+        } description: {
+          Text(failure)
+        } actions: {
+          Button("Try again") { Task { await model.load() } }
+            .buttonStyle(.primary)
+        }
+      } else {
+        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }
+    .background(Palette.app)
+    .onGeometryChange(for: SessionViewportMeasurement.self) { proxy in
+      SessionViewportMeasurement(
+        width: Double(proxy.size.width),
+        leadingSafeArea: Double(proxy.safeAreaInsets.leading),
+        trailingSafeArea: Double(proxy.safeAreaInsets.trailing)
+      )
+    } action: { next in
+      if viewportMeasurement.differsMeaningfully(from: next) {
+        viewportMeasurement = next
+        keyboard.scheduleReconcile(delayMilliseconds: 60)
+      }
+    }
+    .kettuOnVerticalBarEdgeChange { edge in
+      if systemVerticalBarEdge != edge {
+        systemVerticalBarEdge = edge
+        keyboard.scheduleReconcile(delayMilliseconds: 60)
+      }
+    }
+    .kettuToolbarVisibility(.hidden, for: .tabBar)
+    .toolbar {
+      // The system back button can't carry a badge, and replacing it loses the swipe back, so the
+      // count sits right after the arrow.
+      if hasBackButton && waitingElsewhere > 0 {
+        ToolbarItem(placement: .topBarLeading) {
+          Button(action: goBack) {
+            BackCount(count: waitingElsewhere)
           }
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text("\(waitingElsewhere) waiting for you"))
+        }
+        .kettuSharedBackgroundHidden()
+      } else if !hasBackButton && !splitSidebarVisible {
+        // Show the settings avatar in the detail bar only when the split sidebar is collapsed.
+        AccountToolbarItem()
+      }
+      ToolbarItem(placement: .principal) {
+        if let botHeader {
+          BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
+            botHeader.onOpenInfo()
+          }
+          .frame(maxWidth: titleWidth)
         } else {
-          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+          titleItem
         }
       }
-      .background(Palette.app)
-      .onGeometryChange(for: SessionViewportMeasurement.self) { proxy in
-        SessionViewportMeasurement(
-          width: Double(proxy.size.width),
-          leadingSafeArea: Double(proxy.safeAreaInsets.leading),
-          trailingSafeArea: Double(proxy.safeAreaInsets.trailing)
-        )
-      } action: { next in
-        if viewportMeasurement.differsMeaningfully(from: next) {
-          viewportMeasurement = next
-          keyboard.scheduleReconcile(delayMilliseconds: 60)
+      ToolbarItem(placement: .topBarTrailing) {
+        if let botHeader {
+          BotNavTrailingActions(
+            bot: botHeader.bot,
+            host: model.host,
+            activeBadgeCount: botHeader.activeBadgeCount,
+            onOpenInfo: botHeader.onOpenInfo,
+            onQuickDispatch: botHeader.onQuickDispatch,
+            onOpenProjects: botHeader.onOpenProjects,
+            onEditBot: botHeader.onEditBot,
+            onTogglePause: botHeader.onTogglePause,
+            onArchiveDone: botHeader.onArchiveDone
+          )
+        } else {
+          panelButton
         }
       }
-      .kettuOnVerticalBarEdgeChange { edge in
-        if systemVerticalBarEdge != edge {
-          systemVerticalBarEdge = edge
-          keyboard.scheduleReconcile(delayMilliseconds: 60)
-        }
-      }
-      .kettuToolbarVisibility(.hidden, for: .tabBar)
-      .toolbar {
-        // The system back button can't carry a badge, and replacing it loses the swipe back, so the
-        // count sits right after the arrow.
-        if hasBackButton && waitingElsewhere > 0 {
-          ToolbarItem(placement: .topBarLeading) {
-            Button(action: goBack) {
-              BackCount(count: waitingElsewhere)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("\(waitingElsewhere) waiting for you"))
-          }
-          .kettuSharedBackgroundHidden()
-        } else if !hasBackButton && !splitSidebarVisible {
-          // Show the settings avatar in the detail bar only when the split sidebar is collapsed.
-          AccountToolbarItem()
-        }
-        ToolbarItem(placement: .principal) {
-          if let botHeader {
-            BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
-              botHeader.onOpenInfo()
-            }
-            .frame(maxWidth: titleWidth)
-          } else {
-            titleItem
-          }
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          if let botHeader {
-            BotNavTrailingActions(
-              bot: botHeader.bot,
-              host: model.host,
-              activeBadgeCount: botHeader.activeBadgeCount,
-              onOpenInfo: botHeader.onOpenInfo,
-              onQuickDispatch: botHeader.onQuickDispatch,
-              onOpenProjects: botHeader.onOpenProjects,
-              onEditBot: botHeader.onEditBot,
-              onTogglePause: botHeader.onTogglePause,
-              onArchiveDone: botHeader.onArchiveDone
-            )
-          } else {
-            panelButton
-          }
-        }
-      }
-      .navigationBarTitleDisplayMode(.inline)
-      .provideMenuSafeTop()
-      .allowsHitTesting(menu == nil)
+    }
+    .navigationBarTitleDisplayMode(.inline)
+    .provideMenuSafeTop()
+    .allowsHitTesting(menu == nil)
+  }
+
+  private var screenWithOverlays: some View {
+    baseContent
       .overlay {
         // A tap or drag outside an open menu closes it and does not reach what is under it.
         if menu != nil {
@@ -413,6 +422,10 @@ struct SessionScreen: View {
       .animation(.easeOut(duration: 0.2), value: model.actionFailure)
       .ignoresSafeArea(.keyboard, edges: .bottom)
       .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
+  }
+
+  private var screenWithSheets: some View {
+    screenWithOverlays
       .sheet(item: $removingWorktree) { summary in
         WithPerceptionTracking {
           RemoveWorktreeSheet(host: model.host, summary: summary) { toast = MarketToast(text: $0, ok: true) }
@@ -499,6 +512,10 @@ struct SessionScreen: View {
         OpenFileLinkAction { url in openFileLink(url) }
       )
       .environment(\.githubReferences, model.host.references)
+  }
+
+  private var screenWithLifecycle: some View {
+    screenWithSheets
       .kettuOnChange(of: liveSession, initial: true) { _, live in
         guard let live else { return }
         drawnLive = live
@@ -585,7 +602,6 @@ struct SessionScreen: View {
         app.sessionRefChanged(screen, ref: next)
       }
       .modifier(DeleteFromTitle(isPresented: $deleting, host: model.host, summary: summary) { goBack() })
-    }
   }
 
   private func conversation(_ thread: ThreadState) -> some View {

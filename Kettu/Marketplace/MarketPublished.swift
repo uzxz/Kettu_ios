@@ -224,7 +224,7 @@ struct PublishedSections: View {
         } label: {
           MineRow(listing: listing, refused: published.refused(listing.id) != nil)
         }
-        .navigationLinkIndicatorVisibility(.hidden)
+        .kettuNavigationLinkIndicatorVisibility(.hidden)
         .marketRowInsets(tight: true)
       }
     } header: {
@@ -384,7 +384,7 @@ private struct ReviewRow: View {
           .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
       }
-      .navigationLinkIndicatorVisibility(.hidden)
+      .kettuNavigationLinkIndicatorVisibility(.hidden)
       .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
     }
   }

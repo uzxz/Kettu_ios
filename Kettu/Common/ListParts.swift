@@ -152,8 +152,8 @@ struct Row<Lead: View, Trail: View, Extra: View>: View {
 
   private var second: Text? {
     switch (note, detail) {
-    case (let note?, let detail?): Text("\(note.foregroundStyle(Palette.ink3))  \(detail)")
-    case (let note?, nil): note.foregroundStyle(Palette.ink3)
+    case (let note?, let detail?): Text("\(note.foregroundColor(Palette.ink3))  \(detail)")
+    case (let note?, nil): note.foregroundColor(Palette.ink3)
     case (nil, let detail?): detail
     case (nil, nil): nil
     }

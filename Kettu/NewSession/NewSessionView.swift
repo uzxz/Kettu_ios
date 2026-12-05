@@ -147,53 +147,38 @@ struct NewSessionView: View {
 
   var body: some View {
     WithPerceptionTracking {
-      Group {
-        if pushed {
-          page
-        } else {
-          NavigationStack {
-            page.toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                Button("Close", icon: .close) { dismiss() }
-              }
+      contentWithSheets
+    }
+  }
+
+  private var rootContent: some View {
+    Group {
+      if pushed {
+        page
+      } else {
+        NavigationStack {
+          page.toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Close", icon: .close) { dismiss() }
             }
           }
         }
       }
-      .alert(
-        workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
-        isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
-      ) {
-        Button("OK", role: .cancel) {}
-      } message: {
-        Text(failure ?? "")
-      }
-      .attachmentPickers(attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
-      .onAppear {
-        if keeping == .notYet, target.draft.isEmpty, target.files.isEmpty {
-          restoreDraft()
-          keeping = .on
-        }
-        if prompt.isEmpty { prompt = target.draft }
-        let last = app.lastSessionPlace
-        if hostId == nil {
-          hostId =
-            target.hostId ?? last.flatMap { place in hosts.contains { $0.id == place.host.id } ? place.host.id : nil }
-            ?? hosts.first?.id
-        }
-        if projectPath == nil {
-          projectPath =
-            target.projectPath
-            ?? (last?.host.id == hostId ? last?.projectPath : nil) ?? host?.projects.first?.path
-        }
-        if let picked = target.agentId {
-          agentId = picked
-        } else if let last, last.host.id == hostId {
-          agentId = last.agentId
-        }
-        // The sheet opens for typing; the pushed page shows its projects first.
-        if !pushed { focused = true }
-      }
+    }
+    .alert(
+      workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
+      isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(failure ?? "")
+    }
+    .attachmentPickers(attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
+    .onAppear(perform: handleAppear)
+  }
+
+  private var contentWithTasks: some View {
+    rootContent
       .kettuOnChange(of: hostId) {
         if let host, !host.projects.contains(where: { $0.path == projectPath }) {
           projectPath = host.projects.first?.path
@@ -214,6 +199,10 @@ struct NewSessionView: View {
       .kettuOnChange(of: hostId) { role = nil }
       .kettuOnChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
       .kettuOnChange(of: agents.map(\.id)) { firstToStepAgent() }
+  }
+
+  private var contentWithSheets: some View {
+    contentWithTasks
       .sheet(item: $picking) { choice in
         WithPerceptionTracking {
           if let host { stepSheet(choice, host: host) }
@@ -256,7 +245,32 @@ struct NewSessionView: View {
         else { return }
         await WorktreeChoice.shared.readTemplate(host.client, host: host.id, project: project)
       }
+  }
+
+  private func handleAppear() {
+    if keeping == .notYet, target.draft.isEmpty, target.files.isEmpty {
+      restoreDraft()
+      keeping = .on
     }
+    if prompt.isEmpty { prompt = target.draft }
+    let last = app.lastSessionPlace
+    if hostId == nil {
+      let lastHostId: String? = last.flatMap { place in
+        hosts.contains(where: { $0.id == place.host.id }) ? place.host.id : nil
+      }
+      hostId = target.hostId ?? lastHostId ?? hosts.first?.id
+    }
+    if projectPath == nil {
+      let lastProject: String? = last?.host.id == hostId ? last?.projectPath : nil
+      projectPath = target.projectPath ?? lastProject ?? host?.projects.first?.path
+    }
+    if let picked = target.agentId {
+      agentId = picked
+    } else if let last, last.host.id == hostId {
+      agentId = last.agentId
+    }
+    // The sheet opens for typing; the pushed page shows its projects first.
+    if !pushed { focused = true }
   }
 
   private var page: some View {

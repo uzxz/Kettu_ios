@@ -710,10 +710,10 @@ enum InlineMath {
         .accessibilityLabel(Text(verbatim: tex))
     case .failed(_, let start):
       let (fine, wrong) = MathSource.split(tex, at: start)
-      return Text("\(Text(verbatim: fine))\(Text(verbatim: wrong).foregroundStyle(Palette.dangerStrong))")
+      return Text("\(Text(verbatim: fine))\(Text(verbatim: wrong).foregroundColor(Palette.dangerStrong))")
         .font(Typography.mono(13.5, relativeTo: .callout))
     case nil:
-      return Text(verbatim: tex).font(Typography.mono(13.5, relativeTo: .callout)).foregroundStyle(Palette.ink3)
+      return Text(verbatim: tex).font(Typography.mono(13.5, relativeTo: .callout)).foregroundColor(Palette.ink3)
     }
   }
 

@@ -124,7 +124,7 @@ struct FilesPage: View {
       TextField(
         "Filter, or ? to search in files", text: $model.query,
         prompt: (model.offline ? Text("Filter loaded files") : Text("Filter, or ? to search in files"))
-          .foregroundStyle(Palette.ink3)
+          .foregroundColor(Palette.ink3)
       )
       .font(Typography.scaled(16, relativeTo: .body))
       .foregroundStyle(Palette.ink)

@@ -265,7 +265,7 @@ struct ProjectIconPickerSheet: View {
         HStack(spacing: 8) {
           TextField(
             text: $customEmoji,
-            prompt: Text("Type or paste an emoji…").foregroundStyle(Palette.faint)
+            prompt: Text("Type or paste an emoji…").foregroundColor(Palette.faint)
           ) {
             Text("Type or paste an emoji…")
           }

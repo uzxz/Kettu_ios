@@ -572,7 +572,7 @@ private struct TaskEndedBar: View {
       case .cancelled: Text("Task cancelled")
       default: Text("Task ended as \(TaskWords.ended(view.status))")
       }
-    let head = title.fontWeight(.medium).foregroundStyle(Palette.ink)
+    let head = title.fontWeight(.medium).foregroundColor(Palette.ink)
     guard let branch = view.branch else { return head }
     let name = Text(verbatim: branch).font(Typography.mono(15, relativeTo: .callout))
     return merged ? Text("\(head) · \(name) merged") : Text("\(head) · \(name)")

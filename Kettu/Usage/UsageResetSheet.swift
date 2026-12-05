@@ -139,7 +139,7 @@ struct UsageResetSheet: View {
       HStack(spacing: 11) {
         Circle()
           .fill(on ? Palette.control : .clear)
-          .strokeBorder(on ? .clear : Palette.lineStrong, lineWidth: 1.5)
+          .overlay(Circle().strokeBorder(on ? .clear : Palette.lineStrong, lineWidth: 1.5))
           .overlay { if on { Circle().fill(.white).frame(width: 8, height: 8) } }
           .frame(width: 20, height: 20)
         VStack(alignment: .leading, spacing: 1) {

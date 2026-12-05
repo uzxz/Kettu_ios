@@ -379,7 +379,7 @@ struct CommentsSheet: View {
   /// A field with its send arrow, for a reply or a new comment.
   private func input(text: Binding<String>, prompt: Text, focus: Field, send: @escaping () -> Void) -> some View {
     HStack(alignment: .bottom, spacing: 6) {
-      TextField("Comment", text: text, prompt: prompt.foregroundStyle(Palette.faint), axis: .vertical)
+      TextField("Comment", text: text, prompt: prompt.foregroundColor(Palette.faint), axis: .vertical)
         .font(Typography.scaled(15, relativeTo: .subheadline))
         .foregroundStyle(Palette.ink)
         .lineLimit(1...4)

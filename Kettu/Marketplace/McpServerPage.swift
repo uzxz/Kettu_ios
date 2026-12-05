@@ -101,10 +101,10 @@ struct McpServerPage: View {
   /// Tools with its count, and a raised amber dot while changes are held back.
   private func toolsLabel(count toolCount: Int?, held: Bool) -> Text {
     let name =
-      toolCount.map { Text("Tools \(Text($0, format: .number).foregroundStyle(Palette.faint))") } ?? Text("Tools")
+      toolCount.map { Text("Tools \(Text($0, format: .number).foregroundColor(Palette.faint))") } ?? Text("Tools")
     guard held else { return name }
     return name + Text(verbatim: " ")
-      + Text(Image(systemName: "circle.fill")).font(.system(size: 6)).baselineOffset(7).foregroundStyle(Palette.warning)
+      + Text(Image(systemName: "circle.fill")).font(.system(size: 6)).baselineOffset(7).foregroundColor(Palette.warning)
   }
 
   private func page(_ server: MarketServer) -> some View {

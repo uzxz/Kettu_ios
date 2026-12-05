@@ -124,7 +124,7 @@ struct SettingsChangeLine: View {
     let one = entry.items.count == 1 ? entry.items.first : nil
     let what =
       one.map { Text(verbatim: "\($0.place) › \($0.name)") } ?? Text("\(entry.items.count) settings")
-    let target = what.fontWeight(.medium).foregroundStyle(Palette.threadText)
+    let target = what.fontWeight(.medium).foregroundColor(Palette.threadText)
     let values = one.map { Text(verbatim: ": \(shownFrom($0)) → \(shownTo($0))") } ?? Text(verbatim: "")
     switch entry.outcome {
     case .changed(undone: true, _): return Text("Undid \(target)\(values)")

@@ -72,7 +72,7 @@ struct CommunityRow: View {
   private var facts: [Text] {
     var parts = [Text(verbatim: item.byline(mine: mine))]
     if let version = model.communityUpdate(item.id, kind: item.kind) {
-      parts.append(Text("\(version) available").foregroundStyle(Palette.primaryInk))
+      parts.append(Text("\(version) available").foregroundColor(Palette.primaryInk))
     } else if item.kind == "workflow", let steps = item.steps, !steps.isEmpty {
       parts.append(Text("\(steps.count) steps"))
     } else if let installs = item.installs, installs > 0 {
@@ -92,10 +92,10 @@ struct CommunityRow: View {
   static func steps(_ names: [String], waits: Set<String>) -> Text {
     var line = Text(verbatim: "")
     for (index, name) in names.enumerated() {
-      if index > 0 { line = Text("\(line)\(Text(verbatim: " · ").foregroundStyle(Palette.faint))") }
+      if index > 0 { line = Text("\(line)\(Text(verbatim: " · ").foregroundColor(Palette.faint))") }
       // A step's name never breaks in the middle.
       let word = Text(verbatim: name.replacingOccurrences(of: " ", with: "\u{00A0}"))
-      line = Text("\(line)\(waits.contains(name) ? word.fontWeight(.medium).foregroundStyle(Palette.warning) : word)")
+      line = Text("\(line)\(waits.contains(name) ? word.fontWeight(.medium).foregroundColor(Palette.warning) : word)")
     }
     return line
   }
@@ -267,7 +267,7 @@ struct CommunitySections: View {
     } label: {
       CommunityRow(model: model, item: item, sheet: $sheet)
     }
-    .navigationLinkIndicatorVisibility(.hidden)
+    .kettuNavigationLinkIndicatorVisibility(.hidden)
     .marketRowInsets()
   }
 

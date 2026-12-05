@@ -65,8 +65,8 @@ struct SessionRow: View {
 
   private var detail: Text? {
     if host.isOffline { return Text("Offline · saved copy") }
-    if failed { return Text("Failed").foregroundStyle(Palette.dangerStrong) }
-    if waiting { return Text("Waiting for you").foregroundStyle(Palette.attDot) }
+    if failed { return Text("Failed").foregroundColor(Palette.dangerStrong) }
+    if waiting { return Text("Waiting for you").foregroundColor(Palette.attDot) }
     if running { return Text("Running") }
     return nil
   }

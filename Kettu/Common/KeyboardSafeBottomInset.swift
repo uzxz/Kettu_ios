@@ -503,7 +503,9 @@ final class KeyboardInsetAnchorView: UIView {
     accessibilityElementsHidden = true
 
     keyboardLayoutGuide.followsUndockedKeyboard = false
-    keyboardLayoutGuide.usesBottomSafeArea = false
+    if #available(iOS 17.0, *) {
+      keyboardLayoutGuide.usesBottomSafeArea = false
+    }
 
     guideSpacer.backgroundColor = .clear
     guideSpacer.isUserInteractionEnabled = false

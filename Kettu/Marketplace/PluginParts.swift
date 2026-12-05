@@ -258,7 +258,7 @@ struct PluginItemsSection: View {
 
   @MainActor private func title(_ row: PluginItemRow) -> Text {
     row.kind == .command
-      ? Text(verbatim: row.title).font(Typography.mono(15, relativeTo: .body)).foregroundStyle(Palette.primaryInk)
+      ? Text(verbatim: row.title).font(Typography.mono(15, relativeTo: .body)).foregroundColor(Palette.primaryInk)
       : Text(verbatim: row.title)
   }
 

@@ -131,7 +131,7 @@ struct SearchView: View {
     HStack(spacing: 10) {
       HStack(spacing: 8) {
         Image(icon: .search).font(Typography.icon(18)).foregroundStyle(Palette.ink3)
-        TextField(text: $query, prompt: Text("Search sessions and more").foregroundStyle(Palette.faint)) {
+        TextField(text: $query, prompt: Text("Search sessions and more").foregroundColor(Palette.faint)) {
           Text("Search")
         }
         .focused($focused)

@@ -132,7 +132,7 @@ struct WorkflowRow: View {
       case .pending: Text("Needs approval")
       default: Text(block.label)
       }
-    return text.fontWeight(.medium).foregroundStyle(block.waits ? Palette.warning : Palette.dangerStrong)
+    return text.fontWeight(.medium).foregroundColor(block.waits ? Palette.warning : Palette.dangerStrong)
   }
 }
 

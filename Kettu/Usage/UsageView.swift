@@ -334,8 +334,8 @@ private struct UsageHello: View {
   private func title(totals: [UsageTotal], tokens: Int) -> Text {
     if totals.isEmpty {
       return hosts.contains(where: { $0.state.isConnected })
-        ? Text("Reading today's usage…").foregroundStyle(Palette.ink3)
-        : Text("No computer is online").foregroundStyle(Palette.ink3)
+        ? Text("Reading today's usage…").foregroundColor(Palette.ink3)
+        : Text("No computer is online").foregroundColor(Palette.ink3)
     }
     return tokens == 0 ? Text("Nothing used today") : Text("\(UsageFormat.count(tokens)) tokens today")
   }

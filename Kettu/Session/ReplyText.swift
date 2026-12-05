@@ -451,6 +451,7 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
     return UIMenu(children: items)
   }
 
+  @available(iOS 17.0, *)
   func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
     guard case .link(let url) = textItem.content else { return defaultAction }
     guard ReplyTextView.opens(url) else { return nil }
@@ -459,6 +460,7 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
     return UIAction { _ in openURL(url) }
   }
 
+  @available(iOS 17.0, *)
   func textView(_ textView: UITextView, menuConfigurationFor textItem: UITextItem, defaultMenu: UIMenu)
     -> UITextItem.MenuConfiguration?
   {
@@ -481,6 +483,19 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
       return actions.isEmpty ? nil : .init(menu: UIMenu(children: actions))
     }
     return .init(menu: defaultMenu)
+  }
+
+  @available(iOS, deprecated: 17.0)
+  func textView(
+    _ textView: UITextView, shouldInteractWith URL: URL, in characterRange: NSRange,
+    interaction: UITextItemInteraction
+  ) -> Bool {
+    guard ReplyTextView.opens(URL) else { return false }
+    if interaction == .invokeDefaultAction, let openURL {
+      openURL(URL)
+      return false
+    }
+    return !LocalFileLink.isLocalURL(URL)
   }
 }
 

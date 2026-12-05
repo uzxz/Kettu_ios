@@ -301,7 +301,9 @@ final class DeviceKeyboardField: UITextField, UITextFieldDelegate {
     smartQuotesType = .no
     smartDashesType = .no
     smartInsertDeleteType = .no
-    inlinePredictionType = .no
+    if #available(iOS 17.0, *) {
+      inlinePredictionType = .no
+    }
     tintColor = .clear
     textColor = .clear
     delegate = self

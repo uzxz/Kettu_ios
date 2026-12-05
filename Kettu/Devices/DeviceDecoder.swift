@@ -14,7 +14,7 @@ nonisolated final class DeviceDecoder: @unchecked Sendable {
   }
 
   let layer: AVSampleBufferDisplayLayer
-  private let renderer: AVSampleBufferVideoRenderer
+  private let rendererBox: AnyObject?
   private let queue = DispatchQueue(label: "sh.kettu.device-decoder", qos: .userInteractive)
   /// 独立的低优录屏串行队列，避免视频编码写入阻塞实时解码与上屏渲染。
   private let recordQueue = DispatchQueue(label: "sh.kettu.device-recorder", qos: .utility)
@@ -28,7 +28,11 @@ nonisolated final class DeviceDecoder: @unchecked Sendable {
   @MainActor init() {
     layer = AVSampleBufferDisplayLayer()
     layer.videoGravity = .resizeAspect
-    renderer = layer.sampleBufferRenderer
+    if #available(iOS 17.0, *) {
+      rendererBox = layer.sampleBufferRenderer
+    } else {
+      rendererBox = nil
+    }
   }
 
   deinit {
@@ -149,8 +153,13 @@ nonisolated final class DeviceDecoder: @unchecked Sendable {
     else { return nil }
     sample.sampleAttachments[0][.displayImmediately] = true
     // The renderer fails while the app is in the background, and takes frames again once flushed.
-    if renderer.status == .failed { renderer.flush() }
-    renderer.enqueue(sample)
+    if #available(iOS 17.0, *), let renderer = rendererBox as? AVSampleBufferVideoRenderer {
+      if renderer.status == .failed { renderer.flush() }
+      renderer.enqueue(sample)
+    } else {
+      if layer.status == .failed { layer.flush() }
+      layer.enqueue(sample)
+    }
     // 异步将帧交给低优录屏队列，不拖慢解码主链路。
     let frame = FrameBox(image: image)
     recordQueue.async { [self] in recorder?.append(frame.image) }

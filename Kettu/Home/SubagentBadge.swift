@@ -136,7 +136,7 @@ struct SubagentList: View {
       if agent.working {
         details[agent.id]?.tools.map { Text("^[\($0) tool](inflect: true)") }
       } else if agent.endedInError {
-        Text("Failed").foregroundStyle(Palette.dangerStrong)
+        Text("Failed").foregroundColor(Palette.dangerStrong)
       } else {
         Text("Done")
       }

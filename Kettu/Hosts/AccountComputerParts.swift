@@ -23,7 +23,7 @@ extension AccountComputer {
     case .connect:
       return Text(verbatim: [String(localized: "Online"), info.system].compactMap { $0 }.joined(separator: " · "))
     case .added:
-      return waiting ? Text("Waiting for you").foregroundStyle(Palette.att) : Text("Added")
+      return waiting ? Text("Waiting for you").foregroundColor(Palette.att) : Text("Added")
     case .remoteOff:
       return Text("Remote access is off")
     case .offline(let seen?):
@@ -310,9 +310,9 @@ private struct GroupMemberRow: View {
     case .connecting: Text("Connecting…")
     // Before it is matched, its row shows its code instead.
     case .compare: Text("Waiting to be added there or on another of your devices")
-    case .added: Text("Added").foregroundStyle(Palette.success)
+    case .added: Text("Added").foregroundColor(Palette.success)
     case .failed(let failure):
-      AccountPairingAlert(name: member.host.name, failure: failure).title.foregroundStyle(Palette.danger)
+      AccountPairingAlert(name: member.host.name, failure: failure).title.foregroundColor(Palette.danger)
     }
   }
 }

@@ -262,7 +262,7 @@ struct HostsView: View {
     NavigationLink(value: AppRoute.host(host.id)) {
       ComputerRow(host: host)
     }
-    .navigationLinkIndicatorVisibility(.hidden)
+    .kettuNavigationLinkIndicatorVisibility(.hidden)
     .followsLoad(host)
   }
 }
@@ -358,7 +358,7 @@ private struct ComputerRow: View {
     var parts: [Text] = []
     if counts.running > 0 { parts.append(Text("\(Self.figure(counts.running)) running")) }
     if counts.needs > 0 {
-      parts.append(Text("\(counts.needs) needs you").fontWeight(.medium).foregroundStyle(Palette.att))
+      parts.append(Text("\(counts.needs) needs you").fontWeight(.medium).foregroundColor(Palette.att))
     }
     let projects = Self.figure(host.projects.count)
     parts.append(host.projects.count == 1 ? Text("\(projects) project") : Text("\(projects) projects"))
@@ -366,7 +366,7 @@ private struct ComputerRow: View {
   }
 
   private static func figure(_ count: Int) -> Text {
-    Text(count, format: .number).fontWeight(.medium).foregroundStyle(Palette.ink)
+    Text(count, format: .number).fontWeight(.medium).foregroundColor(Palette.ink)
   }
 }
 
@@ -381,7 +381,7 @@ extension HostModel {
 
   /// "Online" in green, "Offline", or what the connection is doing.
   var stateText: Text {
-    if state.isConnected { return Text("Online").foregroundStyle(Palette.online) }
+    if state.isConnected { return Text("Online").foregroundColor(Palette.online) }
     if isConnecting || closing != nil { return Text(verbatim: statusLabel) }
     return Text("Offline")
   }

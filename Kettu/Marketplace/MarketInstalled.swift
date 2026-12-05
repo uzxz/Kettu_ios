@@ -125,7 +125,7 @@ struct InstalledList: View {
         }
       }
     }
-    .navigationLinkIndicatorVisibility(.hidden)
+    .kettuNavigationLinkIndicatorVisibility(.hidden)
     .marketRowInsets(tight: true)
   }
 
@@ -224,7 +224,7 @@ struct InstalledList: View {
         }
       }
     }
-    .navigationLinkIndicatorVisibility(.hidden)
+    .kettuNavigationLinkIndicatorVisibility(.hidden)
     .marketRowInsets(tight: true)
   }
 
@@ -280,7 +280,7 @@ struct InstalledList: View {
         }
       }
     }
-    .navigationLinkIndicatorVisibility(.hidden)
+    .kettuNavigationLinkIndicatorVisibility(.hidden)
     .marketRowInsets(tight: true)
   }
 

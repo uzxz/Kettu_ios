@@ -506,9 +506,10 @@ struct TickBox: View {
 
   var body: some View {
     let filled = on || partly
-    RoundedRectangle(cornerRadius: 6, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+    shape
       .fill(filled ? Palette.control : .clear)
-      .strokeBorder(filled ? .clear : Palette.lineStrong, lineWidth: 1.5)
+      .overlay(shape.strokeBorder(filled ? .clear : Palette.lineStrong, lineWidth: 1.5))
       .frame(width: 20, height: 20)
       .overlay {
         if on {
@@ -668,7 +669,7 @@ private struct BranchPullRequest: View {
     let checks = pr.checks
     var parts: [Text] = [Text("\(Text(verbatim: "\(checks.passed)/\(checks.total)").bold()) passed")]
     if checks.failed > 0 {
-      parts.append(Text("\(Text(checks.failed, format: .number).bold()) failed").foregroundStyle(Palette.danger))
+      parts.append(Text("\(Text(checks.failed, format: .number).bold()) failed").foregroundColor(Palette.danger))
     }
     if checks.pending > 0 { parts.append(Text("\(Text(checks.pending, format: .number).bold()) running")) }
     return parts.dropFirst().reduce(parts[0]) { Text("\($0) \u{00B7} \($1)") }.lineLimit(1)
