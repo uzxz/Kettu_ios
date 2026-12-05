@@ -51,7 +51,7 @@ struct PlanLimitsView: View {
   var body: some View {
     content
       .widgetURL(accounts.first.flatMap { LimitCardModel.usageURL($0.account.hostId) })
-      .containerBackground(for: .widget) { background }
+      .widgetCardBackground(family: family) { background }
   }
 
   @ViewBuilder private var content: some View {
@@ -1250,9 +1250,14 @@ private struct InlineLimit: View {
   }
 }
 
-#Preview(as: .systemMedium) {
-  PlanLimitsWidget()
-} timeline: {
-  UsageEntry(date: .now, snapshot: .sample(now: .now))
-  UsageEntry(date: .now, snapshot: UsageSnapshot())
-}
+#if DEBUG
+  struct PlanLimitsWidget_Previews: PreviewProvider {
+    static var previews: some View {
+      Group {
+        PlanLimitsView(entry: UsageEntry(date: .now, snapshot: .sample(now: .now)))
+        PlanLimitsView(entry: UsageEntry(date: .now, snapshot: UsageSnapshot()))
+      }
+      .previewContext(WidgetPreviewContext(family: .systemMedium))
+    }
+  }
+#endif

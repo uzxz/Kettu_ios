@@ -40,6 +40,7 @@ nonisolated enum LimitMediumStyle: String, AppEnum, Sendable {
 }
 
 /// 供会话与总控小组件按单台电脑筛选的主机实体；未选时显示全部电脑。
+@available(iOS 17.0, *)
 struct SessionHostFilter: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Computer"
   static let defaultQuery = SessionHostQuery()
@@ -50,6 +51,7 @@ struct SessionHostFilter: AppEntity {
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
 }
 
+@available(iOS 17.0, *)
 struct SessionHostQuery: EntityQuery {
   func entities(for identifiers: [SessionHostFilter.ID]) async throws -> [SessionHostFilter] {
     try await suggestedEntities().filter { identifiers.contains($0.id) }
@@ -65,19 +67,31 @@ struct SessionHostQuery: EntityQuery {
 /// Screen, or the account the user picks for it. The numbers are what the app last read; the
 /// widget never reaches a host.
 struct PlanLimitsWidget: Widget {
-  var body: some WidgetConfiguration {
-    AppIntentConfiguration(kind: "plan-limits", intent: PlanLimitsIntent.self, provider: UsageProvider()) { entry in
-      PlanLimitsView(entry: entry)
+  private func makeWidgetConfiguration() -> some WidgetConfiguration {
+    if #available(iOS 17.0, *) {
+      return AppIntentConfiguration(kind: "plan-limits", intent: PlanLimitsIntent.self, provider: UsageProvider()) {
+        entry in
+        PlanLimitsView(entry: entry)
+      }
+    } else {
+      return StaticConfiguration(kind: "plan-limits", provider: StaticUsageProvider()) { entry in
+        PlanLimitsView(entry: entry)
+      }
     }
-    .configurationDisplayName("Plan limits")
-    .description("How much of each agent's plan limit is used, and when it resets.")
-    .supportedFamilies([
-      .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline,
-    ])
+  }
+
+  var body: some WidgetConfiguration {
+    makeWidgetConfiguration()
+      .configurationDisplayName("Plan limits")
+      .description("How much of each agent's plan limit is used, and when it resets.")
+      .supportedFamilies([
+        .systemSmall, .systemMedium, .systemLarge, .accessoryRectangular, .accessoryCircular, .accessoryInline,
+      ])
   }
 }
 
 /// Account, quota window, metric mode, and Medium layout chosen for the Plan Limits widget.
+@available(iOS 17.0, *)
 struct PlanLimitsIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "Plan limits"
   static let description = IntentDescription("Pick the account, quota window, display mode, and layout style.")
@@ -91,6 +105,7 @@ struct PlanLimitsIntent: WidgetConfigurationIntent {
 }
 
 /// One selectable quota window (or model-pool window) for the Plan Limits widget.
+@available(iOS 17.0, *)
 struct LimitWindowChoice: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Window"
   static let defaultQuery = LimitWindowQuery()
@@ -126,6 +141,7 @@ struct LimitWindowChoice: AppEntity {
 }
 
 /// Fallback entity query that reconstructs saved window choices from their canonical ids.
+@available(iOS 17.0, *)
 struct LimitWindowQuery: EntityQuery {
   func entities(for identifiers: [LimitWindowChoice.ID]) async throws -> [LimitWindowChoice] {
     identifiers.compactMap { WidgetWindowSelection(id: $0).map(LimitWindowChoice.init) }
@@ -140,6 +156,7 @@ struct LimitWindowQuery: EntityQuery {
 /// `account`. Plan-wide accounts (Claude, Codex) offer Dual rings / 5-hour / Weekly; multi-pool
 /// accounts (Antigravity) offer each model pool's own Dual rings / 5-hour / Weekly so rings never
 /// mix pools.
+@available(iOS 17.0, *)
 struct LimitWindowOptionsProvider: DynamicOptionsProvider {
   @IntentParameterDependency<PlanLimitsIntent>(\.$account)
   var intent
@@ -158,6 +175,7 @@ struct LimitWindowOptionsProvider: DynamicOptionsProvider {
 }
 
 /// An account as the widget's settings list it, from the app's snapshot.
+@available(iOS 17.0, *)
 struct LimitAccount: AppEntity {
   static let typeDisplayRepresentation: TypeDisplayRepresentation = "Account"
   static let defaultQuery = LimitAccountQuery()
@@ -174,6 +192,7 @@ struct LimitAccount: AppEntity {
   }
 }
 
+@available(iOS 17.0, *)
 struct LimitAccountQuery: EntityQuery {
   func entities(for identifiers: [LimitAccount.ID]) async throws -> [LimitAccount] {
     try await suggestedEntities().filter { identifiers.contains($0.id) }
@@ -200,6 +219,7 @@ nonisolated struct UsageEntry: TimelineEntry {
 
 /// The app's snapshot, again at each time a limit shown resets, so a reset limit stops showing
 /// the old number. The app asks for a new timeline whenever it writes one.
+@available(iOS 17.0, *)
 nonisolated struct UsageProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> UsageEntry {
     UsageEntry(date: .now, snapshot: .sample(now: .now))
@@ -231,6 +251,36 @@ nonisolated struct UsageProvider: AppIntentTimelineProvider {
         metric: metric, mediumStyle: mediumStyle)
     }
     return Timeline(entries: entries, policy: .never)
+  }
+
+  private func read() -> UsageSnapshot {
+    AppGroup.container.flatMap { AppGroupFile.usage(in: $0).read() } ?? UsageSnapshot()
+  }
+}
+
+/// iOS 16 fallback timeline provider for `PlanLimitsWidget` when `AppIntentConfiguration` is unavailable.
+nonisolated struct StaticUsageProvider: TimelineProvider {
+  func placeholder(in context: Context) -> UsageEntry {
+    UsageEntry(date: .now, snapshot: .sample(now: .now))
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (UsageEntry) -> Void) {
+    let snapshot = context.isPreview ? .sample(now: .now) : read()
+    completion(UsageEntry(date: .now, snapshot: snapshot))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<UsageEntry>) -> Void) {
+    let now = Date.now
+    let snapshot = read()
+    let resets = snapshot.leading(nil, now: now).prefix(PlanLimitsView.mostShown)
+      .flatMap(\.allLimits)
+      .compactMap(\.resetsAt)
+      .map { Date(timeIntervalSince1970: $0 / 1000) }
+      .filter { $0 > now }
+    let entries = ([now] + Set(resets).sorted()).map {
+      UsageEntry(date: $0, snapshot: snapshot)
+    }
+    completion(Timeline(entries: entries, policy: .never))
   }
 
   private func read() -> UsageSnapshot {

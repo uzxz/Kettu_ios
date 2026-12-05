@@ -9,19 +9,31 @@ import WidgetKit
 /// - Large：桌面工作台（含 + New 深链，分 Needs you / Running 两区展示并支持焦点卡内快捷审批）
 /// - Lock Screen：270° 统一外弧圆形计数、带 Agent 图标与 Plan 进度条的矩形卡、单行状态文本
 struct SessionsWidget: Widget {
-  var body: some WidgetConfiguration {
-    AppIntentConfiguration(kind: "sessions", intent: SessionsWidgetIntent.self, provider: SessionsProvider()) { entry in
-      SessionsView(entry: entry)
+  private func makeWidgetConfiguration() -> some WidgetConfiguration {
+    if #available(iOS 17.0, *) {
+      return AppIntentConfiguration(kind: "sessions", intent: SessionsWidgetIntent.self, provider: SessionsProvider()) {
+        entry in
+        SessionsView(entry: entry)
+      }
+    } else {
+      return StaticConfiguration(kind: "sessions", provider: StaticSessionsProvider()) { entry in
+        SessionsView(entry: entry)
+      }
     }
-    .configurationDisplayName("Sessions")
-    .description("What needs you and what runs on your computers.")
-    .supportedFamilies([
-      .systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline,
-    ])
+  }
+
+  var body: some WidgetConfiguration {
+    makeWidgetConfiguration()
+      .configurationDisplayName("Sessions")
+      .description("What needs you and what runs on your computers.")
+      .supportedFamilies([
+        .systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline,
+      ])
   }
 }
 
 /// 会话小组件配置：可固定显示某台电脑的会话，留空则汇总全部电脑。
+@available(iOS 17.0, *)
 struct SessionsWidgetIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "Sessions"
   static let description = IntentDescription("Show all computers or pick a specific computer.")
@@ -41,6 +53,7 @@ nonisolated struct SessionsEntry: TimelineEntry {
 }
 
 /// 每分钟更新一次时间线以保持相对时间准确，主 App 写入新快照时立即刷新。
+@available(iOS 17.0, *)
 nonisolated struct SessionsProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> SessionsEntry {
     SessionsEntry(date: .now, snapshot: .sample(now: .now))
@@ -74,6 +87,39 @@ nonisolated struct SessionsProvider: AppIntentTimelineProvider {
   }
 }
 
+/// iOS 16 fallback timeline provider for `SessionsWidget` when `AppIntentConfiguration` is unavailable.
+nonisolated struct StaticSessionsProvider: TimelineProvider {
+  func placeholder(in context: Context) -> SessionsEntry {
+    SessionsEntry(date: .now, snapshot: .sample(now: .now))
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (SessionsEntry) -> Void) {
+    if context.isPreview {
+      completion(SessionsEntry(date: .now, snapshot: .sample(now: .now)))
+      return
+    }
+    completion(read(at: .now))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<SessionsEntry>) -> Void) {
+    let now = Date.now
+    let first = read(at: now)
+    let entries = (0..<60).map { minute in
+      SessionsEntry(
+        date: now.addingTimeInterval(Double(minute) * 60),
+        snapshot: first.snapshot,
+        empty: first.empty,
+        filteredHostName: first.filteredHostName)
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
+  }
+
+  private func read(at date: Date) -> SessionsEntry {
+    let raw = AppGroup.container.flatMap { AppGroupFile.sessions(in: $0).read() }
+    return SessionsEntry(date: date, snapshot: raw ?? SessionsSnapshot(), empty: raw == nil, filteredHostName: nil)
+  }
+}
+
 struct SessionsView: View {
   let entry: SessionsEntry
   @Environment(\.widgetFamily) private var family
@@ -83,7 +129,7 @@ struct SessionsView: View {
 
   var body: some View {
     content
-      .containerBackground(for: .widget) { background }
+      .widgetCardBackground(family: family) { background }
   }
 
   @ViewBuilder private var content: some View {
@@ -675,28 +721,43 @@ struct SessionsActionRowCard: View {
       }
 
       // 按钮放在 Link 之外作为独立兄弟视图，防止 WidgetKit 点击冲突。
-      HStack(spacing: 6) {
-        if notice.deny != nil {
-          Button(intent: DenyRequestIntent(notice)) {
-            Text("Deny")
+      if #available(iOS 17.0, *) {
+        HStack(spacing: 6) {
+          if notice.deny != nil {
+            Button(intent: DenyRequestIntent(notice)) {
+              Text("Deny")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Palette.ink2)
+                .padding(.horizontal, 12)
+                .padding(.vertical, compact ? 4.5 : 5)
+                .background(
+                  accented ? Color.primary.opacity(0.10) : Palette.card,
+                  in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                )
+                .overlay(
+                  RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Palette.line, lineWidth: 0.5)
+                )
+            }
+            .buttonStyle(.plain)
+          }
+
+          Button(intent: AllowRequestIntent(notice)) {
+            Text("Allow once")
               .font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(Palette.ink2)
-              .padding(.horizontal, 12)
+              .foregroundStyle(accented ? Palette.ink : .white)
+              .frame(maxWidth: .infinity)
               .padding(.vertical, compact ? 4.5 : 5)
               .background(
-                accented ? Color.primary.opacity(0.10) : Palette.card,
+                accented ? Color.primary.opacity(0.22) : Palette.fox,
                 in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-              )
-              .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                  .strokeBorder(Palette.line, lineWidth: 0.5)
               )
           }
           .buttonStyle(.plain)
         }
-
-        Button(intent: AllowRequestIntent(notice)) {
-          Text("Allow once")
+      } else {
+        Link(destination: row.url) {
+          Text("Open in Kettu")
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(accented ? Palette.ink : .white)
             .frame(maxWidth: .infinity)
@@ -706,7 +767,6 @@ struct SessionsActionRowCard: View {
               in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
         }
-        .buttonStyle(.plain)
       }
     }
     .padding(.horizontal, 9)
@@ -1179,9 +1239,14 @@ enum RelativeShort {
   }
 }
 
-#Preview(as: .systemLarge) {
-  SessionsWidget()
-} timeline: {
-  SessionsEntry(date: .now, snapshot: .sample(now: .now))
-  SessionsEntry(date: .now, snapshot: SessionsSnapshot())
-}
+#if DEBUG
+  struct SessionsWidget_Previews: PreviewProvider {
+    static var previews: some View {
+      Group {
+        SessionsView(entry: SessionsEntry(date: .now, snapshot: .sample(now: .now)))
+        SessionsView(entry: SessionsEntry(date: .now, snapshot: SessionsSnapshot()))
+      }
+      .previewContext(WidgetPreviewContext(family: .systemLarge))
+    }
+  }
+#endif

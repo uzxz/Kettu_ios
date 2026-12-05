@@ -72,18 +72,22 @@ final class LiveActivities {
   func start(changed: @escaping () -> Void, onActivityUpdate: @escaping () -> Void = {}) {
     self.changed = changed
     self.onActivityUpdate = onActivityUpdate
-    if let token = Waiting.pushToStartToken {
-      startToken = PushTarget.hex(token)
+    if #available(iOS 17.2, *) {
+      if let token = Waiting.pushToStartToken {
+        startToken = PushTarget.hex(token)
+      }
     }
     for activity in Waiting.activities { follow(activity) }
     cleanupInvalidNow()
-    Task { [weak self] in
-      for await token in Waiting.pushToStartTokenUpdates {
-        guard let self else { return }
-        let hex = PushTarget.hex(token)
-        guard hex != self.startToken else { continue }
-        self.startToken = hex
-        self.changed()
+    if #available(iOS 17.2, *) {
+      Task { [weak self] in
+        for await token in Waiting.pushToStartTokenUpdates {
+          guard let self else { return }
+          let hex = PushTarget.hex(token)
+          guard hex != self.startToken else { continue }
+          self.startToken = hex
+          self.changed()
+        }
       }
     }
     Task { [weak self] in

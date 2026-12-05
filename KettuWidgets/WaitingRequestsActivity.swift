@@ -389,17 +389,19 @@ private struct ActivityCard: View {
       .lineLimit(2)
       .padding(.top, 8)
     HStack(spacing: 8) {
-      Button(intent: DismissActivityIntent()) {
-        HStack(spacing: 5) {
-          Image(icon: .close).font(.system(size: 13))
-          Text("Dismiss")
+      if #available(iOS 17.0, *) {
+        Button(intent: DismissActivityIntent()) {
+          HStack(spacing: 5) {
+            Image(icon: .close).font(.system(size: 13))
+            Text("Dismiss")
+          }
+          .font(.system(size: 13.5, weight: .medium))
+          .foregroundStyle(LiveInk.secondary)
+          .frame(maxWidth: .infinity, minHeight: 34)
+          .background(LiveInk.well, in: Capsule())
         }
-        .font(.system(size: 13.5, weight: .medium))
-        .foregroundStyle(LiveInk.secondary)
-        .frame(maxWidth: .infinity, minHeight: 34)
-        .background(LiveInk.well, in: Capsule())
+        .buttonStyle(.plain)
       }
-      .buttonStyle(.plain)
 
       HStack(spacing: 5) {
         Image(icon: .external).font(.system(size: 13))
@@ -489,9 +491,15 @@ private struct ActivityCard: View {
           .lineLimit(1)
         Spacer(minLength: 8)
         if let since = shown.shown.facts.since {
-          Text(
-            "Waiting \(Text(.currentDate, format: .offset(to: since, allowedFields: [.hour, .minute], maxFieldCount: 1, sign: .never)))"
-          )
+          Group {
+            if #available(iOS 18.0, *) {
+              Text(
+                "Waiting \(Text(.currentDate, format: .offset(to: since, allowedFields: [.hour, .minute], maxFieldCount: 1, sign: .never)))"
+              )
+            } else {
+              Text("Waiting \(since, style: .relative)")
+            }
+          }
           .font(.system(size: 12.5, weight: .medium))
           .monospacedDigit()
           .foregroundStyle(LiveInk.tertiary)
@@ -1092,17 +1100,19 @@ private struct IslandExpandedBottom: View {
           .foregroundStyle(LiveInk.secondary)
           .lineLimit(2)
         HStack(spacing: 8) {
-          Button(intent: DismissActivityIntent()) {
-            HStack(spacing: 5) {
-              Image(icon: .close).font(.system(size: 13))
-              Text("Dismiss")
+          if #available(iOS 17.0, *) {
+            Button(intent: DismissActivityIntent()) {
+              HStack(spacing: 5) {
+                Image(icon: .close).font(.system(size: 13))
+                Text("Dismiss")
+              }
+              .font(.system(size: 13, weight: .medium))
+              .foregroundStyle(LiveInk.secondary)
+              .frame(maxWidth: .infinity, minHeight: 33)
+              .background(LiveInk.well, in: Capsule())
             }
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(LiveInk.secondary)
-            .frame(maxWidth: .infinity, minHeight: 33)
-            .background(LiveInk.well, in: Capsule())
+            .buttonStyle(.plain)
           }
-          .buttonStyle(.plain)
 
           HStack(spacing: 5) {
             Image(icon: .external).font(.system(size: 13))
@@ -1404,16 +1414,18 @@ private struct DismissPillButton: View {
   let dismissKey: String?
 
   var body: some View {
-    Button(intent: DismissActivityIntent(dismissKey: dismissKey)) {
-      Text(verbatim: title)
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(LiveInk.secondary)
-        .padding(.horizontal, 9)
-        .frame(minHeight: 24)
-        .background(LiveInk.well, in: Capsule())
+    if #available(iOS 17.0, *) {
+      Button(intent: DismissActivityIntent(dismissKey: dismissKey)) {
+        Text(verbatim: title)
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(LiveInk.secondary)
+          .padding(.horizontal, 9)
+          .frame(minHeight: 24)
+          .background(LiveInk.well, in: Capsule())
+      }
+      .buttonStyle(.plain)
+      .fixedSize(horizontal: true, vertical: false)
     }
-    .buttonStyle(.plain)
-    .fixedSize(horizontal: true, vertical: false)
   }
 }
 
@@ -1441,7 +1453,7 @@ private struct FaceIDLockedButtons: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      if let answer, answer.deny != nil {
+      if #available(iOS 17.0, *), let answer, answer.deny != nil {
         Button(intent: DenyRequestIntent(answer)) {
           HStack(spacing: 5) {
             Image(icon: .close).font(.system(size: 14.5)).foregroundStyle(LiveInk.danger)
@@ -1741,30 +1753,34 @@ private struct AnswerButtons: View {
   let height: CGFloat
 
   var body: some View {
-    HStack(spacing: 8) {
-      if answer.deny != nil {
-        Button(intent: DenyRequestIntent(answer)) {
-          HStack(spacing: 5) {
-            Image(icon: .close).font(.system(size: 15)).foregroundStyle(LiveInk.danger)
-            Text("Deny")
+    if #available(iOS 17.0, *) {
+      HStack(spacing: 8) {
+        if answer.deny != nil {
+          Button(intent: DenyRequestIntent(answer)) {
+            HStack(spacing: 5) {
+              Image(icon: .close).font(.system(size: 15)).foregroundStyle(LiveInk.danger)
+              Text("Deny")
+            }
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(LiveInk.surface, in: Capsule())
           }
+          .buttonStyle(.plain)
+        }
+        Button(intent: AllowRequestIntent(answer)) {
+          HStack(spacing: 5) {
+            Image(icon: .check).font(.system(size: 15))
+            Text("Allow once")
+          }
+          .foregroundStyle(LiveInk.primaryText)
           .frame(maxWidth: .infinity, minHeight: height)
-          .background(LiveInk.surface, in: Capsule())
+          .background(LiveInk.primaryFill, in: Capsule())
         }
         .buttonStyle(.plain)
       }
-      Button(intent: AllowRequestIntent(answer)) {
-        HStack(spacing: 5) {
-          Image(icon: .check).font(.system(size: 15))
-          Text("Allow once")
-        }
-        .foregroundStyle(LiveInk.primaryText)
-        .frame(maxWidth: .infinity, minHeight: height)
-        .background(LiveInk.primaryFill, in: Capsule())
-      }
-      .buttonStyle(.plain)
+      .font(.system(size: 14.5, weight: .medium))
+    } else {
+      OpenInAppBannerButton(height: height)
     }
-    .font(.system(size: 14.5, weight: .medium))
   }
 }
 
@@ -1842,22 +1858,26 @@ private struct QuickOptionsView: View {
 
   @ViewBuilder
   private func optionButton(_ item: LiveQuickOption, index: Int?, centered: Bool, height: CGFloat) -> some View {
-    if quick.target == .question {
-      Button(intent: AnswerQuestionOptionIntent(answer, optionId: item.id)) {
-        optionLabel(item, index: index, centered: centered, height: height)
+    if #available(iOS 17.0, *) {
+      if quick.target == .question {
+        Button(intent: AnswerQuestionOptionIntent(answer, optionId: item.id)) {
+          optionLabel(item, index: index, centered: centered, height: height)
+        }
+        .buttonStyle(.plain)
+      } else if item.style == .deny {
+        // Permission deny never requires unlocking the phone.
+        Button(intent: DenyPermissionOptionIntent(answer, optionId: item.id)) {
+          optionLabel(item, index: index, centered: centered, height: height)
+        }
+        .buttonStyle(.plain)
+      } else {
+        Button(intent: AnswerPermissionOptionIntent(answer, optionId: item.id, allows: true)) {
+          optionLabel(item, index: index, centered: centered, height: height)
+        }
+        .buttonStyle(.plain)
       }
-      .buttonStyle(.plain)
-    } else if item.style == .deny {
-      // Permission deny never requires unlocking the phone.
-      Button(intent: DenyPermissionOptionIntent(answer, optionId: item.id)) {
-        optionLabel(item, index: index, centered: centered, height: height)
-      }
-      .buttonStyle(.plain)
     } else {
-      Button(intent: AnswerPermissionOptionIntent(answer, optionId: item.id, allows: true)) {
-        optionLabel(item, index: index, centered: centered, height: height)
-      }
-      .buttonStyle(.plain)
+      optionLabel(item, index: index, centered: centered, height: height)
     }
   }
 

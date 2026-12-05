@@ -50,6 +50,7 @@ enum LiveAnswers {
 }
 
 /// Allow once, from the Live Activity; iOS unlocks the phone for it first.
+@available(iOS 17.0, *)
 struct AllowRequestIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Allow once"
   static let isDiscoverable = false
@@ -70,6 +71,7 @@ struct AllowRequestIntent: LiveActivityIntent {
 }
 
 /// Deny, from the Live Activity, without unlocking the phone.
+@available(iOS 17.0, *)
 struct DenyRequestIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Deny"
   static let isDiscoverable = false
@@ -89,6 +91,7 @@ struct DenyRequestIntent: LiveActivityIntent {
 }
 
 /// Submits a single-select question option from the Live Activity or Lock Screen without opening the app.
+@available(iOS 17.0, *)
 struct AnswerQuestionOptionIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Answer question"
   static let isDiscoverable = false
@@ -111,6 +114,7 @@ struct AnswerQuestionOptionIntent: LiveActivityIntent {
 }
 
 /// Submits an allowing permission option (Allow once / Always allow); requires unlocking the phone.
+@available(iOS 17.0, *)
 struct AnswerPermissionOptionIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Answer permission"
   static let isDiscoverable = false
@@ -135,6 +139,7 @@ struct AnswerPermissionOptionIntent: LiveActivityIntent {
 }
 
 /// Submits a denying permission option from 3-way quick options without requiring phone unlock.
+@available(iOS 17.0, *)
 struct DenyPermissionOptionIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Deny permission"
   static let isDiscoverable = false
@@ -157,6 +162,7 @@ struct DenyPermissionOptionIntent: LiveActivityIntent {
 
 /// Immediately dismisses the current Live Activity (used on error, ended, limit, and sync-paused states)
 /// without unlocking the phone.
+@available(iOS 17.0, *)
 struct DismissActivityIntent: LiveActivityIntent {
   static let title: LocalizedStringResource = "Dismiss Live Activity"
   static let isDiscoverable = false

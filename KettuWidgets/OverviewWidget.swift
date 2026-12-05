@@ -8,17 +8,29 @@ import WidgetKit
 /// - Medium（4×2）：顶栏状态与 + New + 焦点会话行（支持安全一键允许）+ 底部 3 账号超紧凑额度条
 /// - Large（4×4）：全能主屏指挥舱（上 2 条高优会话 + 下 3 账号横条仪表盘 + 底栏主机在线与今日完成）
 struct OverviewWidget: Widget {
-  var body: some WidgetConfiguration {
-    AppIntentConfiguration(kind: "overview", intent: OverviewWidgetIntent.self, provider: OverviewProvider()) { entry in
-      OverviewWidgetView(entry: entry)
+  private func makeWidgetConfiguration() -> some WidgetConfiguration {
+    if #available(iOS 17.0, *) {
+      return AppIntentConfiguration(kind: "overview", intent: OverviewWidgetIntent.self, provider: OverviewProvider()) {
+        entry in
+        OverviewWidgetView(entry: entry)
+      }
+    } else {
+      return StaticConfiguration(kind: "overview", provider: StaticOverviewProvider()) { entry in
+        OverviewWidgetView(entry: entry)
+      }
     }
-    .configurationDisplayName("Overview")
-    .description("Live sessions and plan limits together on one card.")
-    .supportedFamilies([.systemMedium, .systemLarge])
+  }
+
+  var body: some WidgetConfiguration {
+    makeWidgetConfiguration()
+      .configurationDisplayName("Overview")
+      .description("Live sessions and plan limits together on one card.")
+      .supportedFamilies([.systemMedium, .systemLarge])
   }
 }
 
 /// 综合总控小组件配置：支持按单台电脑筛选会话，并自由切换额度已用/剩余口径。
+@available(iOS 17.0, *)
 struct OverviewWidgetIntent: WidgetConfigurationIntent {
   static let title: LocalizedStringResource = "Overview"
   static let description = IntentDescription("Pick a computer filter and how plan limits are displayed.")
@@ -38,6 +50,7 @@ nonisolated struct OverviewEntry: TimelineEntry {
   var metric: LimitMetricMode = .used
 }
 
+@available(iOS 17.0, *)
 nonisolated struct OverviewProvider: AppIntentTimelineProvider {
   func placeholder(in context: Context) -> OverviewEntry {
     OverviewEntry(date: .now, sessions: .sample(now: .now), usage: .sample(now: .now))
@@ -80,6 +93,48 @@ nonisolated struct OverviewProvider: AppIntentTimelineProvider {
   }
 }
 
+/// iOS 16 fallback timeline provider for `OverviewWidget` when `AppIntentConfiguration` is unavailable.
+nonisolated struct StaticOverviewProvider: TimelineProvider {
+  func placeholder(in context: Context) -> OverviewEntry {
+    OverviewEntry(date: .now, sessions: .sample(now: .now), usage: .sample(now: .now))
+  }
+
+  func getSnapshot(in context: Context, completion: @escaping (OverviewEntry) -> Void) {
+    if context.isPreview {
+      completion(OverviewEntry(date: .now, sessions: .sample(now: .now), usage: .sample(now: .now)))
+      return
+    }
+    completion(read(at: .now))
+  }
+
+  func getTimeline(in context: Context, completion: @escaping (Timeline<OverviewEntry>) -> Void) {
+    let now = Date.now
+    let first = read(at: now)
+    let entries = (0..<60).map { minute in
+      OverviewEntry(
+        date: now.addingTimeInterval(Double(minute) * 60),
+        sessions: first.sessions,
+        usage: first.usage,
+        sessionsEmpty: first.sessionsEmpty,
+        filteredHostName: first.filteredHostName,
+        metric: first.metric)
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
+  }
+
+  private func read(at date: Date) -> OverviewEntry {
+    let rawSessions = AppGroup.container.flatMap { AppGroupFile.sessions(in: $0).read() }
+    let usage = AppGroup.container.flatMap { AppGroupFile.usage(in: $0).read() } ?? UsageSnapshot()
+    return OverviewEntry(
+      date: date,
+      sessions: rawSessions ?? SessionsSnapshot(),
+      usage: usage,
+      sessionsEmpty: rawSessions == nil,
+      filteredHostName: nil,
+      metric: .used)
+  }
+}
+
 struct OverviewWidgetView: View {
   let entry: OverviewEntry
   @Environment(\.widgetFamily) private var family
@@ -99,7 +154,7 @@ struct OverviewWidgetView: View {
         MediumOverview(entry: entry, limitCards: limitCards, accented: accented)
       }
     }
-    .containerBackground(for: .widget) { Palette.card }
+    .widgetCardBackground(family: family) { Palette.card }
   }
 }
 
@@ -245,18 +300,32 @@ private struct OverviewFocusRow: View {
       }
 
       if let notice = row.inlineNotice {
-        Button(intent: AllowRequestIntent(notice)) {
-          Text("Allow")
-            .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(accented ? Palette.ink : .white)
-            .padding(.horizontal, 9)
-            .padding(.vertical, 5)
-            .background(
-              accented ? Color.primary.opacity(0.22) : Palette.fox,
-              in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-            )
+        if #available(iOS 17.0, *) {
+          Button(intent: AllowRequestIntent(notice)) {
+            Text("Allow")
+              .font(.system(size: 10.5, weight: .semibold))
+              .foregroundStyle(accented ? Palette.ink : .white)
+              .padding(.horizontal, 9)
+              .padding(.vertical, 5)
+              .background(
+                accented ? Color.primary.opacity(0.22) : Palette.fox,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+              )
+          }
+          .buttonStyle(.plain)
+        } else {
+          Link(destination: row.url) {
+            Text("Open")
+              .font(.system(size: 10.5, weight: .semibold))
+              .foregroundStyle(accented ? Palette.ink : .white)
+              .padding(.horizontal, 9)
+              .padding(.vertical, 5)
+              .background(
+                accented ? Color.primary.opacity(0.22) : Palette.fox,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+              )
+          }
         }
-        .buttonStyle(.plain)
       }
     }
     .padding(.horizontal, 9)
@@ -458,8 +527,13 @@ private struct LargeOverview: View {
   }
 }
 
-#Preview(as: .systemMedium) {
-  OverviewWidget()
-} timeline: {
-  OverviewEntry(date: .now, sessions: .sample(now: .now), usage: .sample(now: .now))
-}
+#if DEBUG
+  struct OverviewWidget_Previews: PreviewProvider {
+    static var previews: some View {
+      OverviewWidgetView(
+        entry: OverviewEntry(date: .now, sessions: .sample(now: .now), usage: .sample(now: .now))
+      )
+      .previewContext(WidgetPreviewContext(family: .systemMedium))
+    }
+  }
+#endif
