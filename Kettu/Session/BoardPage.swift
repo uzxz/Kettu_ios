@@ -6,7 +6,7 @@ import SwiftUI
 /// waits says what it asks, with Review; a running command has Stop.
 struct BoardPage: View {
   let session: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var details = SubSessionDetails()
   @State private var asks = PendingAsks()
@@ -17,58 +17,60 @@ struct BoardPage: View {
   private var tasks: [KettuKit.BackgroundTask] { session.session?.background ?? [] }
 
   var body: some View {
-    let agents = host.subagents(of: session.id)
-    let waiting = agents.filter(\.needsAnswer)
-    let running = agents.filter { !$0.needsAnswer && $0.isLive }
-    let ended = agents.filter { !$0.needsAnswer && !$0.isLive }.sorted { $0.updatedAt > $1.updatedAt }
-    let live = tasks.filter { $0.status == .running }.sorted { $0.startedAt > $1.startedAt }
-    let done = tasks.filter { $0.status != .running }.sorted { ($0.endedAt ?? 0) > ($1.endedAt ?? 0) }
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        if agents.isEmpty && tasks.isEmpty && artifacts.isEmpty {
-          PanelEmpty(
-            icon: .taskDaily, title: Text("Nothing on the board"),
-            detail: Text("Sub-agents, commands the agent leaves running and the artifacts it writes show here.")
-          )
-        }
-        if !waiting.isEmpty || !running.isEmpty || !live.isEmpty {
-          section(Text("Now (board section)"), top: 12)
-          VStack(spacing: 0) {
-            ForEach(waiting) { agent in nowRow { waitingRow(agent) } }
-            ForEach(running) { agent in nowRow { runningRow(agent) } }
-            ForEach(live) { task in nowRow { commandRow(task) } }
+    WithPerceptionTracking {
+      let agents = host.subagents(of: session.id)
+      let waiting = agents.filter(\.needsAnswer)
+      let running = agents.filter { !$0.needsAnswer && $0.isLive }
+      let ended = agents.filter { !$0.needsAnswer && !$0.isLive }.sorted { $0.updatedAt > $1.updatedAt }
+      let live = tasks.filter { $0.status == .running }.sorted { $0.startedAt > $1.startedAt }
+      let done = tasks.filter { $0.status != .running }.sorted { ($0.endedAt ?? 0) > ($1.endedAt ?? 0) }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          if agents.isEmpty && tasks.isEmpty && artifacts.isEmpty {
+            PanelEmpty(
+              icon: .taskDaily, title: Text("Nothing on the board"),
+              detail: Text("Sub-agents, commands the agent leaves running and the artifacts it writes show here.")
+            )
           }
-          .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .raised(.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .padding(.horizontal, 16)
-        }
-        if !ended.isEmpty || !done.isEmpty {
-          section(Text("Earlier (board section)"), top: waiting.isEmpty && running.isEmpty && live.isEmpty ? 12 : 22)
-          if !ended.isEmpty {
-            groupHead(icon: .bot, Text("Sub-agents"), count: ended.count, failed: ended.count(where: \.endedInError))
-            ForEach(ended) { agent in endedAgentRow(agent) }
+          if !waiting.isEmpty || !running.isEmpty || !live.isEmpty {
+            section(Text("Now (board section)"), top: 12)
+            VStack(spacing: 0) {
+              ForEach(waiting) { agent in nowRow { waitingRow(agent) } }
+              ForEach(running) { agent in nowRow { runningRow(agent) } }
+              ForEach(live) { task in nowRow { commandRow(task) } }
+            }
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .raised(.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .padding(.horizontal, 16)
           }
-          if !done.isEmpty {
-            groupHead(icon: .terminal, Text("Commands"), count: done.count, failed: done.count { $0.status == .failed })
-              .padding(.top, ended.isEmpty ? 0 : 8)
-            ForEach(done) { task in endedCommandRow(task) }
+          if !ended.isEmpty || !done.isEmpty {
+            section(Text("Earlier (board section)"), top: waiting.isEmpty && running.isEmpty && live.isEmpty ? 12 : 22)
+            if !ended.isEmpty {
+              groupHead(icon: .bot, Text("Sub-agents"), count: ended.count, failed: ended.count(where: \.endedInError))
+              ForEach(ended) { agent in endedAgentRow(agent) }
+            }
+            if !done.isEmpty {
+              groupHead(icon: .terminal, Text("Commands"), count: done.count, failed: done.count { $0.status == .failed })
+                .padding(.top, ended.isEmpty ? 0 : 8)
+              ForEach(done) { task in endedCommandRow(task) }
+            }
+          }
+          if !artifacts.isEmpty {
+            section(Text("Artifacts"), top: 22)
+            ForEach(artifacts) { artifact in artifactRow(artifact) }
           }
         }
-        if !artifacts.isEmpty {
-          section(Text("Artifacts"), top: 22)
-          ForEach(artifacts) { artifact in artifactRow(artifact) }
-        }
+        .padding(.bottom, 24)
       }
-      .padding(.bottom, 24)
+      .panelPage(Text("Board"), subtitle: Self.summary(host, session: session))
+      .task(id: SubSessionDetails.key(host, running)) { await details.refresh(host, running) }
+      .task(id: asks.key(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })) {
+        await asks.refresh(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })
+      }
+      .task { await followArtifacts() }
+      .stopFailedAlert($failure)
     }
-    .panelPage(Text("Board"), subtitle: Self.summary(host, session: session))
-    .task(id: SubSessionDetails.key(host, running)) { await details.refresh(host, running) }
-    .task(id: asks.key(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })) {
-      await asks.refresh(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })
-    }
-    .task { await followArtifacts() }
-    .stopFailedAlert($failure)
   }
 
   /// "2 running · 1 needs you", under the title.
@@ -311,18 +313,20 @@ private struct StopTask: View {
   @State private var stopping = false
 
   var body: some View {
-    DangerStop {
-      stopping = true
-      Task {
-        defer { stopping = false }
-        do {
-          try await session.host.client.stopTask(session.id, taskId: task.id)
-        } catch {
-          failure = error.localizedDescription
+    WithPerceptionTracking {
+      DangerStop {
+        stopping = true
+        Task {
+          defer { stopping = false }
+          do {
+            try await session.host.client.stopTask(session.id, taskId: task.id)
+          } catch {
+            failure = error.localizedDescription
+          }
         }
       }
+      .disabled(stopping || !session.host.state.isConnected)
     }
-    .disabled(stopping || !session.host.state.isConnected)
   }
 }
 
@@ -341,26 +345,28 @@ struct BackgroundTaskPage: View {
   private var task: KettuKit.BackgroundTask? { session.session?.background?.first { $0.id == taskId } }
 
   var body: some View {
-    Group {
-      if let task {
-        content(task)
-      } else {
-        KettuContentUnavailableView("This command is gone", image: .terminal)
-      }
-    }
-    .task(id: task?.status == .running) {
-      repeat {
-        do {
-          let read = try await session.host.client.taskOutput(session.id, taskId: taskId)
-          output = read.output
-          truncated = read.truncated
-          error = nil
-        } catch {
-          self.error = error.localizedDescription
+    WithPerceptionTracking {
+      Group {
+        if let task {
+          content(task)
+        } else {
+          KettuContentUnavailableView("This command is gone", image: .terminal)
         }
-        guard task?.status == .running else { return }
-        try? await Task.sleep(for: .seconds(2))
-      } while !Task.isCancelled
+      }
+      .task(id: task?.status == .running) {
+        repeat {
+          do {
+            let read = try await session.host.client.taskOutput(session.id, taskId: taskId)
+            output = read.output
+            truncated = read.truncated
+            error = nil
+          } catch {
+            self.error = error.localizedDescription
+          }
+          guard task?.status == .running else { return }
+          try? await Task.sleep(for: .seconds(2))
+        } while !Task.isCancelled
+      }
     }
   }
 

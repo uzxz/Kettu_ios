@@ -14,21 +14,23 @@ struct TaskDeliverableRows: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    VStack(spacing: 0) {
-      ForEach(Array(deliverables.enumerated()), id: \.offset) { index, item in
-        row(item, first: index == 0)
-      }
-      if let branch {
-        TaskDeliveredRow(icon: .branch, color: Palette.iconInk, line: line(first: deliverables.isEmpty), block: block) {
-          Text(verbatim: branch).font(Typography.mono(block ? 14 : 15, relativeTo: .callout))
-        } end: {
-          EmptyView()
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        ForEach(Array(deliverables.enumerated()), id: \.offset) { index, item in
+          row(item, first: index == 0)
+        }
+        if let branch {
+          TaskDeliveredRow(icon: .branch, color: Palette.iconInk, line: line(first: deliverables.isEmpty), block: block) {
+            Text(verbatim: branch).font(Typography.mono(block ? 14 : 15, relativeTo: .callout))
+          } end: {
+            EmptyView()
+          }
         }
       }
-    }
-    .task(id: deliverables) {
-      for case .pullRequest(let url) in deliverables {
-        if let reference = URL(string: url).flatMap(GitHubReference.init(link:)) { host.references.read(reference) }
+      .task(id: deliverables) {
+        for case .pullRequest(let url) in deliverables {
+          if let reference = URL(string: url).flatMap(GitHubReference.init(link:)) { host.references.read(reference) }
+        }
       }
     }
   }

@@ -29,24 +29,26 @@ struct McpToolReviewSheet: View {
   private var holds: Bool { (guardKind ?? changes?.guardKind) != .note }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        SheetHeader(
-          title: Text("Tool changes in \(title)"),
-          note: holds
-            ? Text("Agents get the tools you check once you accept them; the rest stay held back.")
-            : Text("Accepting a change stops the notice; agents have these tools either way."),
-          noteLines: 3)
-        content
+    WithPerceptionTracking {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          SheetHeader(
+            title: Text("Tool changes in \(title)"),
+            note: holds
+              ? Text("Agents get the tools you check once you accept them; the rest stay held back.")
+              : Text("Accepting a change stops the notice; agents have these tools either way."),
+            noteLines: 3)
+          content
+        }
+        .padding(.bottom, 16)
       }
-      .padding(.bottom, 16)
+      .scrollBounceBehavior(.basedOnSize)
+      .kettuSafeAreaBar(edge: .bottom) { footer }
+      .presentationDetents([.large])
+      .kettuSheet(desk: true)
+      .task(id: serverId) { await read() }
+      .task { await follow() }
     }
-    .scrollBounceBehavior(.basedOnSize)
-    .kettuSafeAreaBar(edge: .bottom) { footer }
-    .presentationDetents([.large])
-    .kettuSheet(desk: true)
-    .task(id: serverId) { await read() }
-    .task { await follow() }
   }
 
   @ViewBuilder private var content: some View {

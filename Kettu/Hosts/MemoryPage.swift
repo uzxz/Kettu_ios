@@ -27,37 +27,39 @@ struct HostMemoryPage: View {
   private var connected: Bool { host.state.isConnected }
 
   var body: some View {
-    Form {
-      if let overview = memory.overview {
-        switchSection(overview)
-        Section {
-          SearchField(prompt: Text("Search memory"), text: $query, raised: true)
-            .formBareRow()
-        }
-        if needle.isEmpty { list(overview) } else { results }
-      } else {
-        Section {
-          MemoryStatusRow(host: host, error: memory.error) { Task { await memory.load() } }
+    WithPerceptionTracking {
+      Form {
+        if let overview = memory.overview {
+          switchSection(overview)
+          Section {
+            SearchField(prompt: Text("Search memory"), text: $query, raised: true)
+              .formBareRow()
+          }
+          if needle.isEmpty { list(overview) } else { results }
+        } else {
+          Section {
+            MemoryStatusRow(host: host, error: memory.error) { Task { await memory.load() } }
+          }
         }
       }
-    }
-    .formPage(Text("Memory"), computer: host)
-    .task { await memory.follow() }
-    .task(id: memory.project?.path) {
-      if let path = memory.project?.path { await memory.want(.project(path)) }
-    }
-    .kettuNavigationDestination(item: $adding) { MemoryEntryPage(host: host, scope: $0, id: nil) }
-    .sheet(isPresented: $importing) {
-      imported = justImported
-      justImported = nil
-    } content: {
-      MemoryImportSheet(host: host) { justImported = $0 }
-    }
-    .failureAlert($failure)
-    .alert(
-      importedTitle, isPresented: Binding(get: { imported != nil }, set: { if !$0 { imported = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
+      .formPage(Text("Memory"), computer: host)
+      .task { await memory.follow() }
+      .task(id: memory.project?.path) {
+        if let path = memory.project?.path { await memory.want(.project(path)) }
+      }
+      .kettuNavigationDestination(item: $adding) { MemoryEntryPage(host: host, scope: $0, id: nil) }
+      .sheet(isPresented: $importing) {
+        imported = justImported
+        justImported = nil
+      } content: {
+        MemoryImportSheet(host: host) { justImported = $0 }
+      }
+      .failureAlert($failure)
+      .alert(
+        importedTitle, isPresented: Binding(get: { imported != nil }, set: { if !$0 { imported = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      }
     }
   }
 
@@ -283,31 +285,33 @@ struct MemoryRow: View {
   let entry: MemoryEntry
 
   var body: some View {
-    NavigationLink {
-      MemoryEntryPage(host: host, scope: scope, id: entry.id)
-    } label: {
-      VStack(alignment: .leading, spacing: 2) {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-          Text(verbatim: entry.title).font(Typography.scaled(15.5, .medium, relativeTo: .callout)).lineLimit(1)
-          Spacer(minLength: 4)
-          let when = RelativeTime.short(entry.updatedAt)
-          HStack(spacing: 4) {
-            MemoryWriterMark(agentId: entry.source.agentId)
-            Text(verbatim: when).font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
-              .monospacedDigit()
+    WithPerceptionTracking {
+      NavigationLink {
+        MemoryEntryPage(host: host, scope: scope, id: entry.id)
+      } label: {
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: entry.title).font(Typography.scaled(15.5, .medium, relativeTo: .callout)).lineLimit(1)
+            Spacer(minLength: 4)
+            let when = RelativeTime.short(entry.updatedAt)
+            HStack(spacing: 4) {
+              MemoryWriterMark(agentId: entry.source.agentId)
+              Text(verbatim: when).font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
+                .monospacedDigit()
+            }
+            .fixedSize()
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: "\(MemoryText.writer(entry, on: host)) · \(when)"))
           }
-          .fixedSize()
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(Text(verbatim: "\(MemoryText.writer(entry, on: host)) · \(when)"))
+          if !entry.description.isEmpty {
+            Text(verbatim: entry.description).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+          }
         }
-        if !entry.description.isEmpty {
-          Text(verbatim: entry.description).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
-        }
+        // `.mem`: 10 points of padding and the kit's line heights, 20 and 18.
+        .padding(.vertical, 2)
       }
-      // `.mem`: 10 points of padding and the kit's line heights, 20 and 18.
-      .padding(.vertical, 2)
+      .navigationLinkIndicatorVisibility(.hidden)
     }
-    .navigationLinkIndicatorVisibility(.hidden)
   }
 }
 
@@ -332,23 +336,25 @@ struct MemoryStatusRow: View {
   let retry: () -> Void
 
   var body: some View {
-    HStack(spacing: 10) {
-      if !host.state.isConnected {
-        Image(icon: .unavailable).foregroundStyle(.tertiary)
-        Text("Opens once \(host.displayName) is online.")
-      } else if let error {
-        Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
-        Text("Memory could not be read: \(error)").frame(maxWidth: .infinity, alignment: .leading)
-        Button("Try again", action: retry)
-          .buttonStyle(.secondary(.small))
-          .fixedSize()
-      } else {
-        ProgressView().controlSize(.small)
-        Text("Reading from \(host.displayName)\u{2026}")
+    WithPerceptionTracking {
+      HStack(spacing: 10) {
+        if !host.state.isConnected {
+          Image(icon: .unavailable).foregroundStyle(.tertiary)
+          Text("Opens once \(host.displayName) is online.")
+        } else if let error {
+          Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+          Text("Memory could not be read: \(error)").frame(maxWidth: .infinity, alignment: .leading)
+          Button("Try again", action: retry)
+            .buttonStyle(.secondary(.small))
+            .fixedSize()
+        } else {
+          ProgressView().controlSize(.small)
+          Text("Reading from \(host.displayName)\u{2026}")
+        }
       }
+      .font(.subheadline)
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .font(.subheadline)
-    .foregroundStyle(.secondary)
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }

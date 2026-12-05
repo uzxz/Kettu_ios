@@ -169,38 +169,40 @@ struct AgentListRow: View {
   let agent: AgentStatus
 
   var body: some View {
-    let off = agent.isOff
-    HStack(spacing: 12) {
-      Bubble(size: 30) { AgentMark(agent.id, size: 17) }
-        .agentDot(host.agentColor(agent), size: 10)
-        .opacity(off ? 0.45 : 1)
-      VStack(alignment: .leading, spacing: 1) {
-        HStack(spacing: 6) {
-          Text(verbatim: agent.name)
-            .font(Typography.scaled(16, .medium, relativeTo: .callout))
-            .foregroundStyle(off ? Palette.faint : Palette.ink)
-            .lineLimit(1)
-          ForEach(Array(agent.tags.enumerated()), id: \.offset) { _, tag in KindTag(Text(tag)) }
-          if !off && !agent.needsSignIn {
-            Spacer(minLength: 8)
-            trail
-          }
-        }
-        second
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .lineLimit(1)
+    WithPerceptionTracking {
+      let off = agent.isOff
+      HStack(spacing: 12) {
+        Bubble(size: 30) { AgentMark(agent.id, size: 17) }
+          .agentDot(host.agentColor(agent), size: 10)
           .opacity(off ? 0.45 : 1)
+        VStack(alignment: .leading, spacing: 1) {
+          HStack(spacing: 6) {
+            Text(verbatim: agent.name)
+              .font(Typography.scaled(16, .medium, relativeTo: .callout))
+              .foregroundStyle(off ? Palette.faint : Palette.ink)
+              .lineLimit(1)
+            ForEach(Array(agent.tags.enumerated()), id: \.offset) { _, tag in KindTag(Text(tag)) }
+            if !off && !agent.needsSignIn {
+              Spacer(minLength: 8)
+              trail
+            }
+          }
+          second
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .lineLimit(1)
+            .opacity(off ? 0.45 : 1)
+        }
+        if agent.needsSignIn {
+          Spacer(minLength: 8)
+          Pill("Sign in", tone: .fox)
+        } else {
+          Spacer(minLength: 0)
+        }
       }
-      if agent.needsSignIn {
-        Spacer(minLength: 8)
-        Pill("Sign in", tone: .fox)
-      } else {
-        Spacer(minLength: 0)
-      }
+      // `.erow`: 9 points of padding and the kit's line heights, 21 and 18.
+      .padding(.vertical, 4)
+      .contentShape(Rectangle())
     }
-    // `.erow`: 9 points of padding and the kit's line heights, 21 and 18.
-    .padding(.vertical, 4)
-    .contentShape(Rectangle())
   }
 
   /// "account · plan", the account giving way to keep the plan whole.

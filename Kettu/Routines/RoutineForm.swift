@@ -19,104 +19,106 @@ struct RoutineWhereRows: View {
   let setOption: (String, String) -> Void
 
   var body: some View {
-    hostRow
-    LabeledContent {
-      Menu {
-        Picker("Project", selection: Binding(get: { projectPath }, set: { setProject($0) })) {
-          ForEach(host?.projects ?? []) { project in
-            switch project.icon {
-            case nil:
-              Label {
-                Text(verbatim: project.name)
-              } icon: {
-                Image(icon: .folder)
-              }
-              .tag(Optional(project.path))
-            case .icon(let builtIn, _):
-              Label {
-                Text(verbatim: project.name)
-              } icon: {
-                Image(icon: builtIn.imageResource)
-              }
-              .tag(Optional(project.path))
-            case .emoji(let emoji):
-              Text(verbatim: "\(emoji) \(project.name)").tag(Optional(project.path))
-            }
-          }
-          // A project the computer no longer lists stays the routine's until another is chosen.
-          if let projectPath, host?.projects.contains(where: { $0.path == projectPath }) != true {
-            Text(host?.projectName(projectPath) ?? projectPath).tag(Optional(projectPath))
-          }
-          Text("No project").tag(String?.none)
-        }
-        .pickerStyle(.inline)
-      } label: {
-        HStack(spacing: 5) {
-          if let projectPath, let icon = host?.projectIcon(projectPath) {
-            ProjectIconMark(
-              icon: icon,
-              size: 15,
-              fallback: .line(Palette.iconInk),
-              defaultIconTint: Palette.iconInk,
-              dynamicType: false
-            )
-          }
-          MenuValue(text: projectPath.map { Text(verbatim: host?.projectName($0) ?? $0) } ?? Text("No project"))
-        }
-      }
-    } label: {
-      Label("Project", icon: .folder)
-    }
-    LabeledContent {
-      Menu {
-        // A section per harness, so its accounts are set apart from the other harness.
-        ForEach(harnesses, id: \.self) { harness in
-          Section(host?.harnessName(harness) ?? harness) {
-            Picker("Agent", selection: Binding(get: { agentId }, set: { setAgent($0) })) {
-              ForEach(agents.filter { AgentMark.harness($0.id) == harness }) { agent in
-                Label {
-                  Text(host?.agentName(agent.id) ?? agent.name)
-                  if let email = agent.account?.email { Text(email) }
-                } icon: {
-                  Image(agent: agent.id)
-                }
-                .tag(agent.id)
-              }
-            }
-            .pickerStyle(.inline)
-          }
-        }
-      } label: {
-        HStack(spacing: 5) {
-          AgentMark(agentId, size: 15)
-          MenuValue(text: Text(verbatim: host?.agentName(agentId) ?? agentId))
-        }
-      }
-    } label: {
-      Label("Agent", icon: .bot)
-    }
-    if let model = option(.model) {
-      let effort = option(.thoughtLevel)
-      let effortSummary = effort.flatMap { $0.shownEffortName(for: chosen($0)) }
+    WithPerceptionTracking {
+      hostRow
       LabeledContent {
         Menu {
-          picker(model)
-          if let effort {
-            Divider()
-            Menu {
-              picker(effort)
-            } label: {
-              Text(verbatim: effort.name)
-              Text(verbatim: choiceName(effort))
+          Picker("Project", selection: Binding(get: { projectPath }, set: { setProject($0) })) {
+            ForEach(host?.projects ?? []) { project in
+              switch project.icon {
+              case nil:
+                Label {
+                  Text(verbatim: project.name)
+                } icon: {
+                  Image(icon: .folder)
+                }
+                .tag(Optional(project.path))
+              case .icon(let builtIn, _):
+                Label {
+                  Text(verbatim: project.name)
+                } icon: {
+                  Image(icon: builtIn.imageResource)
+                }
+                .tag(Optional(project.path))
+              case .emoji(let emoji):
+                Text(verbatim: "\(emoji) \(project.name)").tag(Optional(project.path))
+              }
+            }
+            // A project the computer no longer lists stays the routine's until another is chosen.
+            if let projectPath, host?.projects.contains(where: { $0.path == projectPath }) != true {
+              Text(host?.projectName(projectPath) ?? projectPath).tag(Optional(projectPath))
+            }
+            Text("No project").tag(String?.none)
+          }
+          .pickerStyle(.inline)
+        } label: {
+          HStack(spacing: 5) {
+            if let projectPath, let icon = host?.projectIcon(projectPath) {
+              ProjectIconMark(
+                icon: icon,
+                size: 15,
+                fallback: .line(Palette.iconInk),
+                defaultIconTint: Palette.iconInk,
+                dynamicType: false
+              )
+            }
+            MenuValue(text: projectPath.map { Text(verbatim: host?.projectName($0) ?? $0) } ?? Text("No project"))
+          }
+        }
+      } label: {
+        Label("Project", icon: .folder)
+      }
+      LabeledContent {
+        Menu {
+          // A section per harness, so its accounts are set apart from the other harness.
+          ForEach(harnesses, id: \.self) { harness in
+            Section(host?.harnessName(harness) ?? harness) {
+              Picker("Agent", selection: Binding(get: { agentId }, set: { setAgent($0) })) {
+                ForEach(agents.filter { AgentMark.harness($0.id) == harness }) { agent in
+                  Label {
+                    Text(host?.agentName(agent.id) ?? agent.name)
+                    if let email = agent.account?.email { Text(email) }
+                  } icon: {
+                    Image(agent: agent.id)
+                  }
+                  .tag(agent.id)
+                }
+              }
+              .pickerStyle(.inline)
             }
           }
         } label: {
-          MenuValue(
-            text: Text(
-              verbatim: [choiceName(model), effortSummary].compactMap(\.self).joined(separator: " · ")))
+          HStack(spacing: 5) {
+            AgentMark(agentId, size: 15)
+            MenuValue(text: Text(verbatim: host?.agentName(agentId) ?? agentId))
+          }
         }
       } label: {
-        Label("Model", icon: .cpu)
+        Label("Agent", icon: .bot)
+      }
+      if let model = option(.model) {
+        let effort = option(.thoughtLevel)
+        let effortSummary = effort.flatMap { $0.shownEffortName(for: chosen($0)) }
+        LabeledContent {
+          Menu {
+            picker(model)
+            if let effort {
+              Divider()
+              Menu {
+                picker(effort)
+              } label: {
+                Text(verbatim: effort.name)
+                Text(verbatim: choiceName(effort))
+              }
+            }
+          } label: {
+            MenuValue(
+              text: Text(
+                verbatim: [choiceName(model), effortSummary].compactMap(\.self).joined(separator: " · ")))
+          }
+        } label: {
+          Label("Model", icon: .cpu)
+        }
       }
     }
   }

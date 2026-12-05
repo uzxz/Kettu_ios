@@ -24,7 +24,7 @@ private var lastShown: [String: SessionSurface] = [:]
 struct SurfacesPage: View {
   let session: SessionModel
 
-  @Environment(AppModel.self) private var app: AppModel?
+  @Environment(\.appModelOptional) private var app: AppModel?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.openURL) private var openURL
@@ -112,137 +112,141 @@ struct SurfacesPage: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      if !terminalList.isEmpty || !deviceList.isEmpty || !browserTabList.isEmpty || devices.opening[sessionId] != nil
-        || canAdd
-      {
-        tabRow.disabled(lock.locked && shownTerminal != nil)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        if !terminalList.isEmpty || !deviceList.isEmpty || !browserTabList.isEmpty || devices.opening[sessionId] != nil
+          || canAdd
+        {
+          tabRow.disabled(lock.locked && shownTerminal != nil)
+        }
+        surface
       }
-      surface
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .allowsHitTesting(!adding)
-    .overlay(alignment: .topTrailing) {
-      if adding {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 42
-          )
-          ZStack(alignment: .topTrailing) {
-            Color.clear.contentShape(Rectangle())
-              .onTapGesture { closeAdd() }
-              .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeAdd() })
-            addMenu(maxHeight: maxHeight)
-              // Opaque under the glass, so the menu reads the same over a dark terminal.
-              .background(Palette.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-              .frame(width: 300)
-              .padding(.trailing, 12)
-              .padding(.top, 42)
-              .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .allowsHitTesting(!adding)
+      .overlay(alignment: .topTrailing) {
+        if adding {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 42
+            )
+            ZStack(alignment: .topTrailing) {
+              Color.clear.contentShape(Rectangle())
+                .onTapGesture { closeAdd() }
+                .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeAdd() })
+              addMenu(maxHeight: maxHeight)
+                // Opaque under the glass, so the menu reads the same over a dark terminal.
+                .background(Palette.raised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .frame(width: 300)
+                .padding(.trailing, 12)
+                .padding(.top, 42)
+                .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
           }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
       }
-    }
-    .onDisappear { adding = false }
-    .overlay(alignment: .bottom) {
-      if let toast {
-        MarketToastView(toast: toast) { self.toast = nil }
-          .padding(.bottom, 80)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .task(id: toast.id) {
-            try? await Task.sleep(for: .seconds(2.5))
-            self.toast = nil
+      .onDisappear { adding = false }
+      .overlay(alignment: .bottom) {
+        if let toast {
+          MarketToastView(toast: toast) { self.toast = nil }
+            .padding(.bottom, 80)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: toast.id) {
+              try? await Task.sleep(for: .seconds(2.5))
+              self.toast = nil
+            }
+        }
+      }
+      .animation(.easeOut(duration: 0.2), value: toast)
+      .panelPage(
+        Text("Terminals and devices"), subtitle: host.summaries[sessionId].map { host.projectName($0.projectPath) },
+        gradient: false
+      )
+      .toolbar {
+        if let device = shownDevice {
+          ToolbarItem(placement: .topBarTrailing) { deviceMenu(device) }
+        }
+      }
+      .sheet(isPresented: $keysOpen) {
+        WithPerceptionTracking {
+          if let device = streaming {
+            DeviceKeysPanel(device: device) { devices.stream?.send(.button($0)) }
           }
+        }
       }
-    }
-    .animation(.easeOut(duration: 0.2), value: toast)
-    .panelPage(
-      Text("Terminals and devices"), subtitle: host.summaries[sessionId].map { host.projectName($0.projectPath) },
-      gradient: false
-    )
-    .toolbar {
-      if let device = shownDevice {
-        ToolbarItem(placement: .topBarTrailing) { deviceMenu(device) }
+      .task {
+        if guardsTerminal {
+          _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
+        }
+        async let loaded: Void = devices.load()
+        async let loadedBrowserTabs: [SessionBrowserTab] = host.refreshBrowserTabs(for: sessionId)
+        if let model = terminals {
+          await model.reopenIfNeeded()
+          if !model.loaded { await model.reload() }
+        }
+        _ = await (loaded, loadedBrowserTabs)
+        startFirst()
+        if guardsTerminal {
+          _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
+          await lock.unlock(automatic: true)
+        }
       }
-    }
-    .sheet(isPresented: $keysOpen) {
-      if let device = streaming {
-        DeviceKeysPanel(device: device) { devices.stream?.send(.button($0)) }
+      .kettuOnChange(of: shown, initial: true) { _, surface in
+        if let surface { lastShown[sessionId] = surface }
+        switch surface {
+        case .terminal(let id): terminals?.show(id, in: sessionId)
+        case .device(let id):
+          terminals?.show(nil, in: sessionId)
+          devices.select(id, in: sessionId)
+        case .browser, nil: terminals?.show(nil, in: sessionId)
+        }
       }
-    }
-    .task {
-      if guardsTerminal {
-        _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
+      .kettuOnChange(of: streaming?.id, initial: true) { _, id in
+        keyboard = false
+        if recordingSince != nil { stopRecording() }
+        if id == nil { keysOpen = false }
+        if let id { _ = devices.startStream(id, in: sessionId) } else { devices.endStream() }
       }
-      async let loaded: Void = devices.load()
-      async let loadedBrowserTabs: [SessionBrowserTab] = host.refreshBrowserTabs(for: sessionId)
-      if let model = terminals {
-        await model.reopenIfNeeded()
-        if !model.loaded { await model.reload() }
+      .task(id: streaming?.id) {
+        appearance = nil
+        guard let device = streaming else { return }
+        appearance = try? await devices.client.appearance(device.id, sessionId: sessionId)
       }
-      _ = await (loaded, loadedBrowserTabs)
-      startFirst()
-      if guardsTerminal {
-        _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
-        await lock.unlock(automatic: true)
+      .kettuOnChange(of: host.terminalAllowed) { _, allowed in
+        if !allowed && shownTerminal != nil { turnedOff = true }
       }
-    }
-    .kettuOnChange(of: shown, initial: true) { _, surface in
-      if let surface { lastShown[sessionId] = surface }
-      switch surface {
-      case .terminal(let id): terminals?.show(id, in: sessionId)
-      case .device(let id):
+      .kettuOnChange(of: guardsTerminal) { _, showsTerminal in
+        if showsTerminal, lock.arrive(phase: scenePhase, appLocked: appLocked) {
+          Task { await lock.unlock(automatic: true) }
+        }
+      }
+      .kettuOnChange(of: appLocked) { _, locked in
+        if lock.appLockChanged(locked) {
+          Task { await lock.unlock(automatic: true) }
+        }
+      }
+      .kettuOnChange(of: scenePhase) { old, phase in
+        if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
+          Task { await lock.unlock(automatic: true) }
+        }
+        if phase == .background {
+          // Frames decoded in the background would be thrown away, and the system ends the decoder.
+          devices.stream?.stop()
+        }
+        if phase == .active {
+          if let stream = devices.stream, !stream.watching { stream.start() }
+        }
+      }
+      .onDisappear {
+        lock.leave()
         terminals?.show(nil, in: sessionId)
-        devices.select(id, in: sessionId)
-      case .browser, nil: terminals?.show(nil, in: sessionId)
+        if recordingSince != nil { stopRecording() }
+        devices.endStream()
       }
+      .kettuOnChange(of: canType, initial: true) { terminals?.canType = canType }
+      .modifier(surfaceAlerts)
     }
-    .kettuOnChange(of: streaming?.id, initial: true) { _, id in
-      keyboard = false
-      if recordingSince != nil { stopRecording() }
-      if id == nil { keysOpen = false }
-      if let id { _ = devices.startStream(id, in: sessionId) } else { devices.endStream() }
-    }
-    .task(id: streaming?.id) {
-      appearance = nil
-      guard let device = streaming else { return }
-      appearance = try? await devices.client.appearance(device.id, sessionId: sessionId)
-    }
-    .kettuOnChange(of: host.terminalAllowed) { _, allowed in
-      if !allowed && shownTerminal != nil { turnedOff = true }
-    }
-    .kettuOnChange(of: guardsTerminal) { _, showsTerminal in
-      if showsTerminal, lock.arrive(phase: scenePhase, appLocked: appLocked) {
-        Task { await lock.unlock(automatic: true) }
-      }
-    }
-    .kettuOnChange(of: appLocked) { _, locked in
-      if lock.appLockChanged(locked) {
-        Task { await lock.unlock(automatic: true) }
-      }
-    }
-    .kettuOnChange(of: scenePhase) { old, phase in
-      if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
-        Task { await lock.unlock(automatic: true) }
-      }
-      if phase == .background {
-        // Frames decoded in the background would be thrown away, and the system ends the decoder.
-        devices.stream?.stop()
-      }
-      if phase == .active {
-        if let stream = devices.stream, !stream.watching { stream.start() }
-      }
-    }
-    .onDisappear {
-      lock.leave()
-      terminals?.show(nil, in: sessionId)
-      if recordingSince != nil { stopRecording() }
-      devices.endStream()
-    }
-    .kettuOnChange(of: canType, initial: true) { terminals?.canType = canType }
-    .modifier(surfaceAlerts)
   }
 
   private var surfaceAlerts: SurfaceAlertsModifier {
@@ -1146,33 +1150,35 @@ private struct BrowserTabsSurface: View {
   let copyLink: (String) -> Void
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 12) {
-        VStack(spacing: 0) {
-          ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
-            if index > 0 {
-              Rectangle().fill(Palette.lineSubtle).frame(height: 0.5).padding(.leading, 48)
+    WithPerceptionTracking {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 12) {
+          VStack(spacing: 0) {
+            ForEach(Array(tabs.enumerated()), id: \.element.id) { index, tab in
+              if index > 0 {
+                Rectangle().fill(Palette.lineSubtle).frame(height: 0.5).padding(.leading, 48)
+              }
+              tabRow(tab)
             }
-            tabRow(tab)
           }
+          .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
+          )
+          Text("Pages the agent opens are in Kettu's browser on \(hostName).")
+            .font(Typography.scaled(12.5, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 6)
         }
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
-        )
-        Text("Pages the agent opens are in Kettu's browser on \(hostName).")
-          .font(Typography.scaled(12.5, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 6)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
       }
-      .padding(.horizontal, 16)
-      .padding(.vertical, 12)
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Palette.app)
-    .task(id: tabs.compactMap(\.webURL)) {
-      let urls = tabs.compactMap(\.webURL)
-      if !urls.isEmpty { await SiteIcons.shared.load(urls) }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background(Palette.app)
+      .task(id: tabs.compactMap(\.webURL)) {
+        let urls = tabs.compactMap(\.webURL)
+        if !urls.isEmpty { await SiteIcons.shared.load(urls) }
+      }
     }
   }
 
@@ -1301,37 +1307,39 @@ private struct SurfaceAlertsModifier: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    content
-      .alert("Terminal turned off", isPresented: $turnedOff) {
-        Button("OK") { dismiss() }
-      } message: {
-        Text("The owner of this computer stopped letting devices use its terminal. Its terminals keep running there.")
-      }
-      .alert("Rename the terminal", isPresented: renamingPresented) {
-        TextField("Terminal name", text: $newName)
-        Button("Rename") {
-          if let renaming, let terminals { Task { await terminals.rename(renaming.id, to: newName) } }
+    WithPerceptionTracking {
+      content
+        .alert("Terminal turned off", isPresented: $turnedOff) {
+          Button("OK") { dismiss() }
+        } message: {
+          Text("The owner of this computer stopped letting devices use its terminal. Its terminals keep running there.")
         }
-        Button("Cancel", role: .cancel) {}
-      }
-      .alert("End this terminal?", isPresented: closingPresented) {
-        Button("End process", role: .destructive) {
-          if let closing, let terminals { Task { await terminals.close(closing) } }
+        .alert("Rename the terminal", isPresented: renamingPresented) {
+          TextField("Terminal name", text: $newName)
+          Button("Rename") {
+            if let renaming, let terminals { Task { await terminals.rename(renaming.id, to: newName) } }
+          }
+          Button("Cancel", role: .cancel) {}
         }
-        Button("Cancel", role: .cancel) {}
-      } message: {
-        Text("\(closing.flatMap { terminals?.name($0) } ?? "") is still running. Closing the tab ends it.")
-      }
-      .alert("Open this link?", isPresented: linkPresented) {
-        Button("Open") { if let link = terminals?.link { openURL(link) } }
-        Button("Cancel", role: .cancel) {}
-      } message: {
-        Text(terminals?.link?.absoluteString ?? "")
-      }
-      .alert("Something went wrong", isPresented: errorPresented) {
-        Button("OK", role: .cancel) {}
-      } message: {
-        Text(terminals?.error ?? devices.error ?? "")
-      }
+        .alert("End this terminal?", isPresented: closingPresented) {
+          Button("End process", role: .destructive) {
+            if let closing, let terminals { Task { await terminals.close(closing) } }
+          }
+          Button("Cancel", role: .cancel) {}
+        } message: {
+          Text("\(closing.flatMap { terminals?.name($0) } ?? "") is still running. Closing the tab ends it.")
+        }
+        .alert("Open this link?", isPresented: linkPresented) {
+          Button("Open") { if let link = terminals?.link { openURL(link) } }
+          Button("Cancel", role: .cancel) {}
+        } message: {
+          Text(terminals?.link?.absoluteString ?? "")
+        }
+        .alert("Something went wrong", isPresented: errorPresented) {
+          Button("OK", role: .cancel) {}
+        } message: {
+          Text(terminals?.error ?? devices.error ?? "")
+        }
+    }
   }
 }

@@ -27,7 +27,9 @@ struct ElicitationFormCard: View {
   }
 
   var body: some View {
-    if dock { dockBody } else { card }
+    WithPerceptionTracking {
+      if dock { dockBody } else { card }
+    }
   }
 
   private var card: some View {
@@ -403,7 +405,9 @@ struct ElicitationLinkCard: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    if dock { dockBody } else { card }
+    WithPerceptionTracking {
+      if dock { dockBody } else { card }
+    }
   }
 
   private var dockBody: some View {
@@ -502,30 +506,32 @@ struct ElicitationLine: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      AnsweredRequestLine(mark: mark, answer: state, subject: asked.server, device: model.otherDevice(details?.device))
-      {
-        if finishing, let page = asked.url.flatMap(ElicitationSite.web) {
-          LineButton(title: Text("Open again"), icon: .external) { openURL(page) }
-        } else if !fields.isEmpty {
-          Button {
-            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
-          } label: {
-            DoneLineToggle(title: Text(open ? "Hide values" : "Show values"), open: open)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 6) {
+        AnsweredRequestLine(mark: mark, answer: state, subject: asked.server, device: model.otherDevice(details?.device))
+        {
+          if finishing, let page = asked.url.flatMap(ElicitationSite.web) {
+            LineButton(title: Text("Open again"), icon: .external) { openURL(page) }
+          } else if !fields.isEmpty {
+            Button {
+              withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
+            } label: {
+              DoneLineToggle(title: Text(open ? "Hide values" : "Show values"), open: open)
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
           }
-          .buttonStyle(.plain)
-          .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
         }
-      }
-      if open && !fields.isEmpty {
-        DoneLineBox {
-          ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
-            DoneLineRow(label: Text(verbatim: field.title)) {
-              Text(verbatim: field.value).foregroundStyle(Palette.threadInk).lineLimit(3).textSelection(.enabled)
+        if open && !fields.isEmpty {
+          DoneLineBox {
+            ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
+              DoneLineRow(label: Text(verbatim: field.title)) {
+                Text(verbatim: field.value).foregroundStyle(Palette.threadInk).lineLimit(3).textSelection(.enabled)
+              }
             }
           }
+          .transition(.opacity)
         }
-        .transition(.opacity)
       }
     }
   }

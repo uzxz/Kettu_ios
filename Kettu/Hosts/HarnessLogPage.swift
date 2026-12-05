@@ -49,31 +49,33 @@ struct HarnessLogPage: View {
   }
 
   var body: some View {
-    Form {
-      if let harness { content(harness) }
-    }
-    .formPage(title)
-    .confirmation($confirm)
-    .failureAlert($failure)
-    .kettuOnChange(of: harness?.task?.kind, initial: true) { _, now in if let now { kind = now } }
-    .kettuOnChange(of: harness?.installsPackage == true, initial: true) { _, now in
-      if now {
-        kind = "install"
-        followedPackage = true
+    WithPerceptionTracking {
+      Form {
+        if let harness { content(harness) }
       }
-    }
-    .kettuOnChange(of: harness?.progress, initial: true) { _, now in
-      if harness?.installsPackage == true, let now { packageLines = now }
-    }
-    .confirmationDialog("Install a different way", isPresented: $otherWays, titleVisibility: .visible) {
-      if let harness {
-        ForEach(otherMethods(harness), id: \.id) { method in
-          Button(HarnessText.method(method.id)) {
-            confirm = Confirmation(
-              title: String(localized: "Install \(harness.harnessName ?? harness.name)?"),
-              message: String(localized: "\(host.displayName) runs:\n\(method.command)"),
-              action: String(localized: "Install"), destructive: false
-            ) { start { try await HarnessRow.install(harness, method: method.id, on: host) } }
+      .formPage(title)
+      .confirmation($confirm)
+      .failureAlert($failure)
+      .kettuOnChange(of: harness?.task?.kind, initial: true) { _, now in if let now { kind = now } }
+      .kettuOnChange(of: harness?.installsPackage == true, initial: true) { _, now in
+        if now {
+          kind = "install"
+          followedPackage = true
+        }
+      }
+      .kettuOnChange(of: harness?.progress, initial: true) { _, now in
+        if harness?.installsPackage == true, let now { packageLines = now }
+      }
+      .confirmationDialog("Install a different way", isPresented: $otherWays, titleVisibility: .visible) {
+        if let harness {
+          ForEach(otherMethods(harness), id: \.id) { method in
+            Button(HarnessText.method(method.id)) {
+              confirm = Confirmation(
+                title: String(localized: "Install \(harness.harnessName ?? harness.name)?"),
+                message: String(localized: "\(host.displayName) runs:\n\(method.command)"),
+                action: String(localized: "Install"), destructive: false
+              ) { start { try await HarnessRow.install(harness, method: method.id, on: host) } }
+            }
           }
         }
       }

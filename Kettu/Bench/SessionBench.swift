@@ -1,6 +1,5 @@
 #if DEBUG
   import KettuKit
-  import Observation
   import QuartzCore
   import UIKit
   import os
@@ -19,7 +18,7 @@
   /// its parses; `open` opens sessions this device saved, timing the tap, the push and the Open
   /// session and First frame intervals; `home` keeps Home with a few hundred sessions still, then
   /// scrolls it, while some of them send summaries.
-  @Observable
+  @Perceptible
   final class SessionBench {
     static let shared = SessionBench()
 

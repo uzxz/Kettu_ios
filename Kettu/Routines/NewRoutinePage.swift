@@ -8,7 +8,7 @@ struct NewRoutinePage: View {
   let store: RoutinesStore
   /// Opens the routine once the host made it.
   let created: (_ hostId: String, _ routineId: String) -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var hostId: String?
   @State private var draft: RoutineDraft
   @State private var name: String
@@ -49,90 +49,92 @@ struct NewRoutinePage: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        TextField("Name (optional)", text: $name)
-          .font(Typography.scaled(16, relativeTo: .callout))
-          .focused($focused, equals: .name)
-          .submitLabel(.next)
-          .onSubmit { focused = .prompt }
-          .padding(.horizontal, 12)
-          .frame(minHeight: 44)
-          .raised(.control, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .formBareRow()
-        TextField("What should the agent do each time?", text: $prompt, axis: .vertical)
-          .font(Typography.scaled(16, relativeTo: .callout))
-          .lineSpacing(3)
-          .lineLimit(4...14)
-          .focused($focused, equals: .prompt)
-          .padding(.horizontal, 12)
-          .padding(.vertical, 11)
-          .frame(minHeight: 116, alignment: .topLeading)
-          .raised(.control, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-          .padding(.top, 10)
-          .formBareRow()
-      } footer: {
-        FormFootnoteMark {
-          Text("Sent as written each time the routine runs. Without a name, the routine is named from its prompt.")
-        }
-      }
-      Section("Where") {
-        RoutineWhereRows(
-          hosts: app.hosts, host: host, pickHost: { pickHost($0) }, projectPath: draft.projectPath,
-          agentId: draft.agentId, options: draft.options,
-          setProject: { draft.projectPath = $0 },
-          setAgent: { setAgent($0) },
-          setOption: { id, value in
-            draft.options.removeAll { $0.id == id }
-            draft.options.append(RoutineOption(id: id, value: .string(value)))
+    WithPerceptionTracking {
+      Form {
+        Section {
+          TextField("Name (optional)", text: $name)
+            .font(Typography.scaled(16, relativeTo: .callout))
+            .focused($focused, equals: .name)
+            .submitLabel(.next)
+            .onSubmit { focused = .prompt }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .raised(.control, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .formBareRow()
+          TextField("What should the agent do each time?", text: $prompt, axis: .vertical)
+            .font(Typography.scaled(16, relativeTo: .callout))
+            .lineSpacing(3)
+            .lineLimit(4...14)
+            .focused($focused, equals: .prompt)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .frame(minHeight: 116, alignment: .topLeading)
+            .raised(.control, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .padding(.top, 10)
+            .formBareRow()
+        } footer: {
+          FormFootnoteMark {
+            Text("Sent as written each time the routine runs. Without a name, the routine is named from its prompt.")
           }
-        )
-        .disabled(host == nil)
-      }
-      Section {
-        ScheduleEditor(schedule: $schedule)
-          .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
-      } header: {
-        Text("Schedule")
-      } footer: {
-        FormFootnoteMark {
-          ScheduleNote(schedule: schedule, hostName: host?.displayName)
         }
-      }
-      Section {
-        RoutineScopeRows(
-          scope: draft.scope, projectName: draft.projectPath.map { host?.projectName($0) ?? $0 },
-          timeLimitMinutes: draft.timeLimitMinutes,
-          set: { draft.scope = $0 }, setTimeLimit: { draft.timeLimitMinutes = $0 })
-      } header: {
-        Text("Permissions")
-      } footer: {
-        FormFootnoteMark {
-          Text("What its runs may do without asking. Nothing runs until you create the routine.")
+        Section("Where") {
+          RoutineWhereRows(
+            hosts: app.hosts, host: host, pickHost: { pickHost($0) }, projectPath: draft.projectPath,
+            agentId: draft.agentId, options: draft.options,
+            setProject: { draft.projectPath = $0 },
+            setAgent: { setAgent($0) },
+            setOption: { id, value in
+              draft.options.removeAll { $0.id == id }
+              draft.options.append(RoutineOption(id: id, value: .string(value)))
+            }
+          )
+          .disabled(host == nil)
         }
-      }
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .formPage(Text("New routine"))
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        if creating {
-          ProgressView()
-        } else {
-          // The bar draws a disabled title in ink, so its gray is set here.
-          Button(action: create) {
-            Text("Create").fontWeight(.medium).foregroundStyle(canCreate ? Palette.ink : Palette.disabled)
+        Section {
+          ScheduleEditor(schedule: $schedule)
+            .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
+        } header: {
+          Text("Schedule")
+        } footer: {
+          FormFootnoteMark {
+            ScheduleNote(schedule: schedule, hostName: host?.displayName)
           }
-          .disabled(!canCreate)
+        }
+        Section {
+          RoutineScopeRows(
+            scope: draft.scope, projectName: draft.projectPath.map { host?.projectName($0) ?? $0 },
+            timeLimitMinutes: draft.timeLimitMinutes,
+            set: { draft.scope = $0 }, setTimeLimit: { draft.timeLimitMinutes = $0 })
+        } header: {
+          Text("Permissions")
+        } footer: {
+          FormFootnoteMark {
+            Text("What its runs may do without asking. Nothing runs until you create the routine.")
+          }
         }
       }
-    }
-    .onAppear { if draft.options.isEmpty { resetPlace() } }
-    .alert("Something went wrong", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
+      .scrollDismissesKeyboard(.interactively)
+      .formPage(Text("New routine"))
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          if creating {
+            ProgressView()
+          } else {
+            // The bar draws a disabled title in ink, so its gray is set here.
+            Button(action: create) {
+              Text("Create").fontWeight(.medium).foregroundStyle(canCreate ? Palette.ink : Palette.disabled)
+            }
+            .disabled(!canCreate)
+          }
+        }
+      }
+      .onAppear { if draft.options.isEmpty { resetPlace() } }
+      .alert("Something went wrong", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
     }
   }
 

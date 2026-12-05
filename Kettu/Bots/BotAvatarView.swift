@@ -21,24 +21,26 @@ struct BotAvatarView: View {
   private var cornerRadius: CGFloat { size * 0.265 }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-    ZStack {
-      content
-        .frame(width: size, height: size)
-        .clipShape(shape)
-        .overlay {
-          shape.strokeBorder(Palette.line, lineWidth: 0.5)
-        }
-    }
-    .overlay(alignment: .bottomTrailing) {
-      if let status {
-        statusBadge(status)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+      ZStack {
+        content
+          .frame(width: size, height: size)
+          .clipShape(shape)
+          .overlay {
+            shape.strokeBorder(Palette.line, lineWidth: 0.5)
+          }
       }
+      .overlay(alignment: .bottomTrailing) {
+        if let status {
+          statusBadge(status)
+        }
+      }
+      .task(id: imageLoadKey) {
+        await loadCustomImageIfNeeded()
+      }
+      .accessibilityHidden(true)
     }
-    .task(id: imageLoadKey) {
-      await loadCustomImageIfNeeded()
-    }
-    .accessibilityHidden(true)
   }
 
   private var imageLoadKey: String? {

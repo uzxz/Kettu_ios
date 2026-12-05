@@ -1,12 +1,11 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A web link tapped in a reply, asked about before it opens: the site large, the whole address
 /// under it with the site in bold. Only http and https ask; the page names where it really goes when
 /// text before an @ makes it look like another site.
 @MainActor
-@Observable
+@Perceptible
 final class LinkConfirmation {
   static let shared = LinkConfirmation()
 
@@ -36,8 +35,10 @@ private struct LinkConfirmationHost: ViewModifier {
   @State private var confirmation = LinkConfirmation.shared
 
   func body(content: Content) -> some View {
-    content.sheet(item: $confirmation.pending) { link in
-      LinkConfirmationSheet(url: link.url)
+    WithPerceptionTracking {
+      content.sheet(item: $confirmation.pending) { link in
+        LinkConfirmationSheet(url: link.url)
+      }
     }
   }
 }
@@ -63,73 +64,75 @@ private struct LinkConfirmationSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 12) {
-        Group {
-          if let icon = SiteIcons.shared.icon(for: url) {
-            Image(uiImage: icon).resizable().frame(width: 20, height: 20)
-          } else {
-            Image(icon: .globe).font(Typography.icon(16, .medium)).accessibilityHidden(true)
-              .foregroundStyle(Palette.ink2)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 12) {
+          Group {
+            if let icon = SiteIcons.shared.icon(for: url) {
+              Image(uiImage: icon).resizable().frame(width: 20, height: 20)
+            } else {
+              Image(icon: .globe).font(Typography.icon(16, .medium)).accessibilityHidden(true)
+                .foregroundStyle(Palette.ink2)
+            }
+          }
+          .frame(width: 40, height: 40)
+          .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+          VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: site)
+              .font(.system(size: domainSize, weight: .semibold))
+              .tracking(-0.4)
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+              .truncationMode(.middle)
+            Text("Open this link?")
+              .font(.footnote)
+              .foregroundStyle(Palette.ink3)
           }
         }
-        .frame(width: 40, height: 40)
-        .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        VStack(alignment: .leading, spacing: 2) {
-          Text(verbatim: site)
-            .font(.system(size: domainSize, weight: .semibold))
-            .tracking(-0.4)
-            .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-            .truncationMode(.middle)
-          Text("Open this link?")
-            .font(.footnote)
-            .foregroundStyle(Palette.ink3)
+        Text(address)
+          .font(Typography.mono(12.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink2)
+          .lineSpacing(2)
+          .textSelection(.enabled)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+          .padding(.top, 14)
+        if let lookalike {
+          HStack(alignment: .top, spacing: 8) {
+            Image(icon: .alert).font(Typography.icon(13, .medium)).accessibilityHidden(
+              true)
+            Text("This link goes to \(site), not \(lookalike).")
+          }
+          .font(.footnote)
+          .foregroundStyle(Palette.warning)
+          .padding(.top, 10)
         }
-      }
-      Text(address)
-        .font(Typography.mono(12.5, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink2)
-        .lineSpacing(2)
-        .textSelection(.enabled)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .padding(.top, 14)
-      if let lookalike {
-        HStack(alignment: .top, spacing: 8) {
-          Image(icon: .alert).font(Typography.icon(13, .medium)).accessibilityHidden(
-            true)
-          Text("This link goes to \(site), not \(lookalike).")
+        HStack(spacing: 10) {
+          Button("Cancel") { dismiss() }
+            .buttonStyle(.secondary(.large, fill: true))
+          Button("Open") {
+            dismiss()
+            openURL(url)
+          }
+          .buttonStyle(.primary(.large, fill: true))
         }
-        .font(.footnote)
-        .foregroundStyle(Palette.warning)
-        .padding(.top, 10)
+        .padding(.top, 16)
       }
-      HStack(spacing: 10) {
-        Button("Cancel") { dismiss() }
-          .buttonStyle(.secondary(.large, fill: true))
-        Button("Open") {
-          dismiss()
-          openURL(url)
-        }
-        .buttonStyle(.primary(.large, fill: true))
+      .padding(.horizontal, 18)
+      .padding(.top, 24)
+      .padding(.bottom, 12)
+      .onGeometryChange(for: CGFloat.self) {
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
       }
-      .padding(.top, 16)
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 260))])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
     }
-    .padding(.horizontal, 18)
-    .padding(.top, 24)
-    .padding(.bottom, 12)
-    .onGeometryChange(for: CGFloat.self) {
-      GeometrySafety.nonNegativeFinite($0.size.height)
-    } action: { measured in
-      guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-      height = measured
-    }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 260))])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
   }
 
   /// The whole address, the site in bold.

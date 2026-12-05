@@ -13,97 +13,99 @@ struct PermissionCard: View {
   private var connected: Bool { model.host.state.isConnected }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 9) {
-        RequestHeading(
-          agentId: model.agentId ?? "",
-          text: Text(
-            "\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(Text(tool.wantsWhat).fontWeight(.semibold))"
-          )
-        ) {
-          if risky {
-            Text("Risky").font(.caption.weight(.semibold)).foregroundStyle(Palette.dangerStrong)
-          }
-        }
-        if let diff = firstDiff {
-          HStack(spacing: 7) {
-            Image(icon: tool.kindIcon).font(Typography.icon(15)).foregroundStyle(.secondary)
-            Text(verbatim: subject)
-              .font(Typography.mono(13.5, relativeTo: .footnote).weight(.medium))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-              .truncationMode(.head)
-            let counts = tool.diffCounts
-            LineCounts(added: counts.added, removed: counts.removed, size: 13)
-          }
-          CompactDiff(oldText: diff.old, newText: diff.new, inset: 10)
-            .frame(maxHeight: 190, alignment: .top)
-            .clipped()
-            .background(Palette.card)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-          Button("Show full diff") { fullDiff = true }
-            .font(.system(size: 14, weight: .medium))
-            .foregroundStyle(Palette.control)
-            .buttonStyle(.plain)
-        } else {
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(icon: tool.kindIcon).font(Typography.icon(15)).accessibilityHidden(true)
-              .foregroundStyle(.secondary)
-            Text(verbatim: subject)
-              .font(Typography.mono(14, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(4)
-            Spacer(minLength: 0)
-          }
-          .padding(.horizontal, 12)
-          .padding(.vertical, 10)
-          .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-        }
-        if let reason = tool.description, !reason.isEmpty {
-          Text(reason)
-            .threadFont(13.5, relativeTo: .footnote)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, 10)
-            .overlay(alignment: .leading) { Rectangle().fill(Palette.line).frame(width: 2) }
-        }
-      }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        AnswerButtons(answers: answers) { item in
-          guard let requestId = tool.permission?.requestId,
-            let option = tool.permission?.options.first(where: { $0.id == item.id })
-          else { return }
-          answered += 1
-          model.answer(requestId: requestId, optionId: option.id, allows: option.kind.allows)
-        }
-        // A saved copy shown offline can't answer; the request may be gone by now.
-        .disabled(!connected)
-        .padding(10)
-      }
-    }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .sheet(isPresented: $fullDiff) {
-      VStack(spacing: 0) {
-        SheetHeader(title: Text(verbatim: FilePath.name(subject)), note: Text(verbatim: subject))
-        ScrollView {
-          VStack(alignment: .leading, spacing: 14) {
-            ForEach(Array(edits.enumerated()), id: \.offset) { _, edit in
-              CompactDiff(oldText: edit.oldText, newText: edit.newText, inset: 12)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 9) {
+          RequestHeading(
+            agentId: model.agentId ?? "",
+            text: Text(
+              "\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(Text(tool.wantsWhat).fontWeight(.semibold))"
+            )
+          ) {
+            if risky {
+              Text("Risky").font(.caption.weight(.semibold)).foregroundStyle(Palette.dangerStrong)
             }
           }
-          .padding(.vertical, 8)
+          if let diff = firstDiff {
+            HStack(spacing: 7) {
+              Image(icon: tool.kindIcon).font(Typography.icon(15)).foregroundStyle(.secondary)
+              Text(verbatim: subject)
+                .font(Typography.mono(13.5, relativeTo: .footnote).weight(.medium))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+                .truncationMode(.head)
+              let counts = tool.diffCounts
+              LineCounts(added: counts.added, removed: counts.removed, size: 13)
+            }
+            CompactDiff(oldText: diff.old, newText: diff.new, inset: 10)
+              .frame(maxHeight: 190, alignment: .top)
+              .clipped()
+              .background(Palette.card)
+              .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+              .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+            Button("Show full diff") { fullDiff = true }
+              .font(.system(size: 14, weight: .medium))
+              .foregroundStyle(Palette.control)
+              .buttonStyle(.plain)
+          } else {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              Image(icon: tool.kindIcon).font(Typography.icon(15)).accessibilityHidden(true)
+                .foregroundStyle(.secondary)
+              Text(verbatim: subject)
+                .font(Typography.mono(14, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(4)
+              Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+          }
+          if let reason = tool.description, !reason.isEmpty {
+            Text(reason)
+              .threadFont(13.5, relativeTo: .footnote)
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.leading, 10)
+              .overlay(alignment: .leading) { Rectangle().fill(Palette.line).frame(width: 2) }
+          }
+        }
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          AnswerButtons(answers: answers) { item in
+            guard let requestId = tool.permission?.requestId,
+              let option = tool.permission?.options.first(where: { $0.id == item.id })
+            else { return }
+            answered += 1
+            model.answer(requestId: requestId, optionId: option.id, allows: option.kind.allows)
+          }
+          // A saved copy shown offline can't answer; the request may be gone by now.
+          .disabled(!connected)
+          .padding(10)
         }
       }
-      .kettuSheet()
+      .requestCard()
+      .waitingCard(answersInDock)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .sheet(isPresented: $fullDiff) {
+        VStack(spacing: 0) {
+          SheetHeader(title: Text(verbatim: FilePath.name(subject)), note: Text(verbatim: subject))
+          ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+              ForEach(Array(edits.enumerated()), id: \.offset) { _, edit in
+                CompactDiff(oldText: edit.oldText, newText: edit.newText, inset: 12)
+              }
+            }
+            .padding(.vertical, 8)
+          }
+        }
+        .kettuSheet()
+      }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Permission request")
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Permission request")
   }
 
   private var edits: [FileChange.Edit] {

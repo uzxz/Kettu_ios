@@ -190,46 +190,48 @@ struct McpChangeDock: View {
   let host: HostModel
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      if let server = entry.server {
-        DockFacts {
-          DockFact(label: Text("Name")) { mono(server.name, size: 13.5) }
-          DockFact(label: server.remote ? Text("Address") : Text("Command")) { mono(server.target, size: 13.5) }
-          DockFact(label: Text("Runs")) { runs(server).lineLimit(2) }
-          if server.remote {
-            DockFact(label: Text("Sign-in")) { signIn(server) }
-          }
-          ForEach(server.values, id: \.name) { value in
-            DockFact(label: Text(verbatim: value.name)) {
-              switch value.state {
-              case .reference: mono(value.reference ?? "", size: 13.5)
-              case .unset: Text("Not set").foregroundStyle(Palette.warning)
-              case .fixed: Text("Fixed value, not shown").foregroundStyle(Palette.ink2)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 7) {
+        if let server = entry.server {
+          DockFacts {
+            DockFact(label: Text("Name")) { mono(server.name, size: 13.5) }
+            DockFact(label: server.remote ? Text("Address") : Text("Command")) { mono(server.target, size: 13.5) }
+            DockFact(label: Text("Runs")) { runs(server).lineLimit(2) }
+            if server.remote {
+              DockFact(label: Text("Sign-in")) { signIn(server) }
+            }
+            ForEach(server.values, id: \.name) { value in
+              DockFact(label: Text(verbatim: value.name)) {
+                switch value.state {
+                case .reference: mono(value.reference ?? "", size: 13.5)
+                case .unset: Text("Not set").foregroundStyle(Palette.warning)
+                case .fixed: Text("Fixed value, not shown").foregroundStyle(Palette.ink2)
+                }
               }
             }
+            DockFact(label: Text("For")) { agents(server) }
           }
-          DockFact(label: Text("For")) { agents(server) }
-        }
-        if !server.remote {
-          note(Text("It runs with your own permissions."))
-        }
-        if server.values.contains(where: { $0.state == .unset }) || server.oauth == true {
-          note(
-            Text(
-              "Fill in what is not set under Change… on the server’s page once it is added; it never goes through the agent."
-            ))
-        }
-      } else {
-        DockFacts {
-          ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-            DockFact(label: Text(verbatim: item.title)) {
-              HStack(spacing: 5) {
-                McpTargetWords(target: item.target, host: host).lineLimit(1)
-                Spacer(minLength: 4)
-                Text(item.from ? "On" : "Off").strikethrough(color: Palette.ink3).foregroundStyle(Palette.ink3)
-                Image(icon: .arrowRight).font(Typography.icon(12)).foregroundStyle(Palette.ink3)
-                  .accessibilityLabel(Text("to"))
-                Text(item.to ? "On" : "Off").fontWeight(.medium)
+          if !server.remote {
+            note(Text("It runs with your own permissions."))
+          }
+          if server.values.contains(where: { $0.state == .unset }) || server.oauth == true {
+            note(
+              Text(
+                "Fill in what is not set under Change… on the server’s page once it is added; it never goes through the agent."
+              ))
+          }
+        } else {
+          DockFacts {
+            ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
+              DockFact(label: Text(verbatim: item.title)) {
+                HStack(spacing: 5) {
+                  McpTargetWords(target: item.target, host: host).lineLimit(1)
+                  Spacer(minLength: 4)
+                  Text(item.from ? "On" : "Off").strikethrough(color: Palette.ink3).foregroundStyle(Palette.ink3)
+                  Image(icon: .arrowRight).font(Typography.icon(12)).foregroundStyle(Palette.ink3)
+                    .accessibilityLabel(Text("to"))
+                  Text(item.to ? "On" : "Off").fontWeight(.medium)
+                }
               }
             }
           }
@@ -282,7 +284,7 @@ struct McpTargetWords: View {
   let target: McpChangeEntry.Target
   let host: HostModel
 
-  var body: some View { Self.text(target, host: host) }
+  var body: some View { WithPerceptionTracking { Self.text(target, host: host) } }
 
   static func text(_ target: McpChangeEntry.Target, host: HostModel) -> Text {
     switch target {

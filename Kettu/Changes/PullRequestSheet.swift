@@ -49,50 +49,52 @@ struct PullRequestSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if let pr = pr ?? known {
-        PullRequestCard(pr: pr, avatar: pr.author.flatMap { avatars[$0.login] })
-        actions(reference: "\(pr.owner)/\(pr.repo)#\(pr.number)")
-      } else if let issue {
-        IssueCard(issue: issue, avatar: issue.author.flatMap { avatars[$0.login] }) { closing in
-          pr = nil
-          self.issue = nil
-          Task { await load(url: closing) }
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        if let pr = pr ?? known {
+          PullRequestCard(pr: pr, avatar: pr.author.flatMap { avatars[$0.login] })
+          actions(reference: "\(pr.owner)/\(pr.repo)#\(pr.number)")
+        } else if let issue {
+          IssueCard(issue: issue, avatar: issue.author.flatMap { avatars[$0.login] }) { closing in
+            pr = nil
+            self.issue = nil
+            Task { await load(url: closing) }
+          }
+          actions(reference: "\(issue.owner)/\(issue.repo)#\(issue.number)")
+        } else if let failure {
+          unreadable(failure)
+        } else {
+          ProgressView().frame(maxWidth: .infinity, minHeight: 160)
         }
-        actions(reference: "\(issue.owner)/\(issue.repo)#\(issue.number)")
-      } else if let failure {
-        unreadable(failure)
-      } else {
-        ProgressView().frame(maxWidth: .infinity, minHeight: 160)
       }
-    }
-    .padding(.horizontal, 20)
-    .padding(.top, 24)
-    .padding(.bottom, 12)
-    .frame(maxWidth: .infinity, alignment: .top)
-    .onGeometryChange(for: CGFloat.self) {
-      GeometrySafety.nonNegativeFinite($0.size.height)
-    } action: { measured in
-      guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-      height = measured
-    }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 320))])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
-    .presentationCornerRadius(26)
-    .task { await load() }
-    .task(id: authorLogin) {
-      // An older host has no pictures; the initial stays.
-      guard let login = authorLogin, avatars[login] == nil,
-        let link = try? await host.client.avatarUrl(login: login), let url = URL(string: link)
-      else { return }
-      avatars[login] = url
-    }
-    .alert("Open this link?", isPresented: $confirming) {
-      Button("Open") { if let url = URL(string: shown ?? target.url) { openURL(url) } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text(verbatim: shown ?? target.url)
+      .padding(.horizontal, 20)
+      .padding(.top, 24)
+      .padding(.bottom, 12)
+      .frame(maxWidth: .infinity, alignment: .top)
+      .onGeometryChange(for: CGFloat.self) {
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
+      }
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 320))])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
+      .presentationCornerRadius(26)
+      .task { await load() }
+      .task(id: authorLogin) {
+        // An older host has no pictures; the initial stays.
+        guard let login = authorLogin, avatars[login] == nil,
+          let link = try? await host.client.avatarUrl(login: login), let url = URL(string: link)
+        else { return }
+        avatars[login] = url
+      }
+      .alert("Open this link?", isPresented: $confirming) {
+        Button("Open") { if let url = URL(string: shown ?? target.url) { openURL(url) } }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text(verbatim: shown ?? target.url)
+      }
     }
   }
 

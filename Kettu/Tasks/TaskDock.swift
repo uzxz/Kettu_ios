@@ -20,16 +20,18 @@ struct TaskDock: View {
   }
 
   var body: some View {
-    let needs = Self.needs(view)
-    if !needs.isEmpty {
-      let at = min(index, needs.count - 1)
-      TaskNeedDock(
-        need: needs[at], view: view, model: model, actions: actions, fold: fold, index: at, count: needs.count
-      ) { step in
-        withAnimation(.easeOut(duration: 0.2)) { index = (at + step + needs.count) % needs.count }
+    WithPerceptionTracking {
+      let needs = Self.needs(view)
+      if !needs.isEmpty {
+        let at = min(index, needs.count - 1)
+        TaskNeedDock(
+          need: needs[at], view: view, model: model, actions: actions, fold: fold, index: at, count: needs.count
+        ) { step in
+          withAnimation(.easeOut(duration: 0.2)) { index = (at + step + needs.count) % needs.count }
+        }
+        .id(TaskDockWords.key(needs[at]))
+        .transition(.blurRise(reduceMotion: reduceMotion))
       }
-      .id(TaskDockWords.key(needs[at]))
-      .transition(.blurRise(reduceMotion: reduceMotion))
     }
   }
 }
@@ -147,21 +149,23 @@ private struct TaskNeedDock: View {
   private func round(_ id: String) -> RoundView? { view.rounds.first { $0.id == id } }
 
   var body: some View {
-    AnswerDock {
-      DockHead {
-        headLead
-      } trail: {
-        HStack(spacing: 10) {
-          headTrail
-          if count > 1 { DockPager(index: index, count: count) { turn($0) } }
+    WithPerceptionTracking {
+      AnswerDock {
+        DockHead {
+          headLead
+        } trail: {
+          HStack(spacing: 10) {
+            headTrail
+            if count > 1 { DockPager(index: index, count: count) { turn($0) } }
+          }
         }
+      } content: {
+        VStack(alignment: .leading, spacing: 10) { content }
+      } actions: {
+        answers
       }
-    } content: {
-      VStack(alignment: .leading, spacing: 10) { content }
-    } actions: {
-      answers
+      .disabled(model.busy)
     }
-    .disabled(model.busy)
   }
 
   // MARK: Head

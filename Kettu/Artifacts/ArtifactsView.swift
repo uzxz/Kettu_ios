@@ -14,7 +14,7 @@ struct ArtifactsView: View {
   /// The session the panel opened from, whose artifacts say so.
   var sessionId: String?
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var model = ArtifactsModel()
   @State private var filter = ""
   @State private var searching = false
@@ -170,109 +170,115 @@ struct ArtifactsView: View {
   }
 
   var body: some View {
-    let recency = recency
-    let items = items(recency)
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        if scope == nil {
-          if inSplitLayout {
-            HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
-          }
-          if nothingAnywhere {
-            ArtifactsEmpty()
-          } else {
-            hello
-            tools
-            if searching { searchField }
-            if grouped {
-              ForEach(groups(items)) { group in
-                projectGroupHeader(group)
-                grid(group.items, recency, hostNames: false)
-              }
+    WithPerceptionTracking {
+      let recency = recency
+      let items = items(recency)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if scope == nil {
+            if inSplitLayout {
+              HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
+            }
+            if nothingAnywhere {
+              ArtifactsEmpty()
             } else {
-              grid(items, recency, hostNames: hosts.count > 1).padding(.top, 14)
+              hello
+              tools
+              if searching { searchField }
+              if grouped {
+                ForEach(groups(items)) { group in
+                  projectGroupHeader(group)
+                  grid(group.items, recency, hostNames: false)
+                }
+              } else {
+                grid(items, recency, hostNames: hosts.count > 1).padding(.top, 14)
+              }
+              notes(empty: items.isEmpty)
+              if !connected.isEmpty { libraryDeletedLink }
             }
+          } else {
+            if !items.isEmpty {
+              let mine = items.count { $0.artifact.sessionId == sessionId }
+              SectionTitle(text: Text("In this project"), count: items.count) {
+                if mine > 0 { Text("\(mine) from this session") }
+              }
+              .padding(.top, -10)
+            }
+            // The project's newest first, whatever order the tab keeps.
+            grid(items.sorted { $0.artifact.updatedAt > $1.artifact.updatedAt }, [:], hostNames: false)
             notes(empty: items.isEmpty)
-            if !connected.isEmpty { libraryDeletedLink }
+            if deletedCount > 0 { libraryDeletedLink }
           }
-        } else {
-          if !items.isEmpty {
-            let mine = items.count { $0.artifact.sessionId == sessionId }
-            SectionTitle(text: Text("In this project"), count: items.count) {
-              if mine > 0 { Text("\(mine) from this session") }
-            }
-            .padding(.top, -10)
-          }
-          // The project's newest first, whatever order the tab keeps.
-          grid(items.sorted { $0.artifact.updatedAt > $1.artifact.updatedAt }, [:], hostNames: false)
-          notes(empty: items.isEmpty)
-          if deletedCount > 0 { libraryDeletedLink }
+        }
+        .padding(.bottom, 28)
+      }
+      .scrollDismissesKeyboard(.immediately)
+      .coordinateSpace(name: Self.space)
+      .allowsHitTesting(toolMenu == nil)
+      .overlay {
+        // A tap or drag outside an open menu closes it and does not reach what is under it.
+        if toolMenu != nil {
+          Color.black.opacity(0.06).ignoresSafeArea()
+            .onTapGesture(perform: closeMenu)
+            .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
+            .accessibilityHidden(true)
+            .transition(.opacity)
         }
       }
-      .padding(.bottom, 28)
-    }
-    .scrollDismissesKeyboard(.immediately)
-    .coordinateSpace(name: Self.space)
-    .allowsHitTesting(toolMenu == nil)
-    .overlay {
-      // A tap or drag outside an open menu closes it and does not reach what is under it.
-      if toolMenu != nil {
-        Color.black.opacity(0.06).ignoresSafeArea()
-          .onTapGesture(perform: closeMenu)
-          .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
-          .accessibilityHidden(true)
-          .transition(.opacity)
-      }
-    }
-    .overlay(alignment: .topTrailing) {
-      if let toolMenu {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 0
-          )
-          Group {
-            switch toolMenu {
-            case .filter: filterMenu(maxHeight: maxHeight)
-            case .sort: sortMenu(maxHeight: maxHeight)
+      .overlay(alignment: .topTrailing) {
+        if let toolMenu {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 0
+            )
+            Group {
+              switch toolMenu {
+              case .filter: filterMenu(maxHeight: maxHeight)
+              case .sort: sortMenu(maxHeight: maxHeight)
+              }
             }
+            .frame(maxWidth: .infinity, alignment: .trailing)
           }
-          .frame(maxWidth: .infinity, alignment: .trailing)
+          .padding(.top, menuTop + 8)
+          .padding(.trailing, 16)
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
         }
-        .padding(.top, menuTop + 8)
-        .padding(.trailing, 16)
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
-    }
-    .modifier(ArtifactsChrome(host: scopeHost, projectPath: scopePath, searchable: !nothingAnywhere) { toggleSearch() })
-    .kettuNavigationDestination(item: $opened) { ref in
-      if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
-    }
-    .navigationDestination(isPresented: $showDeleted) {
-      RecentlyDeletedView(model: model, hosts: connected, scope: scope)
-    }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
-    }
-    .kettuOnChange(of: opened) { _, next in if next != nil { toolMenu = nil } }
-    .kettuOnChange(of: showDeleted) { _, shown in if shown { toolMenu = nil } }
-    .kettuOnChange(of: openSession) { _, next in if next != nil { toolMenu = nil } }
-    .kettuOnChange(of: app.hostFilter) { toolMenu = nil }
-    .kettuOnChange(of: app.section) { toolMenu = nil }
-    .kettuOnChange(of: app.computerMenu.open) { _, open in if open { toolMenu = nil } }
-    .onDisappear { toolMenu = nil }
-    .task(id: connected.map(\.id)) { await model.follow(connected) }
-    .kettuOnChange(of: offline.map(\.id), initial: true) { model.readCopies(offline) }
-    .textAlert("Rename artifact", isPresented: renamingShown, text: newTitle, placeholder: "Title", confirm: "Rename") {
-      rename($0)
-    }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.actionError ?? "")
+      .modifier(ArtifactsChrome(host: scopeHost, projectPath: scopePath, searchable: !nothingAnywhere) { toggleSearch() })
+      .kettuNavigationDestination(item: $opened) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
+        }
+      }
+      .navigationDestination(isPresented: $showDeleted) {
+        RecentlyDeletedView(model: model, hosts: connected, scope: scope)
+      }
+      .kettuNavigationDestination(item: $openSession) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
+        }
+      }
+      .kettuOnChange(of: opened) { _, next in if next != nil { toolMenu = nil } }
+      .kettuOnChange(of: showDeleted) { _, shown in if shown { toolMenu = nil } }
+      .kettuOnChange(of: openSession) { _, next in if next != nil { toolMenu = nil } }
+      .kettuOnChange(of: app.hostFilter) { toolMenu = nil }
+      .kettuOnChange(of: app.section) { toolMenu = nil }
+      .kettuOnChange(of: app.computerMenu.open) { _, open in if open { toolMenu = nil } }
+      .onDisappear { toolMenu = nil }
+      .task(id: connected.map(\.id)) { await model.follow(connected) }
+      .kettuOnChange(of: offline.map(\.id), initial: true) { model.readCopies(offline) }
+      .textAlert("Rename artifact", isPresented: renamingShown, text: newTitle, placeholder: "Title", confirm: "Rename") {
+        rename($0)
+      }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(model.actionError ?? "")
+      }
     }
   }
 
@@ -699,28 +705,30 @@ private struct ArtifactsChrome: ViewModifier {
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   func body(content: Content) -> some View {
-    if let host {
-      content.panelPage(Text("Artifacts"), subtitle: projectPath.map(host.projectName))
-    } else if inSplitLayout {
-      content
-        .listGround()
-        .navigationTitle("Artifacts")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          AccountToolbarItem()
-          if searchable {
-            ToolbarItem(placement: .topBarTrailing) {
-              Button(action: search) {
-                Image(icon: .search)
+    WithPerceptionTracking {
+      if let host {
+        content.panelPage(Text("Artifacts"), subtitle: projectPath.map(host.projectName))
+      } else if inSplitLayout {
+        content
+          .listGround()
+          .navigationTitle("Artifacts")
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            AccountToolbarItem()
+            if searchable {
+              ToolbarItem(placement: .topBarTrailing) {
+                Button(action: search) {
+                  Image(icon: .search)
+                }
+                .accessibilityLabel("Search")
               }
-              .accessibilityLabel("Search")
             }
           }
-        }
-    } else {
-      content
-        .listGround()
-        .tabTopBar(search: searchable ? .own(search) : .hidden)
+      } else {
+        content
+          .listGround()
+          .tabTopBar(search: searchable ? .own(search) : .hidden)
+      }
     }
   }
 }
@@ -728,44 +736,46 @@ private struct ArtifactsChrome: ViewModifier {
 /// Nothing on the computers shown yet: what shows here, then the four kinds to ask an agent for,
 /// each starting New session with a first message for it, and New session itself.
 private struct ArtifactsEmpty: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      TabHello(title: Text("No artifacts yet")) {
-        Text("Documents, slide decks, pages and canvases the agents made, in every project, show here.")
-          .lineLimit(nil)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        TabHello(title: Text("No artifacts yet")) {
+          Text("Documents, slide decks, pages and canvases the agents made, in every project, show here.")
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.top, 6)
+        SectionTitle("Ask an agent for one")
+        VStack(spacing: 0) {
+          ForEach(Array(ArtifactsEmpty.kinds.enumerated()), id: \.offset) { index, kind in
+            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 64) }
+            ask(kind)
+          }
+        }
+        .raised(.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .padding(.horizontal, 16)
+        Text("Or ask in any session. Agents make artifacts as they work; there is no blank one to start by hand.")
+          .font(Typography.scaled(13, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink3)
+          .lineSpacing(2)
           .fixedSize(horizontal: false, vertical: true)
-      }
-      .padding(.top, 6)
-      SectionTitle("Ask an agent for one")
-      VStack(spacing: 0) {
-        ForEach(Array(ArtifactsEmpty.kinds.enumerated()), id: \.offset) { index, kind in
-          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 64) }
-          ask(kind)
+          .padding(.horizontal, 32)
+          .padding(.top, 10)
+        Button {
+          app.startNewSession()
+        } label: {
+          Label {
+            Text("New session")
+          } icon: {
+            Image(icon: .newSession).font(Typography.icon(18))
+          }
         }
+        .buttonStyle(.primary(.large, fill: true))
+        .padding(.horizontal, 16)
+        .padding(.top, 18)
       }
-      .raised(.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-      .padding(.horizontal, 16)
-      Text("Or ask in any session. Agents make artifacts as they work; there is no blank one to start by hand.")
-        .font(Typography.scaled(13, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink3)
-        .lineSpacing(2)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 32)
-        .padding(.top, 10)
-      Button {
-        app.startNewSession()
-      } label: {
-        Label {
-          Text("New session")
-        } icon: {
-          Image(icon: .newSession).font(Typography.icon(18))
-        }
-      }
-      .buttonStyle(.primary(.large, fill: true))
-      .padding(.horizontal, 16)
-      .padding(.top, 18)
     }
   }
 

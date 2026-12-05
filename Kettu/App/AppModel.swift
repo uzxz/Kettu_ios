@@ -1,6 +1,5 @@
 import KettuKit
 import Network
-import Observation
 import SwiftUI
 import UIKit
 import os
@@ -17,7 +16,7 @@ struct TaskRef: Hashable, Codable {
   var taskId: String
 }
 
-@Observable
+@Perceptible
 final class AppModel {
   enum Phase { case welcome, main }
 
@@ -94,24 +93,24 @@ final class AppModel {
     }
   }
 
-  @ObservationIgnored private let defaults = UserDefaults.standard
-  @ObservationIgnored let knownHosts = KnownHostStore()
-  @ObservationIgnored private let deviceKeys = DeviceKeyStore.shared
-  @ObservationIgnored let deviceCache = DeviceCache()
-  @ObservationIgnored let draftStore = DraftStore()
-  @ObservationIgnored private let network = NWPathMonitor()
+  @PerceptionIgnored private let defaults = UserDefaults.standard
+  @PerceptionIgnored let knownHosts = KnownHostStore()
+  @PerceptionIgnored private let deviceKeys = DeviceKeyStore.shared
+  @PerceptionIgnored let deviceCache = DeviceCache()
+  @PerceptionIgnored let draftStore = DraftStore()
+  @PerceptionIgnored private let network = NWPathMonitor()
   /// The interfaces and gateways of the last network path, empty while there is none.
-  @ObservationIgnored private var lastNetwork: [String]?
+  @PerceptionIgnored private var lastNetwork: [String]?
   /// 当前是否仅处于蜂窝移动网络（无 Wi-Fi/有线且无 VPN），用于跳过局域网私有直连地址。
-  @ObservationIgnored private var cellularOnly = false
+  @PerceptionIgnored private var cellularOnly = false
   /// Off until the scene first says the app is in front, so a launch in the background, as for a
   /// push or a notification's action, reaches no host of its own accord.
-  @ObservationIgnored private var foreground = false
+  @PerceptionIgnored private var foreground = false
   /// The time iOS gives the app after it leaves the foreground, held until it runs out or the app is back.
-  @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
+  @PerceptionIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
   /// Visible `SessionScreen` instances ordered by most recent appearance so Live Activities follow
   /// the session the user is viewing when moving to the background.
-  @ObservationIgnored private var sessionFocusStack: [(screen: UUID, ref: SessionRef)] = []
+  @PerceptionIgnored private var sessionFocusStack: [(screen: UUID, ref: SessionRef)] = []
 
   /// The session currently on screen, if any.
   var focusedSession: SessionRef? { sessionFocusStack.last?.ref }

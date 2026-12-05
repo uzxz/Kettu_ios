@@ -4,104 +4,108 @@ import SwiftUI
 /// Help, under You's About: the documentation, what is new in this app, reporting a problem and
 /// starring Kettu. Keyboard shortcuts are left to the iPad, which takes a keyboard.
 struct HelpView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    let phase = app.star.phase(app)
-    Form {
-      Section {
-        OutLink(title: Text("Docs"), icon: .book, value: Text(verbatim: "kettu.sh"), url: app.account.docsURL)
-        NavigationLink(value: AppRoute.you(.whatsNew)) {
-          LabeledContent {
-            Text(verbatim: AboutView.version)
-          } label: {
-            Label("What's new", icon: .sparkles)
+    WithPerceptionTracking {
+      let phase = app.star.phase(app)
+      Form {
+        Section {
+          OutLink(title: Text("Docs"), icon: .book, value: Text(verbatim: "kettu.sh"), url: app.account.docsURL)
+          NavigationLink(value: AppRoute.you(.whatsNew)) {
+            LabeledContent {
+              Text(verbatim: AboutView.version)
+            } label: {
+              Label("What's new", icon: .sparkles)
+            }
           }
         }
-      }
 
-      Section {
-        NavigationLink(value: AppRoute.phoneReport(crash: false)) {
-          Label("Report a problem", icon: .bug)
-        }
-        Button {
-          Task { await app.star.star(app) { openURL($0) } }
-        } label: {
-          LabeledContent {
-            HStack(spacing: 6) {
-              switch phase {
-              case .idle: Text(verbatim: "KettuAI/Kettu")
-              case .starring: ProgressView().controlSize(.small)
-              case .starred: Text("Starred")
-              }
-              if app.star.via(app) == nil && phase == .idle {
-                Image(icon: .external).font(Typography.icon(15)).foregroundStyle(Palette.faint)
-              }
-            }
-          } label: {
-            Label {
-              Text("Star Kettu on GitHub").foregroundStyle(Palette.ink)
-            } icon: {
-              StarGlyph(on: phase == .starred, size: 19)
-            }
+        Section {
+          NavigationLink(value: AppRoute.phoneReport(crash: false)) {
+            Label("Report a problem", icon: .bug)
           }
-          .contentShape(Rectangle())
-        }
-        .disabled(phase != .idle)
-      } footer: {
-        FormFootnoteMark {
-          Text(
-            "Reports go to the Kettu team with your Kettu account, after you see what is in them. \(app.star.viaText(app))"
-          )
+          Button {
+            Task { await app.star.star(app) { openURL($0) } }
+          } label: {
+            LabeledContent {
+              HStack(spacing: 6) {
+                switch phase {
+                case .idle: Text(verbatim: "KettuAI/Kettu")
+                case .starring: ProgressView().controlSize(.small)
+                case .starred: Text("Starred")
+                }
+                if app.star.via(app) == nil && phase == .idle {
+                  Image(icon: .external).font(Typography.icon(15)).foregroundStyle(Palette.faint)
+                }
+              }
+            } label: {
+              Label {
+                Text("Star Kettu on GitHub").foregroundStyle(Palette.ink)
+              } icon: {
+                StarGlyph(on: phase == .starred, size: 19)
+              }
+            }
+            .contentShape(Rectangle())
+          }
+          .disabled(phase != .idle)
+        } footer: {
+          FormFootnoteMark {
+            Text(
+              "Reports go to the Kettu team with your Kettu account, after you see what is in them. \(app.star.viaText(app))"
+            )
+          }
         }
       }
+      .formPage(Text("Help"))
+      .task(id: app.hosts.filter(\.state.isConnected).map(\.id)) { await app.star.refresh(app) }
     }
-    .formPage(Text("Help"))
-    .task(id: app.hosts.filter(\.state.isConnected).map(\.id)) { await app.star.refresh(app) }
   }
 }
 
 /// This app's release notes, one group per version, newest first and bundled with it; every
 /// release on the website at the bottom.
 struct WhatsNewView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Form {
-      ForEach(WhatsNew.releases, id: \.version) { release in
-        Section {
-          VStack(alignment: .leading, spacing: 7) {
-            ForEach(Array(release.notes.enumerated()), id: \.offset) { _, note in
-              HStack(alignment: .firstTextBaseline, spacing: 9) {
-                Circle().fill(Palette.faint).frame(width: 4, height: 4).alignmentGuide(.firstTextBaseline) { $0.height + 3 }
-                Text(note).fixedSize(horizontal: false, vertical: true)
+    WithPerceptionTracking {
+      Form {
+        ForEach(WhatsNew.releases, id: \.version) { release in
+          Section {
+            VStack(alignment: .leading, spacing: 7) {
+              ForEach(Array(release.notes.enumerated()), id: \.offset) { _, note in
+                HStack(alignment: .firstTextBaseline, spacing: 9) {
+                  Circle().fill(Palette.faint).frame(width: 4, height: 4).alignmentGuide(.firstTextBaseline) { $0.height + 3 }
+                  Text(note).fixedSize(horizontal: false, vertical: true)
+                }
               }
             }
-          }
-          .font(Typography.scaled(15, relativeTo: .subheadline))
-          .lineSpacing(2)
-          .formRowInsets(EdgeInsets(top: 11, leading: 14, bottom: 12, trailing: 14))
-        } header: {
-          Text(verbatim: release.version)
-          Spacer(minLength: 8)
-          Group {
-            if release.version == AboutView.version {
-              Text("\(release.date.formatted(.dateTime.month(.abbreviated).day())) · this version")
-            } else {
-              Text(release.date.formatted(.dateTime.month(.abbreviated).day()))
+            .font(Typography.scaled(15, relativeTo: .subheadline))
+            .lineSpacing(2)
+            .formRowInsets(EdgeInsets(top: 11, leading: 14, bottom: 12, trailing: 14))
+          } header: {
+            Text(verbatim: release.version)
+            Spacer(minLength: 8)
+            Group {
+              if release.version == AboutView.version {
+                Text("\(release.date.formatted(.dateTime.month(.abbreviated).day())) · this version")
+              } else {
+                Text(release.date.formatted(.dateTime.month(.abbreviated).day()))
+              }
             }
+            .fontWeight(.regular)
           }
-          .fontWeight(.regular)
+        }
+        Section {
+          OutLink(
+            title: Text("Every release"), icon: .list, value: Text(verbatim: "kettu.sh"),
+            url: app.account.changelogURL)
         }
       }
-      Section {
-        OutLink(
-          title: Text("Every release"), icon: .list, value: Text(verbatim: "kettu.sh"),
-          url: app.account.changelogURL)
-      }
+      .formPage(Text("What's new"))
     }
-    .formPage(Text("What's new"))
   }
 }
 

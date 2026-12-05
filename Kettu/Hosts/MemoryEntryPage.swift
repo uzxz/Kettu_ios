@@ -33,26 +33,30 @@ struct MemoryEntryPage: View {
   }
 
   var body: some View {
-    Group {
-      if editing {
-        MemoryEditor(host: host, scope: scope, id: id, entry: entry) { saved in
-          id = saved.id
-          editing = false
-        } cancel: {
-          if id == nil { dismiss() } else { editing = false }
+    WithPerceptionTracking {
+      Group {
+        if editing {
+          MemoryEditor(host: host, scope: scope, id: id, entry: entry) { saved in
+            id = saved.id
+            editing = false
+          } cancel: {
+            if id == nil { dismiss() } else { editing = false }
+          }
+        } else if let entry {
+          document(entry)
+        } else {
+          missing
         }
-      } else if let entry {
-        document(entry)
-      } else {
-        missing
       }
+      .task { await memory.follow() }
+      .task(id: scope) { await memory.want(scope) }
+      .kettuNavigationDestination(item: $openSession) { ref in
+        WithPerceptionTracking {
+          SessionScreen(model: host.session(ref.sessionId))
+        }
+      }
+      .failureAlert($failure)
     }
-    .task { await memory.follow() }
-    .task(id: scope) { await memory.want(scope) }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      SessionScreen(model: host.session(ref.sessionId))
-    }
-    .failureAlert($failure)
   }
 
   // MARK: Reading
@@ -262,59 +266,61 @@ private struct MemoryEditor: View {
   }
 
   var body: some View {
-    Form {
-      Section("Title") {
-        TextField("A short name, such as \u{201C}Prefers pnpm\u{201D}", text: $title)
-          .focused($titleFocused)
-      }
-      Section("Summary") {
-        TextField("One line, which agents see in the memory list", text: $summary, axis: .vertical)
-          .lineLimit(1...3)
-      }
-      Section {
-        TextField("Write in Markdown. One thing per entry, with why.", text: $content, axis: .vertical)
-          .font(Typography.mono(14, relativeTo: .body))
-          .lineLimit(6...)
-      } header: {
-        HStack {
-          Text("Content")
-          Spacer()
-          Text(verbatim: "Markdown").textCase(nil).font(.caption)
+    WithPerceptionTracking {
+      Form {
+        Section("Title") {
+          TextField("A short name, such as \u{201C}Prefers pnpm\u{201D}", text: $title)
+            .focused($titleFocused)
         }
-      } footer: {
-        Text("One thing per entry, with why. Memory never keeps keys or passwords.")
-      }
-    }
-    .navigationTitle(id == nil ? Text("Add memory") : Text("Edit memory"))
-    .navigationBarTitleDisplayMode(.inline)
-    .navigationBarBackButtonHidden()
-    .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button("Cancel", icon: .close, action: cancel)
-      }
-      ToolbarItem(placement: .confirmationAction) {
-        if busy {
-          ProgressView()
-        } else {
-          Button("Save", icon: .check, action: save)
-            .disabled(!ready)
+        Section("Summary") {
+          TextField("One line, which agents see in the memory list", text: $summary, axis: .vertical)
+            .lineLimit(1...3)
+        }
+        Section {
+          TextField("Write in Markdown. One thing per entry, with why.", text: $content, axis: .vertical)
+            .font(Typography.mono(14, relativeTo: .body))
+            .lineLimit(6...)
+        } header: {
+          HStack {
+            Text("Content")
+            Spacer()
+            Text(verbatim: "Markdown").textCase(nil).font(.caption)
+          }
+        } footer: {
+          Text("One thing per entry, with why. Memory never keeps keys or passwords.")
         }
       }
+      .navigationTitle(id == nil ? Text("Add memory") : Text("Edit memory"))
+      .navigationBarTitleDisplayMode(.inline)
+      .navigationBarBackButtonHidden()
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Cancel", icon: .close, action: cancel)
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          if busy {
+            ProgressView()
+          } else {
+            Button("Save", icon: .check, action: save)
+              .disabled(!ready)
+          }
+        }
+      }
+      .kettuOnChange(of: title) { _, new in
+        if new.count > MemoryDraft.titleChars { title = String(new.prefix(MemoryDraft.titleChars)) }
+      }
+      .kettuOnChange(of: summary) { _, new in
+        // The summary is one line in the index agents read, so a pasted break becomes a space.
+        var line = new.replacing(/\s*\n\s*/, with: " ")
+        if line.count > MemoryDraft.descriptionChars { line = String(line.prefix(MemoryDraft.descriptionChars)) }
+        if line != new { summary = line }
+      }
+      .kettuOnChange(of: content) { _, new in
+        if new.count > MemoryDraft.bodyChars { content = String(new.prefix(MemoryDraft.bodyChars)) }
+      }
+      .onAppear { if id == nil { titleFocused = true } }
+      .failureAlert($failure, title: "Couldn't save it")
     }
-    .kettuOnChange(of: title) { _, new in
-      if new.count > MemoryDraft.titleChars { title = String(new.prefix(MemoryDraft.titleChars)) }
-    }
-    .kettuOnChange(of: summary) { _, new in
-      // The summary is one line in the index agents read, so a pasted break becomes a space.
-      var line = new.replacing(/\s*\n\s*/, with: " ")
-      if line.count > MemoryDraft.descriptionChars { line = String(line.prefix(MemoryDraft.descriptionChars)) }
-      if line != new { summary = line }
-    }
-    .kettuOnChange(of: content) { _, new in
-      if new.count > MemoryDraft.bodyChars { content = String(new.prefix(MemoryDraft.bodyChars)) }
-    }
-    .onAppear { if id == nil { titleFocused = true } }
-    .failureAlert($failure, title: "Couldn't save it")
   }
 
   private func save() {

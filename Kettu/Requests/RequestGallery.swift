@@ -31,90 +31,94 @@
     }
 
     var body: some View {
-      let (name, entry) = pages[page % pages.count]
-      VStack(spacing: 0) {
-        HStack {
-          Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
-          Spacer()
-          Button {
-            page += 1
-          } label: {
-            Text(verbatim: "Next")
-          }
-          .accessibilityIdentifier("gallery-next")
-        }
-        .padding(.horizontal, 20)
-        ScrollView {
-          if name == "states" {
-            states
-          } else if name == "viewers" {
-            ViewersMenu(
-              host: host, viewers: [SessionViewer(kind: "host")], worktree: ("feat/report-json", 2)
-            )
-            .padding(.top, 40)
-          } else if name == "cache-expired" {
-            CacheExpiredPop(tokens: 64_200) {}.padding(16).padding(.top, 300)
-          } else if name == "side-chat-other" {
-            Color.clear.frame(height: 1)
-          } else if name == "chips" {
-            // A pull request chip whose title the host has read.
-            PlainTextEditor(
-              placeholder: "Reply…", text: .constant(Self.chipDraft), isFocused: .constant(false), style: .callout,
-              references: ["/review"], chips: ["@report.ts"],
-              chipTitles: ["https://github.com/acme/habit-tracker/pull/214": "CSV output"]
-            )
-            .padding(16)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
-            .padding(8).padding(.top, 360)
-          } else if name == "switch-strip" {
-            // A session switching agents: the strip the composer sits under.
-            SwitchTab(agentId: "codex", name: "Codex", summarize: .constant(true), undo: {})
-              .padding(.horizontal, 8).padding(.top, 420)
-          } else {
-            card(entry, last: name == "question-last").padding(16)
-          }
-        }
-        if let request = OpenRequest(entry), !request.answeredInline {
-          RequestDock(
-            request: request, answerer: RequestAnswerer(host: host, sessionId: "gallery"),
-            agentName: "Claude Code", computer: "MacBook Pro", folder: "/Users/me/habit-tracker", drafts: drafts,
-            replyInstead: {},
-            own: { request in
-              guard case .mcpAsk(let tool) = request,
-                case .form(let server, let message, let fields) =
-                  tool.permission?.elicitation
-              else { return nil }
-              return AnyView(
-                ElicitationFormCard(
-                  tool: tool, server: server, message: message, fields: fields, model: host.session("gallery"),
-                  dock: true))
+      WithPerceptionTracking {
+        let (name, entry) = pages[page % pages.count]
+        VStack(spacing: 0) {
+          HStack {
+            Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
+            Spacer()
+            Button {
+              page += 1
+            } label: {
+              Text(verbatim: "Next")
             }
-          )
-          .padding(.bottom, 4)
-        }
-      }
-      .sheet(
-        isPresented: Binding(
-          get: { pages[page % pages.count].0 == "side-chat-other" }, set: { if !$0 { page += 1 } })
-      ) {
-        SideChatSheet(
-          model: host.session("gallery"), shown: Self.sideChat,
-          shownAgents: [Self.sideAgent])
-      }
-      .background(Palette.app.ignoresSafeArea())
-      .kettuOnChange(of: page) {
-        if case .questions(let tool) = OpenRequest(pages[page % pages.count].1) {
-          let draft = host.session("gallery").requestDrafts.questions(tool)
-          if pages[page % pages.count].0 == "question-last" {
-            draft.choices = [0: [0], 1: [0, 2]]
-            draft.index = 1
-            draft.writing = false
+            .accessibilityIdentifier("gallery-next")
           }
-          if pages[page % pages.count].0 == "question-type" {
-            draft.choices = [:]
-            draft.index = 0
-            draft.texts = [0: "Quote it, as spreadsheets expect"]
-            draft.writing = true
+          .padding(.horizontal, 20)
+          ScrollView {
+            if name == "states" {
+              states
+            } else if name == "viewers" {
+              ViewersMenu(
+                host: host, viewers: [SessionViewer(kind: "host")], worktree: ("feat/report-json", 2)
+              )
+              .padding(.top, 40)
+            } else if name == "cache-expired" {
+              CacheExpiredPop(tokens: 64_200) {}.padding(16).padding(.top, 300)
+            } else if name == "side-chat-other" {
+              Color.clear.frame(height: 1)
+            } else if name == "chips" {
+              // A pull request chip whose title the host has read.
+              PlainTextEditor(
+                placeholder: "Reply…", text: .constant(Self.chipDraft), isFocused: .constant(false), style: .callout,
+                references: ["/review"], chips: ["@report.ts"],
+                chipTitles: ["https://github.com/acme/habit-tracker/pull/214": "CSV output"]
+              )
+              .padding(16)
+              .background(Palette.card, in: RoundedRectangle(cornerRadius: 25, style: .continuous))
+              .padding(8).padding(.top, 360)
+            } else if name == "switch-strip" {
+              // A session switching agents: the strip the composer sits under.
+              SwitchTab(agentId: "codex", name: "Codex", summarize: .constant(true), undo: {})
+                .padding(.horizontal, 8).padding(.top, 420)
+            } else {
+              card(entry, last: name == "question-last").padding(16)
+            }
+          }
+          if let request = OpenRequest(entry), !request.answeredInline {
+            RequestDock(
+              request: request, answerer: RequestAnswerer(host: host, sessionId: "gallery"),
+              agentName: "Claude Code", computer: "MacBook Pro", folder: "/Users/me/habit-tracker", drafts: drafts,
+              replyInstead: {},
+              own: { request in
+                guard case .mcpAsk(let tool) = request,
+                  case .form(let server, let message, let fields) =
+                    tool.permission?.elicitation
+                else { return nil }
+                return AnyView(
+                  ElicitationFormCard(
+                    tool: tool, server: server, message: message, fields: fields, model: host.session("gallery"),
+                    dock: true))
+              }
+            )
+            .padding(.bottom, 4)
+          }
+        }
+        .sheet(
+          isPresented: Binding(
+            get: { pages[page % pages.count].0 == "side-chat-other" }, set: { if !$0 { page += 1 } })
+        ) {
+          WithPerceptionTracking {
+            SideChatSheet(
+              model: host.session("gallery"), shown: Self.sideChat,
+              shownAgents: [Self.sideAgent])
+          }
+        }
+        .background(Palette.app.ignoresSafeArea())
+        .kettuOnChange(of: page) {
+          if case .questions(let tool) = OpenRequest(pages[page % pages.count].1) {
+            let draft = host.session("gallery").requestDrafts.questions(tool)
+            if pages[page % pages.count].0 == "question-last" {
+              draft.choices = [0: [0], 1: [0, 2]]
+              draft.index = 1
+              draft.writing = false
+            }
+            if pages[page % pages.count].0 == "question-type" {
+              draft.choices = [:]
+              draft.index = 0
+              draft.texts = [0: "Quote it, as spreadsheets expect"]
+              draft.writing = true
+            }
           }
         }
       }

@@ -20,15 +20,17 @@ struct HomeGreeting: View {
   let line: Line
   /// The computer Home is filtered to, which the title names instead of the greeting.
   var chosen: HostModel?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    TabHello(title: title) {
-      HStack(spacing: 5) { second }
-        .frame(minHeight: 22)
-        .accessibilityElement(children: .combine)
+    WithPerceptionTracking {
+      TabHello(title: title) {
+        HStack(spacing: 5) { second }
+          .frame(minHeight: 22)
+          .accessibilityElement(children: .combine)
+      }
+      .padding(.top, 6)
     }
-    .padding(.top, 6)
   }
 
   private var title: Text {

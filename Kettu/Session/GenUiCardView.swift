@@ -10,7 +10,7 @@ struct GenUiCardView: View {
   let entry: GenUiEntry
   let model: SessionModel
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var draftState: GenUiState
   @State private var busy = false
   @State private var errorMessage: String?
@@ -46,22 +46,24 @@ struct GenUiCardView: View {
   }
 
   var body: some View {
-    Group {
-      if entry.isSettled {
-        settledBar
-      } else {
-        activeCard
+    WithPerceptionTracking {
+      Group {
+        if entry.isSettled {
+          settledBar
+        } else {
+          activeCard
+        }
       }
-    }
-    .kettuOnChange(of: entry.state) { _, nextRemote in
-      // Sync local state when the agent updates the card in place via `render_ui(id, patchState)`.
-      if draftState != nextRemote {
-        draftState = nextRemote
+      .kettuOnChange(of: entry.state) { _, nextRemote in
+        // Sync local state when the agent updates the card in place via `render_ui(id, patchState)`.
+        if draftState != nextRemote {
+          draftState = nextRemote
+        }
       }
-    }
-    .onDisappear {
-      saveTask?.cancel()
-      saveTask = nil
+      .onDisappear {
+        saveTask?.cancel()
+        saveTask = nil
+      }
     }
   }
 

@@ -6,7 +6,7 @@ import SwiftUI
 struct AgentPage: View {
   let host: HostModel
   let agentId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var confirm: Confirmation?
   @State private var failure: String?
@@ -30,67 +30,81 @@ struct AgentPage: View {
   private var harness: String { AgentMark.harness(agentId) }
 
   var body: some View {
-    Group {
-      if let agent {
-        page(agent)
-      } else {
-        KettuContentUnavailableView("This agent is gone", image: .help)
-      }
-    }
-    .heroPage(density: .compact)
-    .confirmation($confirm)
-    .failureAlert($failure)
-    .sheet(isPresented: $settingKey) {
-      if let agent { AgentKeySheet(host: host, agent: agent) }
-    }
-    .sheet(isPresented: $addingProvider) {
-      if let agent { AddProviderSheet(host: host, agent: agent) }
-    }
-    .sheet(item: $providerKey) { provider in
-      if let agent {
-        NavigationStack { ProviderKeyPage(host: host, agent: agent, provider: provider) }
-      }
-    }
-    .sheet(isPresented: $choosingMode) {
-      if let agent {
-        StartModeSheet(host: host, agent: agent, choices: modeChoices, stored: admin.settings?.startModes[agent.id]) {
-          value in run { try await admin.update(HostSettingsPatch().startMode(agent.id, value)) }
+    WithPerceptionTracking {
+      Group {
+        if let agent {
+          page(agent)
+        } else {
+          KettuContentUnavailableView("This agent is gone", image: .help)
         }
-        .presentationDetents([.medium, .large])
-        .kettuSheet()
       }
-    }
-    .sheet(item: $compactEditing) { target in
-      if let agent, let compact {
-        CompactValueSheet(agent: agent, settings: compact, target: target) { value in
-          run {
-            try await host.client.setAutoCompact(agentId, model: target.model, value: value)
-            await readCompact()
+      .heroPage(density: .compact)
+      .confirmation($confirm)
+      .failureAlert($failure)
+      .sheet(isPresented: $settingKey) {
+        WithPerceptionTracking {
+          if let agent { AgentKeySheet(host: host, agent: agent) }
+        }
+      }
+      .sheet(isPresented: $addingProvider) {
+        WithPerceptionTracking {
+          if let agent { AddProviderSheet(host: host, agent: agent) }
+        }
+      }
+      .sheet(item: $providerKey) { provider in
+        WithPerceptionTracking {
+          if let agent {
+            NavigationStack { ProviderKeyPage(host: host, agent: agent, provider: provider) }
           }
         }
-        .presentationDetents([.height(440)])
-        .kettuSheet()
       }
-    }
-    .sheet(isPresented: $renaming) {
-      NavigationStack {
-        NameEditPage(
-          title: String(localized: "Rename"), initial: agent?.name ?? "",
-          note: String(localized: "The name its sessions and menus show, on every device.")
-        ) { name in
-          try await host.client.renameAgent(agentId, name: name)
+      .sheet(isPresented: $choosingMode) {
+        WithPerceptionTracking {
+          if let agent {
+            StartModeSheet(host: host, agent: agent, choices: modeChoices, stored: admin.settings?.startModes[agent.id]) {
+              value in run { try await admin.update(HostSettingsPatch().startMode(agent.id, value)) }
+            }
+            .presentationDetents([.medium, .large])
+            .kettuSheet()
+          }
         }
       }
-    }
-    .task {
-      try? await host.client.refreshAccount(agentId)
-      readAt = .now
-    }
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected else { return }
-      await readCompact()
-      guard harness == "claude-code" else { return }
-      claude = try? await host.client.claudeSettings(agentId)
+      .sheet(item: $compactEditing) { target in
+        WithPerceptionTracking {
+          if let agent, let compact {
+            CompactValueSheet(agent: agent, settings: compact, target: target) { value in
+              run {
+                try await host.client.setAutoCompact(agentId, model: target.model, value: value)
+                await readCompact()
+              }
+            }
+            .presentationDetents([.height(440)])
+            .kettuSheet()
+          }
+        }
+      }
+      .sheet(isPresented: $renaming) {
+        WithPerceptionTracking {
+          NavigationStack {
+            NameEditPage(
+              title: String(localized: "Rename"), initial: agent?.name ?? "",
+              note: String(localized: "The name its sessions and menus show, on every device.")
+            ) { name in
+              try await host.client.renameAgent(agentId, name: name)
+            }
+          }
+        }
+      }
+      .task {
+        try? await host.client.refreshAccount(agentId)
+        readAt = .now
+      }
+      .task(id: host.state.isConnected) {
+        guard host.state.isConnected else { return }
+        await readCompact()
+        guard harness == "claude-code" else { return }
+        claude = try? await host.client.claudeSettings(agentId)
+      }
     }
   }
 
@@ -831,37 +845,39 @@ private struct StartModeSheet: View {
   private static let fullAccess: Set<String> = ["bypassPermissions", "agent-full-access", "danger-full-access"]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      SheetHeader(
-        title: Text("Mode for new sessions"),
-        note: Text("\(agent.harnessName ?? agent.name) on \(host.displayName)"))
-      ScrollView {
-        VStack(spacing: 2) {
-          row(
-            value: nil, title: Text("Follow \(agent.harnessName ?? agent.name)"),
-            note: Text("Starts where its own settings say"), full: false
-          ) {
-            AgentMark(agent.id, size: 20).grayscale(1).opacity(0.75)
-          }
-          ForEach(choices, id: \.value) { choice in
-            let full = Self.fullAccess.contains(choice.value)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        SheetHeader(
+          title: Text("Mode for new sessions"),
+          note: Text("\(agent.harnessName ?? agent.name) on \(host.displayName)"))
+        ScrollView {
+          VStack(spacing: 2) {
             row(
-              value: choice.value, title: Text(verbatim: choice.name),
-              note: choice.description.map { Text(verbatim: $0) }, full: full
+              value: nil, title: Text("Follow \(agent.harnessName ?? agent.name)"),
+              note: Text("Starts where its own settings say"), full: false
             ) {
-              Image(icon: Self.icon(choice.value))
-                .foregroundStyle(
-                  full ? Palette.dangerStrong : choice.value.contains("auto") ? Palette.violet : Palette.iconInk)
+              AgentMark(agent.id, size: 20).grayscale(1).opacity(0.75)
+            }
+            ForEach(choices, id: \.value) { choice in
+              let full = Self.fullAccess.contains(choice.value)
+              row(
+                value: choice.value, title: Text(verbatim: choice.name),
+                note: choice.description.map { Text(verbatim: $0) }, full: full
+              ) {
+                Image(icon: Self.icon(choice.value))
+                  .foregroundStyle(
+                    full ? Palette.dangerStrong : choice.value.contains("auto") ? Palette.violet : Palette.iconInk)
+              }
             }
           }
+          .padding(.horizontal, 8)
+          Text("Sessions an agent starts never go wider than Auto.")
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
         }
-        .padding(.horizontal, 8)
-        Text("Sessions an agent starts never go wider than Auto.")
-          .font(Typography.facts)
-          .foregroundStyle(Palette.ink3)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 20)
-          .padding(.top, 10)
       }
     }
   }

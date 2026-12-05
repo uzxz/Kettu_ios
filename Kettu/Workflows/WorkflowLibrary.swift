@@ -1,19 +1,18 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// One host's workflow library as New session, the thread's cards and the Marketplace show it:
 /// read when a screen that needs it appears, and again on `workflows.changed` and each connection
 /// while one does.
-@Observable
+@Perceptible
 @MainActor
 final class WorkflowLibrary {
   let host: HostModel
   private(set) var entries: [WorkflowEntry] = []
   private(set) var loaded = false
   private(set) var error: String?
-  @ObservationIgnored private var followers = 0
-  @ObservationIgnored private var following: Task<Void, Never>?
+  @PerceptionIgnored private var followers = 0
+  @PerceptionIgnored private var following: Task<Void, Never>?
 
   /// 使用弱键表绑定到 HostModel 生命周期，移除电脑后自动释放，防止永久内存泄漏。
   private static let libraries = NSMapTable<HostModel, WorkflowLibrary>.weakToStrongObjects()

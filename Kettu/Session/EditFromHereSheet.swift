@@ -19,51 +19,53 @@ struct EditFromHereSheet: View {
   }
 
   var body: some View {
-    PromptCacheClock(expiry: cacheExpiry) { nowMs in
-      VStack(alignment: .leading, spacing: 14) {
-        Text("Edit from here?")
-          .font(.title3.weight(.semibold))
-          .foregroundStyle(Palette.ink)
-          .padding(.top, 26)
-        bodyText
-          .font(.system(size: 15))
-          .foregroundStyle(Palette.ink2)
-          .fixedSize(horizontal: false, vertical: true)
-        if hasFactRows(nowMs: nowMs) {
-          VStack(alignment: .leading, spacing: 10) {
-            factRows(nowMs: nowMs)
+    WithPerceptionTracking {
+      PromptCacheClock(expiry: cacheExpiry) { nowMs in
+        VStack(alignment: .leading, spacing: 14) {
+          Text("Edit from here?")
+            .font(.title3.weight(.semibold))
+            .foregroundStyle(Palette.ink)
+            .padding(.top, 26)
+          bodyText
+            .font(.system(size: 15))
+            .foregroundStyle(Palette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+          if hasFactRows(nowMs: nowMs) {
+            VStack(alignment: .leading, spacing: 10) {
+              factRows(nowMs: nowMs)
+            }
+            .padding(.top, 2)
           }
-          .padding(.top, 2)
+          VStack(spacing: 10) {
+            Button {
+              dismiss()
+              model.editFromMessage(facts.entryId)
+            } label: {
+              Text(LocalizedStringResource("Edit from here: confirm", defaultValue: "Edit"))
+            }
+            .buttonStyle(.primary(.large, fill: true))
+            Button {
+              dismiss()
+            } label: {
+              Text("Cancel")
+            }
+            .buttonStyle(.secondary(.large, fill: true))
+          }
+          .padding(.top, 4)
         }
-        VStack(spacing: 10) {
-          Button {
-            dismiss()
-            model.editFromMessage(facts.entryId)
-          } label: {
-            Text(LocalizedStringResource("Edit from here: confirm", defaultValue: "Edit"))
-          }
-          .buttonStyle(.primary(.large, fill: true))
-          Button {
-            dismiss()
-          } label: {
-            Text("Cancel")
-          }
-          .buttonStyle(.secondary(.large, fill: true))
+        .padding(.horizontal, 24)
+        .padding(.bottom, 8)
+        .onGeometryChange(for: CGFloat.self) {
+          GeometrySafety.nonNegativeFinite($0.size.height)
+        } action: { measured in
+          guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+          height = measured
         }
-        .padding(.top, 4)
       }
-      .padding(.horizontal, 24)
-      .padding(.bottom, 8)
-      .onGeometryChange(for: CGFloat.self) {
-        GeometrySafety.nonNegativeFinite($0.size.height)
-      } action: { measured in
-        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-        height = measured
-      }
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, minimum: 260, fallback: 260))])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
     }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, minimum: 260, fallback: 260))])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
   }
 
   private var bodyText: Text {

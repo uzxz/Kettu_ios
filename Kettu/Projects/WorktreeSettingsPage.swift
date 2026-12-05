@@ -25,40 +25,42 @@ struct WorktreeSettingsPage: View {
   private var disabled: Bool { loaded == nil || !allowed || saving || !host.state.isConnected }
 
   var body: some View {
-    Form {
-      if let loadError {
-        Section {
-          VStack(alignment: .leading, spacing: 10) {
-            Text(verbatim: loadError).foregroundStyle(Palette.dangerStrong)
-            Button("Retry") {
-              self.loadError = nil
-              attempt += 1
+    WithPerceptionTracking {
+      Form {
+        if let loadError {
+          Section {
+            VStack(alignment: .leading, spacing: 10) {
+              Text(verbatim: loadError).foregroundStyle(Palette.dangerStrong)
+              Button("Retry") {
+                self.loadError = nil
+                attempt += 1
+              }
+              .buttonStyle(.secondary(.small))
             }
-            .buttonStyle(.secondary(.small))
+            .padding(.vertical, 4)
           }
-          .padding(.vertical, 4)
-        }
-      } else if loaded == nil {
-        Section { FormLoadingRow() }
-      } else {
-        fields
-      }
-    }
-    .formPage(Text("Worktree settings"), subtitle: Text(verbatim: project.name))
-    .toolbar {
-      if allowed && loaded != nil {
-        ToolbarItem(placement: .confirmationAction) {
-          if saving {
-            ProgressView()
-          } else {
-            Button("Save", action: save)
-              .disabled(disabled)
-          }
+        } else if loaded == nil {
+          Section { FormLoadingRow() }
+        } else {
+          fields
         }
       }
+      .formPage(Text("Worktree settings"), subtitle: Text(verbatim: project.name))
+      .toolbar {
+        if allowed && loaded != nil {
+          ToolbarItem(placement: .confirmationAction) {
+            if saving {
+              ProgressView()
+            } else {
+              Button("Save", action: save)
+                .disabled(disabled)
+            }
+          }
+        }
+      }
+      .task(id: attempt) { await load() }
+      .task { if host.info.sharedBy == nil { host.admin.start() } }
     }
-    .task(id: attempt) { await load() }
-    .task { if host.info.sharedBy == nil { host.admin.start() } }
   }
 
   @ViewBuilder private var fields: some View {

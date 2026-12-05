@@ -145,18 +145,20 @@ struct ConnectionLine: View {
   let host: HostModel
 
   var body: some View {
-    let signal = host.signal
-    Group {
-      // 仅在存在重连倒计时时启用每秒 TimelineView，在线或静置离线状态零定时重建。
-      if host.nextTry != nil {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          line(signal: signal, at: context.date)
+    WithPerceptionTracking {
+      let signal = host.signal
+      Group {
+        // 仅在存在重连倒计时时启用每秒 TimelineView，在线或静置离线状态零定时重建。
+        if host.nextTry != nil {
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            line(signal: signal, at: context.date)
+          }
+        } else {
+          line(signal: signal, at: .now)
         }
-      } else {
-        line(signal: signal, at: .now)
       }
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   private func line(signal: HostSignal, at date: Date) -> some View {
@@ -181,22 +183,24 @@ struct ConnectionCapsule: View {
   var back = false
 
   var body: some View {
-    let signal: HostSignal = back ? .online : host.signal
-    Group {
-      if !back && host.nextTry != nil {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          row(signal: signal, at: context.date)
+    WithPerceptionTracking {
+      let signal: HostSignal = back ? .online : host.signal
+      Group {
+        if !back && host.nextTry != nil {
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            row(signal: signal, at: context.date)
+          }
+        } else {
+          row(signal: signal, at: .now)
         }
-      } else {
-        row(signal: signal, at: .now)
       }
+      .font(.footnote)
+      .lineLimit(1)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 7)
+      .kettuGlass(in: Capsule())
+      .padding(.horizontal, 16)
     }
-    .font(.footnote)
-    .lineLimit(1)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 7)
-    .kettuGlass(in: Capsule())
-    .padding(.horizontal, 16)
   }
 
   private func row(signal: HostSignal, at date: Date) -> some View {

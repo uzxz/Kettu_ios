@@ -27,7 +27,7 @@ struct NewSessionView: View {
   let target: NewSessionTarget
   /// Pushed on a stack, which gives it its bar and the way back; else it brings its own.
   var pushed = false
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var prompt = ""
   @State private var hostId: String?
@@ -146,106 +146,116 @@ struct NewSessionView: View {
   }
 
   var body: some View {
-    Group {
-      if pushed {
-        page
-      } else {
-        NavigationStack {
-          page.toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button("Close", icon: .close) { dismiss() }
+    WithPerceptionTracking {
+      Group {
+        if pushed {
+          page
+        } else {
+          NavigationStack {
+            page.toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button("Close", icon: .close) { dismiss() }
+              }
             }
           }
         }
       }
-    }
-    .alert(
-      workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
-      isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
-    }
-    .attachmentPickers(attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
-    .onAppear {
-      if keeping == .notYet, target.draft.isEmpty, target.files.isEmpty {
-        restoreDraft()
-        keeping = .on
+      .alert(
+        workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
+        isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
       }
-      if prompt.isEmpty { prompt = target.draft }
-      let last = app.lastSessionPlace
-      if hostId == nil {
-        hostId =
-          target.hostId ?? last.flatMap { place in hosts.contains { $0.id == place.host.id } ? place.host.id : nil }
-          ?? hosts.first?.id
+      .attachmentPickers(attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
+      .onAppear {
+        if keeping == .notYet, target.draft.isEmpty, target.files.isEmpty {
+          restoreDraft()
+          keeping = .on
+        }
+        if prompt.isEmpty { prompt = target.draft }
+        let last = app.lastSessionPlace
+        if hostId == nil {
+          hostId =
+            target.hostId ?? last.flatMap { place in hosts.contains { $0.id == place.host.id } ? place.host.id : nil }
+            ?? hosts.first?.id
+        }
+        if projectPath == nil {
+          projectPath =
+            target.projectPath
+            ?? (last?.host.id == hostId ? last?.projectPath : nil) ?? host?.projects.first?.path
+        }
+        if let picked = target.agentId {
+          agentId = picked
+        } else if let last, last.host.id == hostId {
+          agentId = last.agentId
+        }
+        // The sheet opens for typing; the pushed page shows its projects first.
+        if !pushed { focused = true }
       }
-      if projectPath == nil {
-        projectPath =
-          target.projectPath
-          ?? (last?.host.id == hostId ? last?.projectPath : nil) ?? host?.projects.first?.path
+      .kettuOnChange(of: hostId) {
+        if let host, !host.projects.contains(where: { $0.path == projectPath }) {
+          projectPath = host.projects.first?.path
+        }
+        // The model and options picked belong to the computer left: an agent of the same name on
+        // another is its own, with its own account and models.
+        values = [:]
       }
-      if let picked = target.agentId {
-        agentId = picked
-      } else if let last, last.host.id == hostId {
-        agentId = last.agentId
+      .kettuOnChange(of: host?.id, initial: true) { followHost() }
+      .task(id: "\(host?.id ?? "")/\(project ?? "")") { await readBranch() }
+      .task(id: startKey) { await followPrepared() }
+      .task(id: host?.id) { await library?.follow() }
+      .task(id: host?.id) {
+        guard let host else { return }
+        await HostPlugins.of(host).follow()
       }
-      // The sheet opens for typing; the pushed page shows its projects first.
-      if !pushed { focused = true }
-    }
-    .kettuOnChange(of: hostId) {
-      if let host, !host.projects.contains(where: { $0.path == projectPath }) {
-        projectPath = host.projects.first?.path
-      }
-      // The model and options picked belong to the computer left: an agent of the same name on
-      // another is its own, with its own account and models.
-      values = [:]
-    }
-    .kettuOnChange(of: host?.id, initial: true) { followHost() }
-    .task(id: "\(host?.id ?? "")/\(project ?? "")") { await readBranch() }
-    .task(id: startKey) { await followPrepared() }
-    .task(id: host?.id) { await library?.follow() }
-    .task(id: host?.id) {
-      guard let host else { return }
-      await HostPlugins.of(host).follow()
-    }
-    .kettuOnChange(of: options) { applyRoleSuggests() }
-    .kettuOnChange(of: hostId) { role = nil }
-    .kettuOnChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
-    .kettuOnChange(of: agents.map(\.id)) { firstToStepAgent() }
-    .sheet(item: $picking) { choice in
-      if let host { stepSheet(choice, host: host) }
-    }
-    .sheet(isPresented: $choosingWorktree) {
-      if let host, let worktreePlace { WorktreeSheet(host: host, place: worktreePlace) }
-    }
-    .sheet(isPresented: $choosingWorkflow) {
-      if let host, let library {
-        WorkflowSheet(
-          library: library, chosen: workflow?.entry.id, pace: $pace, choose: chooseWorkflow,
-          open: { route = .workflow(hostId: host.id, workflowId: $0) },
-          findMore: { route = .marketplace(hostId: host.id, tab: .workflows) })
-      }
-    }
-    .sheet(isPresented: $openingFolder) {
-      if let host {
-        HostFolderBrowser(
-          host: host,
-          note: Text(
-            "The project stays on \(host.displayName) and is not copied to this \(UIDevice.current.model); the agent reads and writes it there."
-          )
-        ) { path in
-          let added = try await host.client.addProject(path)
-          projectPath = added.path
-          noProject = false
+      .kettuOnChange(of: options) { applyRoleSuggests() }
+      .kettuOnChange(of: hostId) { role = nil }
+      .kettuOnChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
+      .kettuOnChange(of: agents.map(\.id)) { firstToStepAgent() }
+      .sheet(item: $picking) { choice in
+        WithPerceptionTracking {
+          if let host { stepSheet(choice, host: host) }
         }
       }
-    }
-    .task(id: "\(host?.id ?? "")/\(project ?? "")/\(inWorktree)") {
-      // A branch named for the send needs the project's template even while the sheet is closed.
-      guard inWorktree, let host, let project, WorktreeChoice.shared.template(host: host.id, project: project) == nil
-      else { return }
-      await WorktreeChoice.shared.readTemplate(host.client, host: host.id, project: project)
+      .sheet(isPresented: $choosingWorktree) {
+        WithPerceptionTracking {
+          if let host, let worktreePlace { WorktreeSheet(host: host, place: worktreePlace) }
+        }
+      }
+      .sheet(isPresented: $choosingWorkflow) {
+        WithPerceptionTracking {
+          if let host, let library {
+            WorkflowSheet(
+              library: library, chosen: workflow?.entry.id, pace: $pace, choose: chooseWorkflow,
+              open: { route = .workflow(hostId: host.id, workflowId: $0) },
+              findMore: { route = .marketplace(hostId: host.id, tab: .workflows) })
+          }
+        }
+      }
+      .sheet(isPresented: $openingFolder) {
+        WithPerceptionTracking {
+          if let host {
+            HostFolderBrowser(
+              host: host,
+              note: Text(
+                "The project stays on \(host.displayName) and is not copied to this \(UIDevice.current.model); the agent reads and writes it there."
+              )
+            ) { path in
+              let added = try await host.client.addProject(path)
+              projectPath = added.path
+              noProject = false
+            }
+          }
+        }
+      }
+      .task(id: "\(host?.id ?? "")/\(project ?? "")/\(inWorktree)") {
+        // A branch named for the send needs the project's template even while the sheet is closed.
+        guard inWorktree, let host, let project, WorktreeChoice.shared.template(host: host.id, project: project) == nil
+        else { return }
+        await WorktreeChoice.shared.readTemplate(host.client, host: host.id, project: project)
+      }
     }
   }
 
@@ -1092,38 +1102,40 @@ struct HostMenuItem: View {
   let action: () -> Void
 
   var body: some View {
-    Button(action: action) {
-      HStack(spacing: 11) {
-        HostIcon(host.info, size: 18, relativeTo: .body).foregroundStyle(Palette.iconInk).frame(width: 20)
-        VStack(alignment: .leading, spacing: 1) {
-          HStack(spacing: 8) {
-            Text(verbatim: host.displayName)
-              .font(Typography.body.weight(selected ? .medium : .regular))
-              .foregroundStyle(Palette.ink)
-              .layoutPriority(1)
-            Spacer(minLength: 0)
-            if let live = host.load.shownLive { LoadFigures(load: live.load) }
+    WithPerceptionTracking {
+      Button(action: action) {
+        HStack(spacing: 11) {
+          HostIcon(host.info, size: 18, relativeTo: .body).foregroundStyle(Palette.iconInk).frame(width: 20)
+          VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 8) {
+              Text(verbatim: host.displayName)
+                .font(Typography.body.weight(selected ? .medium : .regular))
+                .foregroundStyle(Palette.ink)
+                .layoutPriority(1)
+              Spacer(minLength: 0)
+              if let live = host.load.shownLive { LoadFigures(load: live.load) }
+            }
+            if let note {
+              Text(verbatim: note).font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
+            }
           }
-          if let note {
-            Text(verbatim: note).font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
-          }
+          .lineLimit(1)
+          Image(icon: .check)
+            .font(Typography.icon(16, .semibold))
+            .foregroundStyle(Palette.control)
+            .opacity(selected ? 1 : 0)
         }
-        .lineLimit(1)
-        Image(icon: .check)
-          .font(Typography.icon(16, .semibold))
-          .foregroundStyle(Palette.control)
-          .opacity(selected ? 1 : 0)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 48)
+        .background(selected ? Palette.hover : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
       }
-      .padding(.horizontal, 12)
-      .frame(minHeight: 48)
-      .background(selected ? Palette.hover : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .contentShape(Rectangle())
+      .buttonStyle(MenuCardRowStyle())
+      .disabled(disabled)
+      .followsLoad(host)
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(selected ? .isSelected : [])
     }
-    .buttonStyle(MenuCardRowStyle())
-    .disabled(disabled)
-    .followsLoad(host)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(selected ? .isSelected : [])
   }
 
   private var note: String? {

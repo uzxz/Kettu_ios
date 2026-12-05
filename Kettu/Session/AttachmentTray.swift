@@ -18,66 +18,68 @@ struct AttachmentTray: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      ScrollView(.horizontal) {
-        HStack(spacing: 10) {
-          ForEach(attachments.items.filter { $0.mention == nil }) { attachment in
-            if attachment.pasted != nil {
-              Menu {
-                Section {
-                  Button("Preview", icon: .eye) { previewing = attachment }
-                } header: {
-                  Text("\(attachment.name) · ^[\(attachment.lines ?? 0) line](inflect: true)")
-                }
-                if let pasteAsText, let text = attachment.pasted {
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 6) {
+        ScrollView(.horizontal) {
+          HStack(spacing: 10) {
+            ForEach(attachments.items.filter { $0.mention == nil }) { attachment in
+              if attachment.pasted != nil {
+                Menu {
                   Section {
-                    Button {
-                      attachments.remove(attachment.id)
-                      pasteAsText(text)
-                    } label: {
-                      Label("Paste as text", icon: .text)
-                      Text("Puts the ^[\(attachment.lines ?? 0) line](inflect: true) back in the box")
+                    Button("Preview", icon: .eye) { previewing = attachment }
+                  } header: {
+                    Text("\(attachment.name) · ^[\(attachment.lines ?? 0) line](inflect: true)")
+                  }
+                  if let pasteAsText, let text = attachment.pasted {
+                    Section {
+                      Button {
+                        attachments.remove(attachment.id)
+                        pasteAsText(text)
+                      } label: {
+                        Label("Paste as text", icon: .text)
+                        Text("Puts the ^[\(attachment.lines ?? 0) line](inflect: true) back in the box")
+                      }
                     }
                   }
+                  Section {
+                    Button("Remove", icon: .trash, role: .destructive) { attachments.remove(attachment.id) }
+                      .destructiveMenuIcon()
+                  }
+                } label: {
+                  AttachmentTile(attachment: attachment) { attachments.remove(attachment.id) }
                 }
-                Section {
-                  Button("Remove", icon: .trash, role: .destructive) { attachments.remove(attachment.id) }
-                    .destructiveMenuIcon()
-                }
-              } label: {
+                .menuOrder(.fixed)
+                .buttonStyle(.plain)
+              } else {
                 AttachmentTile(attachment: attachment) { attachments.remove(attachment.id) }
               }
-              .menuOrder(.fixed)
-              .buttonStyle(.plain)
-            } else {
-              AttachmentTile(attachment: attachment) { attachments.remove(attachment.id) }
+            }
+          }
+          // Room for each tile's remove button.
+          .padding(.top, 8)
+          .padding(.trailing, 8)
+        }
+        .scrollIndicators(.hidden)
+        .sheet(item: $previewing) { attachment in
+          NavigationStack {
+            ScrollView {
+              MonoLog(text: attachment.pasted ?? "", size: 12.5).padding(16)
+            }
+            .navigationTitle(attachment.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+              ToolbarItem(placement: .topBarTrailing) {
+                Button("Done", icon: .check) { previewing = nil }
+              }
             }
           }
         }
-        // Room for each tile's remove button.
-        .padding(.top, 8)
-        .padding(.trailing, 8)
-      }
-      .scrollIndicators(.hidden)
-      .sheet(item: $previewing) { attachment in
-        NavigationStack {
-          ScrollView {
-            MonoLog(text: attachment.pasted ?? "", size: 12.5).padding(16)
-          }
-          .navigationTitle(attachment.name)
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-              Button("Done", icon: .check) { previewing = nil }
-            }
-          }
+        ForEach(attachments.items.filter { $0.failure != nil }) { attachment in
+          Text("“\(attachment.name)” wasn't added. \(attachment.failure ?? "")")
+            .font(.footnote)
+            .foregroundStyle(Palette.danger)
+            .fixedSize(horizontal: false, vertical: true)
         }
-      }
-      ForEach(attachments.items.filter { $0.failure != nil }) { attachment in
-        Text("“\(attachment.name)” wasn't added. \(attachment.failure ?? "")")
-          .font(.footnote)
-          .foregroundStyle(Palette.danger)
-          .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
@@ -184,29 +186,31 @@ private struct AttachmentPickers: ViewModifier {
   @State private var photos: [PhotosPickerItem] = []
 
   func body(content: Content) -> some View {
-    content
-      .photosPicker(
-        isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: max(1, attachments?.room ?? 1),
-        matching: .images, preferredItemEncoding: .compatible
-      )
-      .kettuOnChange(of: photos) { _, picked in
-        guard !picked.isEmpty else { return }
-        photos = []
-        for item in picked {
-          attachments?.attachImage {
-            guard let data = try await item.loadTransferable(type: Data.self) else { throw MediaFailure.unreadable }
-            return data
+    WithPerceptionTracking {
+      content
+        .photosPicker(
+          isPresented: $choosingPhotos, selection: $photos, maxSelectionCount: max(1, attachments?.room ?? 1),
+          matching: .images, preferredItemEncoding: .compatible
+        )
+        .kettuOnChange(of: photos) { _, picked in
+          guard !picked.isEmpty else { return }
+          photos = []
+          for item in picked {
+            attachments?.attachImage {
+              guard let data = try await item.loadTransferable(type: Data.self) else { throw MediaFailure.unreadable }
+              return data
+            }
           }
         }
-      }
-      .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
-        result in
-        guard case .success(let urls) = result, let attachments else { return }
-        for url in urls.prefix(attachments.room) { attachments.attachFile(url) }
-      }
-      .fullScreenCover(isPresented: $takingPhoto) {
-        CameraPicker { data in attachments?.attachImage { data } }.ignoresSafeArea()
-      }
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) {
+          result in
+          guard case .success(let urls) = result, let attachments else { return }
+          for url in urls.prefix(attachments.room) { attachments.attachFile(url) }
+        }
+        .fullScreenCover(isPresented: $takingPhoto) {
+          CameraPicker { data in attachments?.attachImage { data } }.ignoresSafeArea()
+        }
+    }
   }
 }
 

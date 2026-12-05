@@ -11,53 +11,55 @@ struct HomeSessionRow<Label: View>: View {
   /// Sessions hang under it, so the menu offers to archive it alone.
   var hasKids = false
   @ViewBuilder let label: () -> Label
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
   @State private var deleting = false
   @State private var renaming = false
   @State private var archiving: ArchiveAsk?
 
   var body: some View {
-    Button(action: open, label: label)
-      .buttonStyle(RowPressStyle())
-      .accessibilityElement(children: .combine)
-      .contextMenu {
-        HomeSessionMenu(
-          host: host, summary: summary, hasKids: hasKids, rename: { renaming = true },
-          archive: archiveAll, delete: { deleting = true })
-      }
-      .deleteSessionAlert(isPresented: $deleting, host: host, summary: summary)
-      .renameSessionAlert(isPresented: $renaming, host: host, summary: summary)
-      .sheet(item: $archiving) { ask in ArchiveSheet(ask: ask) }
-      .swipeActions(edge: .trailing) {
-        if swipes {
-          // Not the destructive role, which takes the row away before the user has confirmed.
-          SwipeButton(title: Text("Delete"), icon: .trash, color: Palette.dangerStrong) { deleting = true }
-          // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
-          if summary.parentId == nil {
-            SwipeButton(title: Text("Archive"), icon: .archive, color: Palette.violet, action: archiveAll)
-          }
+    WithPerceptionTracking {
+      Button(action: open, label: label)
+        .buttonStyle(RowPressStyle())
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+          HomeSessionMenu(
+            host: host, summary: summary, hasKids: hasKids, rename: { renaming = true },
+            archive: archiveAll, delete: { deleting = true })
         }
-      }
-      .swipeActions(edge: .leading) {
-        if swipes {
-          if summary.parentId == nil {
-            let pinned = summary.pinnedAt != nil
-            SwipeButton(
-              title: pinned ? Text("Unpin") : Text("Pin"), icon: pinned ? .unpin : .pin, color: Palette.usageOrange
-            ) {
-              host.pin(summary.id, !pinned)
+        .deleteSessionAlert(isPresented: $deleting, host: host, summary: summary)
+        .renameSessionAlert(isPresented: $renaming, host: host, summary: summary)
+        .sheet(item: $archiving) { ask in ArchiveSheet(ask: ask) }
+        .swipeActions(edge: .trailing) {
+          if swipes {
+            // Not the destructive role, which takes the row away before the user has confirmed.
+            SwipeButton(title: Text("Delete"), icon: .trash, color: Palette.dangerStrong) { deleting = true }
+            // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
+            if summary.parentId == nil {
+              SwipeButton(title: Text("Archive"), icon: .archive, color: Palette.violet, action: archiveAll)
             }
           }
-          let unread = summary.attention == .unread
-          SwipeButton(
-            title: unread ? Text("Mark as read") : Text("Mark as unread"), icon: unread ? .circle : .inbox,
-            color: Palette.control
-          ) {
-            host.markUnread(summary.id, !unread)
+        }
+        .swipeActions(edge: .leading) {
+          if swipes {
+            if summary.parentId == nil {
+              let pinned = summary.pinnedAt != nil
+              SwipeButton(
+                title: pinned ? Text("Unpin") : Text("Pin"), icon: pinned ? .unpin : .pin, color: Palette.usageOrange
+              ) {
+                host.pin(summary.id, !pinned)
+              }
+            }
+            let unread = summary.attention == .unread
+            SwipeButton(
+              title: unread ? Text("Mark as read") : Text("Mark as unread"), icon: unread ? .circle : .inbox,
+              color: Palette.control
+            ) {
+              host.markUnread(summary.id, !unread)
+            }
           }
         }
-      }
+    }
   }
 
   private func open() {
@@ -115,52 +117,54 @@ struct SessionFacts: View {
   /// Narrow sidebar row layout: uses tighter spacing and omits the git branch when the host pill
   /// is also shown so the project name always keeps readable width without crowding or overlap.
   var compact = false
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var showsHost: Bool { app.hosts.count > 1 && app.hostFilter == nil }
 
   var body: some View {
-    let gap: CGFloat = compact ? 6 : 8
-    // Keep facts in a single flat HStack with explicit priorities: project name and short badges
-    // take priority over the trailing host pill and git branch, and Spacer has the lowest priority.
-    HStack(spacing: 0) {
-      if summary.scratch {
-        HomeFact(icon: .chat, text: Text("No project"))
-          .layoutPriority(1)
-      } else {
-        ProjectHomeFact(icon: host.projectIcon(summary.projectPath), name: host.projectName(summary.projectPath))
-          .layoutPriority(1)
-      }
-      if let pr = summary.pr {
-        HomeFact(pr: pr)
-          .padding(.leading, gap)
-          .layoutPriority(1)
-      }
-      if let folded {
-        HomeFact.below(folded)
-          .padding(.leading, gap)
-          .layoutPriority(1)
-      }
-      if let ending {
-        ending
-          .lineLimit(1)
-          .truncationMode(.tail)
-          .padding(.leading, gap)
+    WithPerceptionTracking {
+      let gap: CGFloat = compact ? 6 : 8
+      // Keep facts in a single flat HStack with explicit priorities: project name and short badges
+      // take priority over the trailing host pill and git branch, and Spacer has the lowest priority.
+      HStack(spacing: 0) {
+        if summary.scratch {
+          HomeFact(icon: .chat, text: Text("No project"))
+            .layoutPriority(1)
+        } else {
+          ProjectHomeFact(icon: host.projectIcon(summary.projectPath), name: host.projectName(summary.projectPath))
+            .layoutPriority(1)
+        }
+        if let pr = summary.pr {
+          HomeFact(pr: pr)
+            .padding(.leading, gap)
+            .layoutPriority(1)
+        }
+        if let folded {
+          HomeFact.below(folded)
+            .padding(.leading, gap)
+            .layoutPriority(1)
+        }
+        if let ending {
+          ending
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .padding(.leading, gap)
+            .layoutPriority(0)
+        } else if !(compact && showsHost), folded == nil, summary.pr == nil, let branch = summary.branch,
+          !branch.isEmpty
+        {
+          HomeFact(icon: .branch, text: Text(verbatim: branch))
+            .padding(.leading, gap)
+            .layoutPriority(-1)
+        }
+        Spacer(minLength: 0)
+          .layoutPriority(-2)
+        HomeHostFact(host: host, compact: compact, leadingSpacing: gap)
           .layoutPriority(0)
-      } else if !(compact && showsHost), folded == nil, summary.pr == nil, let branch = summary.branch,
-        !branch.isEmpty
-      {
-        HomeFact(icon: .branch, text: Text(verbatim: branch))
-          .padding(.leading, gap)
-          .layoutPriority(-1)
       }
-      Spacer(minLength: 0)
-        .layoutPriority(-2)
-      HomeHostFact(host: host, compact: compact, leadingSpacing: gap)
-        .layoutPriority(0)
+      .font(.footnote)
+      .padding(.top, 1)
     }
-    .font(.footnote)
-    .padding(.top, 1)
   }
 
   /// "Merged in #212" with the merge symbol in GitHub's purple, or "Opened #208 as a draft".
@@ -268,7 +272,7 @@ struct HomeHostFact: View {
   var compact = false
   /// Leading gap applied only when the pill is actually rendered.
   var leadingSpacing: CGFloat = 0
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @ScaledMetric(relativeTo: .caption2) private var compactMaxWidth: CGFloat = 92
   @ScaledMetric(relativeTo: .caption2) private var regularMaxWidth: CGFloat = 132
 
@@ -277,35 +281,37 @@ struct HomeHostFact: View {
   }
 
   var body: some View {
-    if app.hosts.count > 1 && app.hostFilter == nil {
-      HostPillMaxWidthLayout(maxWidth: maxPillWidth) {
-        HStack(spacing: 3) {
-          HostIcon(host.info, size: 10.5, relativeTo: .caption2)
-            .foregroundStyle(Palette.ink3)
-            .fixedSize()
-          Text(verbatim: host.displayName)
-            .font(Typography.scaled(11.5, .medium, relativeTo: .caption2))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
-            .truncationMode(.tail)
-          if !host.state.isConnected {
-            ConnectionMark(signal: host.signal, size: 5.5)
+    WithPerceptionTracking {
+      if app.hosts.count > 1 && app.hostFilter == nil {
+        HostPillMaxWidthLayout(maxWidth: maxPillWidth) {
+          HStack(spacing: 3) {
+            HostIcon(host.info, size: 10.5, relativeTo: .caption2)
+              .foregroundStyle(Palette.ink3)
               .fixedSize()
+            Text(verbatim: host.displayName)
+              .font(Typography.scaled(11.5, .medium, relativeTo: .caption2))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
+              .truncationMode(.tail)
+            if !host.state.isConnected {
+              ConnectionMark(signal: host.signal, size: 5.5)
+                .fixedSize()
+            }
           }
+          .padding(.horizontal, 6)
+          .padding(.vertical, 1.5)
+          .background(Palette.subtle, in: Capsule())
+          .clipped()
         }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 1.5)
-        .background(Palette.subtle, in: Capsule())
-        .clipped()
+        .padding(.leading, leadingSpacing)
+        .layoutPriority(0)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+          host.state.isConnected
+            ? Text(verbatim: host.displayName)
+            : Text(verbatim: "\(host.displayName), \(host.signal.name)")
+        )
       }
-      .padding(.leading, leadingSpacing)
-      .layoutPriority(0)
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(
-        host.state.isConnected
-          ? Text(verbatim: host.displayName)
-          : Text(verbatim: "\(host.displayName), \(host.signal.name)")
-      )
     }
   }
 }
@@ -435,27 +441,29 @@ struct SessionNodeRow: View, Equatable {
   private var parent: Bool { !node.children.isEmpty }
 
   var body: some View {
-    HomeSessionRow(host: host, summary: summary, hasKids: parent) {
-      Row(
-        title: Text(summary.shownTitle),
-        // Whether there is a time does not change with the clock, only what it says.
-        clock: time(at: .now) == nil
-          ? nil : RowClock(every: runs && live ? 1 : 30) { time(at: $0) ?? Text(verbatim: "") },
-        unread: summary.attention == .unread && ending == nil, pinned: summary.pinnedAt != nil,
-        plan: runs && live ? line?.plan : nil,
-        badge: node.subagents.isEmpty ? nil : AnyView(SubagentBadge(host: host, subagents: node.subagents))
-      ) {
-        mark
-      } extra: {
-        VStack(alignment: .leading, spacing: 0) {
-          SessionFacts(
-            host: host, summary: summary, folded: parent && !open ? node.children.count : nil, ending: ending?.line)
+    WithPerceptionTracking {
+      HomeSessionRow(host: host, summary: summary, hasKids: parent) {
+        Row(
+          title: Text(summary.shownTitle),
+          // Whether there is a time does not change with the clock, only what it says.
+          clock: time(at: .now) == nil
+            ? nil : RowClock(every: runs && live ? 1 : 30) { time(at: $0) ?? Text(verbatim: "") },
+          unread: summary.attention == .unread && ending == nil, pinned: summary.pinnedAt != nil,
+          plan: runs && live ? line?.plan : nil,
+          badge: node.subagents.isEmpty ? nil : AnyView(SubagentBadge(host: host, subagents: node.subagents))
+        ) {
+          mark
+        } extra: {
+          VStack(alignment: .leading, spacing: 0) {
+            SessionFacts(
+              host: host, summary: summary, folded: parent && !open ? node.children.count : nil, ending: ending?.line)
+          }
         }
       }
+      .foldChevron(open: parent ? open : nil, toggle: toggle)
+      .treeStub(parent && open)
+      .opacity(host.isOffline ? 0.45 : 1)
     }
-    .foldChevron(open: parent ? open : nil, toggle: toggle)
-    .treeStub(parent && open)
-    .opacity(host.isOffline ? 0.45 : 1)
   }
 
   private var mark: some View {
@@ -494,7 +502,7 @@ struct SessionNodeRow: View, Equatable {
 /// Home with no session yet: what Kettu does and New session, the computers that are connected
 /// with their agents, and three requests to try, each of which fills New session in.
 struct HomeEmpty: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private static let ideas: [(icon: ImageResource, title: LocalizedStringResource, detail: LocalizedStringResource)] = [
     (.bug, "Find and fix a failing test", "Runs the suite and proposes a fix"),
@@ -505,48 +513,50 @@ struct HomeEmpty: View {
   private var ready: [HostModel] { app.hosts.filter { $0.state.isConnected } }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      Text(
-        "Give an agent on one of your computers something to do. It works there while you are away, and Kettu tells you when it needs you."
-      )
-      .font(Typography.scaled(15, relativeTo: .subheadline))
-      .foregroundStyle(Palette.ink2)
-      .lineSpacing(3)
-      Button {
-        app.startNewSession()
-      } label: {
-        Label {
-          Text("New session")
-        } icon: {
-          Image(icon: .newSession).imageScale(.medium).font(Typography.icon(18))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 16) {
+        Text(
+          "Give an agent on one of your computers something to do. It works there while you are away, and Kettu tells you when it needs you."
+        )
+        .font(Typography.scaled(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink2)
+        .lineSpacing(3)
+        Button {
+          app.startNewSession()
+        } label: {
+          Label {
+            Text("New session")
+          } icon: {
+            Image(icon: .newSession).imageScale(.medium).font(Typography.icon(18))
+          }
+          .padding(.leading, -1)
+          .padding(.trailing, 2)
+          .frame(minHeight: 40)
         }
-        .padding(.leading, -1)
-        .padding(.trailing, 2)
-        .frame(minHeight: 40)
+        .buttonStyle(.primary(.regular))
       }
-      .buttonStyle(.primary(.regular))
-    }
-    .padding(.horizontal, 20)
-    .padding(.top, 10)
+      .padding(.horizontal, 20)
+      .padding(.top, 10)
 
-    if !ready.isEmpty {
-      SectionTitle("Ready", count: ready.count).padding(.top, 6)
-      ForEach(ready) { host in computer(host) }
-    }
+      if !ready.isEmpty {
+        SectionTitle("Ready", count: ready.count).padding(.top, 6)
+        ForEach(ready) { host in computer(host) }
+      }
 
-    SectionTitle("Try asking")
-    ForEach(Self.ideas, id: \.title.key) { idea in
-      Button {
-        app.startNewSession(NewSessionTarget(draft: String(shown: idea.title)))
-      } label: {
-        Row(title: Text(idea.title.shown).fontWeight(.regular), note: Text(idea.detail.shown)) {
-          Bubble { Image(icon: idea.icon).font(Typography.icon(16)).foregroundStyle(Palette.ink3) }
-        } trail: {
-          // Fills New session in, the way it points.
-          Image(icon: .arrowUp).font(Typography.icon(16)).rotationEffect(.degrees(-45)).foregroundStyle(Palette.faint)
+      SectionTitle("Try asking")
+      ForEach(Self.ideas, id: \.title.key) { idea in
+        Button {
+          app.startNewSession(NewSessionTarget(draft: String(shown: idea.title)))
+        } label: {
+          Row(title: Text(idea.title.shown).fontWeight(.regular), note: Text(idea.detail.shown)) {
+            Bubble { Image(icon: idea.icon).font(Typography.icon(16)).foregroundStyle(Palette.ink3) }
+          } trail: {
+            // Fills New session in, the way it points.
+            Image(icon: .arrowUp).font(Typography.icon(16)).rotationEffect(.degrees(-45)).foregroundStyle(Palette.faint)
+          }
         }
+        .buttonStyle(RowPressStyle())
       }
-      .buttonStyle(RowPressStyle())
     }
   }
 

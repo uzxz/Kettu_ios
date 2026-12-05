@@ -11,73 +11,75 @@ struct SettingsChangeLine: View {
   @State private var undoing = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 7) {
-        Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color)
-          .frame(width: Typography.iconSpace(14))
-          .accessibilityHidden(true)
-        if entry.items.count > 1 {
-          Button {
-            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
-          } label: {
-            HStack(spacing: 7) {
-              words.lineLimit(1)
-              Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
-                .foregroundStyle(Palette.threadFaint)
-                .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
-        } else {
-          words.lineLimit(1).truncationMode(.tail)
-        }
-        Spacer(minLength: 8)
-        if let device = model.otherDevice(entry.device) {
-          Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
-        }
-        if canUndo {
-          Button {
-            undo()
-          } label: {
-            if undoing { ProgressView().controlSize(.mini) } else { Text("Undo").fontWeight(.medium) }
-          }
-          .buttonStyle(.plain)
-          .foregroundStyle(Palette.control)
-          .disabled(undoing || !model.host.state.isConnected)
-          .fixedSize()
-        }
-      }
-      .threadFont(13.5, relativeTo: .footnote)
-      .foregroundStyle(Palette.threadMuted)
-      .frame(minHeight: 24)
-      if open {
-        VStack(alignment: .leading, spacing: 5) {
-          ForEach(entry.items, id: \.id) { item in
-            DoneLineRow(
-              label: Text(
-                "\(Text(verbatim: item.place + " ›").foregroundStyle(Palette.threadFaint)) \(Text(verbatim: item.name))"
-              )
-            ) {
-              HStack(spacing: 5) {
-                Text(verbatim: shownFrom(item)).strikethrough().foregroundStyle(Palette.threadFaint)
-                Image(icon: .arrowRight).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint)
-                  .accessibilityLabel(Text("to"))
-                Text(verbatim: shownTo(item)).foregroundStyle(Palette.threadInk)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 7) {
+          Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color)
+            .frame(width: Typography.iconSpace(14))
+            .accessibilityHidden(true)
+          if entry.items.count > 1 {
+            Button {
+              withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
+            } label: {
+              HStack(spacing: 7) {
+                words.lineLimit(1)
+                Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
+                  .foregroundStyle(Palette.threadFaint)
+                  .accessibilityHidden(true)
               }
+              .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+          } else {
+            words.lineLimit(1).truncationMode(.tail)
+          }
+          Spacer(minLength: 8)
+          if let device = model.otherDevice(entry.device) {
+            Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
+          }
+          if canUndo {
+            Button {
+              undo()
+            } label: {
+              if undoing { ProgressView().controlSize(.mini) } else { Text("Undo").fontWeight(.medium) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.control)
+            .disabled(undoing || !model.host.state.isConnected)
+            .fixedSize()
           }
         }
         .threadFont(13.5, relativeTo: .footnote)
-        .padding(.horizontal, 12)
-        .padding(.top, 9)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 21)
-        .padding(.top, 2)
-        .transition(.opacity)
+        .foregroundStyle(Palette.threadMuted)
+        .frame(minHeight: 24)
+        if open {
+          VStack(alignment: .leading, spacing: 5) {
+            ForEach(entry.items, id: \.id) { item in
+              DoneLineRow(
+                label: Text(
+                  "\(Text(verbatim: item.place + " ›").foregroundStyle(Palette.threadFaint)) \(Text(verbatim: item.name))"
+                )
+              ) {
+                HStack(spacing: 5) {
+                  Text(verbatim: shownFrom(item)).strikethrough().foregroundStyle(Palette.threadFaint)
+                  Image(icon: .arrowRight).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint)
+                    .accessibilityLabel(Text("to"))
+                  Text(verbatim: shownTo(item)).foregroundStyle(Palette.threadInk)
+                }
+              }
+            }
+          }
+          .threadFont(13.5, relativeTo: .footnote)
+          .padding(.horizontal, 12)
+          .padding(.top, 9)
+          .padding(.bottom, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .padding(.leading, 21)
+          .padding(.top, 2)
+          .transition(.opacity)
+        }
       }
     }
   }
@@ -146,20 +148,22 @@ struct SurfaceAccessLine: View {
   @State private var revoking = false
 
   var body: some View {
-    DoneLine(mark: mark, answer: title, device: model.otherDevice(entry.device), subjectText: subject) {
-      if canRevoke {
-        LineButton(title: Text("Revoke"), busy: revoking) {
-          revoking = true
-          Task {
-            do {
-              try await model.host.client.revokeTerminalAccess(model.id, terminalId: entry.targetId)
-            } catch {
-              model.fail(error)
+    WithPerceptionTracking {
+      DoneLine(mark: mark, answer: title, device: model.otherDevice(entry.device), subjectText: subject) {
+        if canRevoke {
+          LineButton(title: Text("Revoke"), busy: revoking) {
+            revoking = true
+            Task {
+              do {
+                try await model.host.client.revokeTerminalAccess(model.id, terminalId: entry.targetId)
+              } catch {
+                model.fail(error)
+              }
+              revoking = false
             }
-            revoking = false
           }
+          .disabled(!model.host.state.isConnected)
         }
-        .disabled(!model.host.state.isConnected)
       }
     }
   }

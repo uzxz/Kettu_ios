@@ -10,16 +10,18 @@ struct HostSettingsPage: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    Form {
-      if let settings = admin.settings {
-        content(settings)
-      } else {
-        Section { LoadingRow(host: host) }
+    WithPerceptionTracking {
+      Form {
+        if let settings = admin.settings {
+          content(settings)
+        } else {
+          Section { LoadingRow(host: host) }
+        }
       }
+      .formPage(Text("Settings"), computer: host, density: .compact, wideIcons: true)
+      .task { admin.start() }
+      .task { await HostPlugins.of(host).follow() }
     }
-    .formPage(Text("Settings"), computer: host, density: .compact, wideIcons: true)
-    .task { admin.start() }
-    .task { await HostPlugins.of(host).follow() }
   }
 
   @ViewBuilder private func content(_ settings: HostSettings) -> some View {
@@ -190,21 +192,23 @@ struct HostSettingSwitch: View {
   @State private var failure: String?
 
   var body: some View {
-    Toggle(
-      isOn: Binding(
-        get: { value },
-        set: { on in
-          Task {
-            do { try await host.admin.update(patch(on)) } catch { failure = error.localizedDescription }
-          }
-        })
-    ) {
-      VStack(alignment: .leading, spacing: 1) {
-        Text(verbatim: title)
-        Text(verbatim: detail).font(Typography.facts).foregroundStyle(Palette.ink3)
+    WithPerceptionTracking {
+      Toggle(
+        isOn: Binding(
+          get: { value },
+          set: { on in
+            Task {
+              do { try await host.admin.update(patch(on)) } catch { failure = error.localizedDescription }
+            }
+          })
+      ) {
+        VStack(alignment: .leading, spacing: 1) {
+          Text(verbatim: title)
+          Text(verbatim: detail).font(Typography.facts).foregroundStyle(Palette.ink3)
+        }
       }
+      .failureAlert($failure)
     }
-    .failureAlert($failure)
   }
 }
 
@@ -215,50 +219,52 @@ private struct GitPage: View {
   @State private var toolsError: String?
 
   var body: some View {
-    Form {
-      if let settings = host.admin.settings {
-        Section {
-          gitRow
-          ghRow
-        } header: {
-          Text("Tools")
-        } footer: {
-          FormFootnoteMark {
-            Text("Pull requests and their checks come through gh. Sign in to gh on \(host.displayName).")
-          }
-        }
-        Section {
-          HostSettingSwitch(
-            host: host, title: String(localized: "Fetch in the background"),
-            detail: String(localized: "Every 5 minutes, so ahead and behind stay current."),
-            value: settings.git.backgroundFetch
-          ) { HostSettingsPatch().backgroundFetch($0) }
-        } header: {
-          Text("Sync")
-        }
-        Section {
-          NavigationLink {
-            worktreePage(settings.git.worktreeRoot)
-          } label: {
-            LabeledContent {
-              Text(verbatim: settings.git.worktreeRoot ?? String(localized: "Next to each project")).lineLimit(1)
-                .truncationMode(.head)
-            } label: {
-              Text("Worktree location")
+    WithPerceptionTracking {
+      Form {
+        if let settings = host.admin.settings {
+          Section {
+            gitRow
+            ghRow
+          } header: {
+            Text("Tools")
+          } footer: {
+            FormFootnoteMark {
+              Text("Pull requests and their checks come through gh. Sign in to gh on \(host.displayName).")
             }
           }
-        } header: {
-          Text("Worktrees")
-        } footer: {
-          FormFootnoteMark {
-            Text("Where new worktrees of sessions go on \(host.displayName).")
+          Section {
+            HostSettingSwitch(
+              host: host, title: String(localized: "Fetch in the background"),
+              detail: String(localized: "Every 5 minutes, so ahead and behind stay current."),
+              value: settings.git.backgroundFetch
+            ) { HostSettingsPatch().backgroundFetch($0) }
+          } header: {
+            Text("Sync")
+          }
+          Section {
+            NavigationLink {
+              worktreePage(settings.git.worktreeRoot)
+            } label: {
+              LabeledContent {
+                Text(verbatim: settings.git.worktreeRoot ?? String(localized: "Next to each project")).lineLimit(1)
+                  .truncationMode(.head)
+              } label: {
+                Text("Worktree location")
+              }
+            }
+          } header: {
+            Text("Worktrees")
+          } footer: {
+            FormFootnoteMark {
+              Text("Where new worktrees of sessions go on \(host.displayName).")
+            }
           }
         }
       }
-    }
-    .formPage(Text("Git"))
-    .task {
-      do { tools = try await host.client.gitTools() } catch { toolsError = error.localizedDescription }
+      .formPage(Text("Git"))
+      .task {
+        do { tools = try await host.client.gitTools() } catch { toolsError = error.localizedDescription }
+      }
     }
   }
 
@@ -359,82 +365,84 @@ struct AdvancedPage: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    Form {
-      if let settings = admin.settings {
-        Section {
-          NavigationLink {
-            ProxyPage(host: host, proxy: settings.proxy)
-          } label: {
-            LabeledContent {
-              Text(verbatim: proxyValue(settings.proxy)).lineLimit(1)
+    WithPerceptionTracking {
+      Form {
+        if let settings = admin.settings {
+          Section {
+            NavigationLink {
+              ProxyPage(host: host, proxy: settings.proxy)
             } label: {
-              Text("Proxy")
+              LabeledContent {
+                Text(verbatim: proxyValue(settings.proxy)).lineLimit(1)
+              } label: {
+                Text("Proxy")
+              }
+            }
+          } header: {
+            Text("Network")
+          }
+          Section {
+            let agents = host.setUpAgents.map(\.id)
+            let off = settings.mcp.kettu.off
+            HostSettingSwitch(
+              host: host, title: String(localized: "Kettu tools"),
+              detail: String(localized: "Plans, artifacts and sessions for agents"),
+              value: !agents.allSatisfy(off.contains) || agents.isEmpty
+            ) { on in HostSettingsPatch().kettuServerOff(on ? [] : agents) }
+          } header: {
+            Text("MCP")
+          } footer: {
+            FormFootnoteMark {
+              Text("Turn them off for one agent on its page.")
             }
           }
-        } header: {
-          Text("Network")
-        }
-        Section {
-          let agents = host.setUpAgents.map(\.id)
-          let off = settings.mcp.kettu.off
-          HostSettingSwitch(
-            host: host, title: String(localized: "Kettu tools"),
-            detail: String(localized: "Plans, artifacts and sessions for agents"),
-            value: !agents.allSatisfy(off.contains) || agents.isEmpty
-          ) { on in HostSettingsPatch().kettuServerOff(on ? [] : agents) }
-        } header: {
-          Text("MCP")
-        } footer: {
-          FormFootnoteMark {
-            Text("Turn them off for one agent on its page.")
+          HostDiagnosticsSections(
+            host: host,
+            settings: settings,
+            onNotice: { message in
+              withAnimation { notice = message }
+            },
+            onFailure: { failure = $0 }
+          )
+          Section {
+            Button("Remove all sessions\u{2026}", role: .destructive) { removing = true }
+              .disabled(sessionCount == 0 || !host.state.isConnected)
+          } header: {
+            Text("Danger zone")
+          } footer: {
+            FormFootnoteMark {
+              Text("Clears the list on \(host.displayName) and every device. Agents keep their own transcripts.")
+            }
           }
+        } else {
+          Section { LoadingRow(host: host) }
         }
-        HostDiagnosticsSections(
-          host: host,
-          settings: settings,
-          onNotice: { message in
-            withAnimation { notice = message }
-          },
-          onFailure: { failure = $0 }
+      }
+      .formPage(Text("Advanced"), computer: host)
+      .task { admin.start() }
+      .overlay(alignment: .bottom) {
+        if let notice {
+          ToastPill(icon: .check, text: Text(verbatim: notice))
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: notice) {
+              kettuAnnounce(notice)
+              try? await Task.sleep(for: .seconds(4))
+              withAnimation { self.notice = nil }
+            }
+        }
+      }
+      .animation(.kettuSnappy, value: notice)
+      .alert(removeTitle, isPresented: $removing) {
+        Button("Cancel", role: .cancel) {}
+        Button("Remove all", role: .destructive, action: removeAll)
+      } message: {
+        Text(
+          "Home starts empty. The agents keep their transcripts, so you can import the sessions again from each project\u{2019}s page."
         )
-        Section {
-          Button("Remove all sessions\u{2026}", role: .destructive) { removing = true }
-            .disabled(sessionCount == 0 || !host.state.isConnected)
-        } header: {
-          Text("Danger zone")
-        } footer: {
-          FormFootnoteMark {
-            Text("Clears the list on \(host.displayName) and every device. Agents keep their own transcripts.")
-          }
-        }
-      } else {
-        Section { LoadingRow(host: host) }
       }
+      .failureAlert($failure)
     }
-    .formPage(Text("Advanced"), computer: host)
-    .task { admin.start() }
-    .overlay(alignment: .bottom) {
-      if let notice {
-        ToastPill(icon: .check, text: Text(verbatim: notice))
-          .padding(.bottom, 24)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .task(id: notice) {
-            kettuAnnounce(notice)
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation { self.notice = nil }
-          }
-      }
-    }
-    .animation(.kettuSnappy, value: notice)
-    .alert(removeTitle, isPresented: $removing) {
-      Button("Cancel", role: .cancel) {}
-      Button("Remove all", role: .destructive, action: removeAll)
-    } message: {
-      Text(
-        "Home starts empty. The agents keep their transcripts, so you can import the sessions again from each project\u{2019}s page."
-      )
-    }
-    .failureAlert($failure)
   }
 
   /// Every session the host lists, archived ones included, as the desktop counts them.
@@ -484,40 +492,42 @@ private struct ProxyPage: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        ChoiceRow(
-          title: Text("None"), note: Text("Or the one \(host.displayName)'s environment sets"), on: !custom
-        ) { custom = false }
-        ChoiceRow(title: Text("A proxy"), on: custom) { custom = true }
-      }
-      if custom {
+    WithPerceptionTracking {
+      Form {
         Section {
-          TextField("http://proxy.example.com:8080", text: $url)
-            .font(Typography.mono(14.5, relativeTo: .body))
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .keyboardType(.URL)
-        } header: {
-          Text("Address")
+          ChoiceRow(
+            title: Text("None"), note: Text("Or the one \(host.displayName)'s environment sets"), on: !custom
+          ) { custom = false }
+          ChoiceRow(title: Text("A proxy"), on: custom) { custom = true }
         }
-        Section {
-          TextField("localhost, .internal", text: $noProxy)
-            .font(Typography.mono(14.5, relativeTo: .body))
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-        } header: {
-          Text("Not through the proxy")
+        if custom {
+          Section {
+            TextField("http://proxy.example.com:8080", text: $url)
+              .font(Typography.mono(14.5, relativeTo: .body))
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+              .keyboardType(.URL)
+          } header: {
+            Text("Address")
+          }
+          Section {
+            TextField("localhost, .internal", text: $noProxy)
+              .font(Typography.mono(14.5, relativeTo: .body))
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+          } header: {
+            Text("Not through the proxy")
+          }
         }
       }
-    }
-    .formPage(Text("Proxy"))
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: save).disabled(custom && url.trimmingCharacters(in: .whitespaces).isEmpty)
+      .formPage(Text("Proxy"))
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save", action: save).disabled(custom && url.trimmingCharacters(in: .whitespaces).isEmpty)
+        }
       }
+      .failureAlert($failure)
     }
-    .failureAlert($failure)
   }
 
   private func save() {
@@ -553,102 +563,104 @@ struct ArchivedSessionsView: View {
   }
 
   var body: some View {
-    Form {
-      if let filter {
-        Section {
-          Button {
-            withAnimation(.kettuSnappy) { cleared = true }
-          } label: {
-            HStack(spacing: 6) {
-              ProjectIconMark(
-                icon: host.projectIcon(filter),
-                size: 15,
-                fallback: .folder(repo: repo),
-                defaultIconTint: Palette.iconInk,
-                dynamicType: false
-              )
-              Text(verbatim: host.projectName(filter)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-              Image(icon: .xCircle).font(Typography.icon(14)).foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(Palette.subtle, in: Capsule())
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text("Show every project's"))
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .formBareRow()
-        }
-      }
-      if shown.isEmpty {
-        KettuContentUnavailableView("No archived sessions", image: .archive).formBareRow()
-      } else {
-        Section {
-          ForEach(shown) { summary in
-            HStack(spacing: 12) {
-              VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                  Text(summary.title ?? String(localized: "New session")).lineLimit(1)
-                  if let botRef = summary.bot {
-                    BotOriginBadge(
-                      ref: botRef, bot: host.bot(botRef.botId), sourceLabel: host.botSourceLabel(for: summary))
-                  }
-                }
-                HStack(spacing: 5) {
-                  if filter == nil, !summary.scratch, let icon = host.projectIcon(summary.projectPath) {
-                    ProjectIconMark(
-                      icon: icon,
-                      size: 12.5,
-                      fallback: .line(Palette.ink3),
-                      defaultIconTint: Palette.ink3,
-                      relativeTo: .footnote
-                    )
-                    .fixedSize()
-                  }
-                  Text(subtitle(summary)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
-                }
-                if let parent = summary.parentId.flatMap({ host.summaries[$0] }) {
-                  Text("Sub-session of \u{201C}\(parent.shownTitle)\u{201D}")
-                    .font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
-                }
+    WithPerceptionTracking {
+      Form {
+        if let filter {
+          Section {
+            Button {
+              withAnimation(.kettuSnappy) { cleared = true }
+            } label: {
+              HStack(spacing: 6) {
+                ProjectIconMark(
+                  icon: host.projectIcon(filter),
+                  size: 15,
+                  fallback: .folder(repo: repo),
+                  defaultIconTint: Palette.iconInk,
+                  dynamicType: false
+                )
+                Text(verbatim: host.projectName(filter)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                Image(icon: .xCircle).font(Typography.icon(14)).foregroundStyle(.tertiary)
               }
-              Spacer(minLength: 0)
-              Button("Restore") { host.unarchive(summary.id) }
-                .buttonStyle(.secondary(.small))
-                .fontWeight(.medium)
+              .padding(.horizontal, 10)
+              .frame(height: 30)
+              .background(Palette.subtle, in: Capsule())
             }
-            .confirmationDialog(
-              "Delete \u{201C}\(summary.title ?? String(localized: "New session"))\u{201D}?",
-              isPresented: Binding(
-                get: { deleting?.id == summary.id }, set: { if !$0 { deleting = nil } }),
-              titleVisibility: .visible
-            ) {
-              Button("Delete", role: .destructive) { host.delete(summary.id) }
-            } message: {
-              Text("The conversation is deleted from the host. This can't be undone.")
-            }
-            .swipeActions(edge: .trailing) {
-              Button(role: .destructive) {
-                deleting = summary
-              } label: {
-                Label("Delete", icon: .trash)
-              }
-            }
-          }
-        } header: {
-          HStack(spacing: 8) {
-            ComputerHeader(info: host.info, name: host.displayName)
-            if filter != nil { Text(shown.count, format: .number).monospacedDigit() }
-          }
-        } footer: {
-          FormFootnoteMark {
-            Text("An archived session takes no messages. Restore it to carry on in its project.")
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Show every project's"))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .formBareRow()
           }
         }
+        if shown.isEmpty {
+          KettuContentUnavailableView("No archived sessions", image: .archive).formBareRow()
+        } else {
+          Section {
+            ForEach(shown) { summary in
+              HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                  HStack(spacing: 6) {
+                    Text(summary.title ?? String(localized: "New session")).lineLimit(1)
+                    if let botRef = summary.bot {
+                      BotOriginBadge(
+                        ref: botRef, bot: host.bot(botRef.botId), sourceLabel: host.botSourceLabel(for: summary))
+                    }
+                  }
+                  HStack(spacing: 5) {
+                    if filter == nil, !summary.scratch, let icon = host.projectIcon(summary.projectPath) {
+                      ProjectIconMark(
+                        icon: icon,
+                        size: 12.5,
+                        fallback: .line(Palette.ink3),
+                        defaultIconTint: Palette.ink3,
+                        relativeTo: .footnote
+                      )
+                      .fixedSize()
+                    }
+                    Text(subtitle(summary)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+                  }
+                  if let parent = summary.parentId.flatMap({ host.summaries[$0] }) {
+                    Text("Sub-session of \u{201C}\(parent.shownTitle)\u{201D}")
+                      .font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+                  }
+                }
+                Spacer(minLength: 0)
+                Button("Restore") { host.unarchive(summary.id) }
+                  .buttonStyle(.secondary(.small))
+                  .fontWeight(.medium)
+              }
+              .confirmationDialog(
+                "Delete \u{201C}\(summary.title ?? String(localized: "New session"))\u{201D}?",
+                isPresented: Binding(
+                  get: { deleting?.id == summary.id }, set: { if !$0 { deleting = nil } }),
+                titleVisibility: .visible
+              ) {
+                Button("Delete", role: .destructive) { host.delete(summary.id) }
+              } message: {
+                Text("The conversation is deleted from the host. This can't be undone.")
+              }
+              .swipeActions(edge: .trailing) {
+                Button(role: .destructive) {
+                  deleting = summary
+                } label: {
+                  Label("Delete", icon: .trash)
+                }
+              }
+            }
+          } header: {
+            HStack(spacing: 8) {
+              ComputerHeader(info: host.info, name: host.displayName)
+              if filter != nil { Text(shown.count, format: .number).monospacedDigit() }
+            }
+          } footer: {
+            FormFootnoteMark {
+              Text("An archived session takes no messages. Restore it to carry on in its project.")
+            }
+          }
+        }
       }
+      .disabled(!host.state.isConnected)
+      .formPage(Text("Archived sessions"))
     }
-    .disabled(!host.state.isConnected)
-    .formPage(Text("Archived sessions"))
   }
 
   /// "habit-tracker · 2 days ago", or "feat/csv · Codex · 2 days ago" within one project.

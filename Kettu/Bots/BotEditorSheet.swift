@@ -16,7 +16,7 @@ struct BotEditorSheet: View {
   /// 创建或保存成功后的回调（回传所属主机与最新 BotView）。
   var onSaved: ((HostModel, BotView) -> Void)? = nil
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
 
   @State private var selectedHostId: String
@@ -164,65 +164,67 @@ struct BotEditorSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(
-        title: Text(isEditing ? "Edit Bot" : "New Bot"),
-        note: Text(
-          isEditing
-            ? "Update identity, runtime, and managed scope"
-            : "Create an always-on coordinator on your computer"
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(
+          title: Text(isEditing ? "Edit Bot" : "New Bot"),
+          note: Text(
+            isEditing
+              ? "Update identity, runtime, and managed scope"
+              : "Create an always-on coordinator on your computer"
+          )
         )
-      )
 
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if !isEditing {
-            sectionLabel("Template", top: 4)
-            templateStrip
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            if !isEditing {
+              sectionLabel("Template", top: 4)
+              templateStrip
+            }
+
+            sectionLabel("Avatar", top: isEditing ? 4 : 14)
+            avatarGridCard
+              .padding(.horizontal, 16)
+
+            sectionLabel("Identity", top: 14)
+            identityCard
+              .padding(.horizontal, 16)
+
+            sectionLabel("Runtime & scope", top: 14)
+            runtimeCard
+              .padding(.horizontal, 16)
+
+            if let errorMessage {
+              Text(verbatim: errorMessage)
+                .font(Typography.facts)
+                .foregroundStyle(Palette.danger)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
+            }
           }
-
-          sectionLabel("Avatar", top: isEditing ? 4 : 14)
-          avatarGridCard
-            .padding(.horizontal, 16)
-
-          sectionLabel("Identity", top: 14)
-          identityCard
-            .padding(.horizontal, 16)
-
-          sectionLabel("Runtime & scope", top: 14)
-          runtimeCard
-            .padding(.horizontal, 16)
-
-          if let errorMessage {
-            Text(verbatim: errorMessage)
-              .font(Typography.facts)
-              .foregroundStyle(Palette.danger)
-              .padding(.horizontal, 20)
-              .padding(.top, 12)
-          }
+          .padding(.bottom, 24)
         }
-        .padding(.bottom, 24)
-      }
-      .scrollIndicators(.hidden)
-      .scrollDismissesKeyboard(.interactively)
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
 
-      SheetFooter(line: true) {
-        Button(action: submit) {
-          if saving {
-            ProgressView().controlSize(.small)
-          } else {
-            Text(isEditing ? "Save changes" : "Create Bot")
+        SheetFooter(line: true) {
+          Button(action: submit) {
+            if saving {
+              ProgressView().controlSize(.small)
+            } else {
+              Text(isEditing ? "Save changes" : "Create Bot")
+            }
           }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(!canSubmit)
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(!canSubmit)
       }
-    }
-    .kettuSheet(desk: true)
-    .presentationDetents([.large])
-    .sheet(isPresented: $projectsSheetOpen) {
-      BotProjectsSheet(host: targetHost, selected: targets) { updated in
-        targets = updated
+      .kettuSheet(desk: true)
+      .presentationDetents([.large])
+      .sheet(isPresented: $projectsSheetOpen) {
+        BotProjectsSheet(host: targetHost, selected: targets) { updated in
+          targets = updated
+        }
       }
     }
   }

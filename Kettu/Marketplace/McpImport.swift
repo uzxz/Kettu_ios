@@ -18,69 +18,71 @@ private struct McpPickRow: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    HStack(alignment: .top, spacing: 12) {
-      if !add {
-        Button {
-          pick.checked.toggle()
-        } label: {
-          MarketCheckbox(on: pick.checked).frame(width: 30, height: 30).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: pick.name.isEmpty ? row.name : pick.name))
-        .accessibilityAddTraits(pick.checked ? .isSelected : [])
-        .padding(.top, 1)
-      }
-      VStack(alignment: .leading, spacing: 8) {
-        HStack(spacing: 10) {
-          McpTiles.found(name: row.name, spec: row.spec, size: .small)
-          VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: MarketText.title(row.name)).font(Typography.scaled(15.5, .medium, relativeTo: .callout))
-              .foregroundStyle(Palette.ink).lineLimit(1)
-            Text(verbatim: McpImportWords.line(row.spec)).font(Typography.scaled(12.5, relativeTo: .caption))
-              .foregroundStyle(Palette.ink3).lineLimit(1)
+    WithPerceptionTracking {
+      HStack(alignment: .top, spacing: 12) {
+        if !add {
+          Button {
+            pick.checked.toggle()
+          } label: {
+            MarketCheckbox(on: pick.checked).frame(width: 30, height: 30).contentShape(Rectangle())
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          McpAgentsMenu(model: model, agents: $pick.agents)
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text(verbatim: pick.name.isEmpty ? row.name : pick.name))
+          .accessibilityAddTraits(pick.checked ? .isSelected : [])
+          .padding(.top, 1)
         }
-        if row.differentKeys.isEmpty {
-          VStack(alignment: .leading, spacing: 3) {
-            ForEach(row.sources) { source in sourceLine(source) }
-          }
-        }
-        if row.differentKeys.isEmpty, row.sources.contains(where: { !$0.keys.isEmpty }), !add {
-          note(icon: .key, Text("Hard-coded keys move to the keychain"), warn: true)
-        }
-        if !row.differentKeys.isEmpty {
-          note(icon: .key, Text("Keys differ in \(row.sources.count) places"), warn: true)
-          Text("Choose which source to use").font(Typography.scaled(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
-          pickbox
-          if let addCopy {
-            Button("Import another copy…", action: addCopy)
-              .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
-              .foregroundStyle(Palette.primaryInk)
-              .buttonStyle(.plain)
-          }
-        }
-        if row.nameConflict, !add, !pick.copy {
-          note(icon: .info, Text("This name is already used or needs to be changed."), warn: false)
-        }
-        if add || row.nameConflict || pick.copy || chosenRenamed {
+        VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 10) {
-            Text(add ? "Name" : "Import as").font(Typography.scaled(13, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink3)
-            TextField(text: $pick.name) { Text(add ? "Name" : "Import as") }
-              .font(Typography.mono(15, relativeTo: .callout))
-              .autocorrectionDisabled()
-              .textInputAutocapitalization(.never)
+            McpTiles.found(name: row.name, spec: row.spec, size: .small)
+            VStack(alignment: .leading, spacing: 1) {
+              Text(verbatim: MarketText.title(row.name)).font(Typography.scaled(15.5, .medium, relativeTo: .callout))
+                .foregroundStyle(Palette.ink).lineLimit(1)
+              Text(verbatim: McpImportWords.line(row.spec)).font(Typography.scaled(12.5, relativeTo: .caption))
+                .foregroundStyle(Palette.ink3).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            McpAgentsMenu(model: model, agents: $pick.agents)
           }
-          .padding(.horizontal, 12)
-          .frame(minHeight: 40)
-          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+          if row.differentKeys.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+              ForEach(row.sources) { source in sourceLine(source) }
+            }
+          }
+          if row.differentKeys.isEmpty, row.sources.contains(where: { !$0.keys.isEmpty }), !add {
+            note(icon: .key, Text("Hard-coded keys move to the keychain"), warn: true)
+          }
+          if !row.differentKeys.isEmpty {
+            note(icon: .key, Text("Keys differ in \(row.sources.count) places"), warn: true)
+            Text("Choose which source to use").font(Typography.scaled(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+            pickbox
+            if let addCopy {
+              Button("Import another copy…", action: addCopy)
+                .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
+                .foregroundStyle(Palette.primaryInk)
+                .buttonStyle(.plain)
+            }
+          }
+          if row.nameConflict, !add, !pick.copy {
+            note(icon: .info, Text("This name is already used or needs to be changed."), warn: false)
+          }
+          if add || row.nameConflict || pick.copy || chosenRenamed {
+            HStack(spacing: 10) {
+              Text(add ? "Name" : "Import as").font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3)
+              TextField(text: $pick.name) { Text(add ? "Name" : "Import as") }
+                .font(Typography.mono(15, relativeTo: .callout))
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 40)
+            .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+          }
         }
       }
+      .formRowInsets(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
     }
-    .formRowInsets(EdgeInsets(top: 12, leading: 14, bottom: 12, trailing: 14))
   }
 
   private var chosenRenamed: Bool {
@@ -184,34 +186,36 @@ struct McpAgentsMenu: View {
   var bare = false
 
   var body: some View {
-    Menu {
-      ForEach(model.agents, id: \.id) { agent in
-        Toggle(
-          isOn: Binding(
-            get: { agents.includes(agent.id) },
-            set: { agents = agents.setting(agent.id, $0, in: model) })
-        ) {
-          Text(verbatim: model.host.agentName(agent.id))
+    WithPerceptionTracking {
+      Menu {
+        ForEach(model.agents, id: \.id) { agent in
+          Toggle(
+            isOn: Binding(
+              get: { agents.includes(agent.id) },
+              set: { agents = agents.setting(agent.id, $0, in: model) })
+          ) {
+            Text(verbatim: model.host.agentName(agent.id))
+          }
+        }
+      } label: {
+        if bare {
+          Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+            .frame(minWidth: 28, minHeight: 28)
+        } else {
+          HStack(spacing: 4) {
+            Text(verbatim: words).lineLimit(1)
+            Image(icon: .chevronDown).font(Typography.icon(13))
+          }
+          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink2)
+          .padding(.horizontal, 9)
+          .frame(minHeight: 28)
+          .background { Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
         }
       }
-    } label: {
-      if bare {
-        Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
-          .frame(minWidth: 28, minHeight: 28)
-      } else {
-        HStack(spacing: 4) {
-          Text(verbatim: words).lineLimit(1)
-          Image(icon: .chevronDown).font(Typography.icon(13))
-        }
-        .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink2)
-        .padding(.horizontal, 9)
-        .frame(minHeight: 28)
-        .background { Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
-      }
+      .menuActionDismissBehavior(.disabled)
+      .accessibilityLabel(Text("Use in"))
     }
-    .menuActionDismissBehavior(.disabled)
-    .accessibilityLabel(Text("Use in"))
   }
 
   private var words: String {
@@ -252,63 +256,65 @@ struct McpImportSheet: View {
   }
 
   var body: some View {
-    let keptNames = model.kept?.mcp.map(\.name) ?? []
-    let choices = McpImportPlan.choices(picks, add: false, keptNames: keptNames)
-    let selected = picks.filter(\.checked).count
-    VStack(spacing: 0) {
-      SheetHeader(
-        title: Text("Import MCP servers"), note: Text("Kettu keeps one copy of each and signs in once."))
-      Form {
-        if !picks.isEmpty {
-          Section {
-            ForEach($picks) { $pick in
-              if let row = rows.first(where: { $0.id == pick.rowId }) {
-                McpPickRow(
-                  model: model, row: row, pick: $pick, picks: picks, add: false,
-                  addCopy: copyAction(row, pick))
+    WithPerceptionTracking {
+      let keptNames = model.kept?.mcp.map(\.name) ?? []
+      let choices = McpImportPlan.choices(picks, add: false, keptNames: keptNames)
+      let selected = picks.filter(\.checked).count
+      VStack(spacing: 0) {
+        SheetHeader(
+          title: Text("Import MCP servers"), note: Text("Kettu keeps one copy of each and signs in once."))
+        Form {
+          if !picks.isEmpty {
+            Section {
+              ForEach($picks) { $pick in
+                if let row = rows.first(where: { $0.id == pick.rowId }) {
+                  McpPickRow(
+                    model: model, row: row, pick: $pick, picks: picks, add: false,
+                    addCopy: copyAction(row, pick))
+                }
+              }
+            } header: {
+              HStack {
+                CountedHeader(title: Text("Not in Kettu yet"), count: picks.count)
+                Spacer(minLength: 8)
+                Button(picks.allSatisfy(\.checked) ? "Select none" : "Select all") {
+                  let on = !picks.allSatisfy(\.checked)
+                  for index in picks.indices { picks[index].checked = on }
+                }
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.primaryInk)
+                .textCase(nil)
               }
             }
-          } header: {
-            HStack {
-              CountedHeader(title: Text("Not in Kettu yet"), count: picks.count)
-              Spacer(minLength: 8)
-              Button(picks.allSatisfy(\.checked) ? "Select none" : "Select all") {
-                let on = !picks.allSatisfy(\.checked)
-                for index in picks.indices { picks[index].checked = on }
-              }
-              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.primaryInk)
-              .textCase(nil)
+          } else if library.discovery != nil {
+            Section { Text("No new MCP servers to import.").foregroundStyle(Palette.ink3) }
+          } else {
+            Section { FormLoadingRow() }
+          }
+          if given == nil { kept }
+          if given == nil { unreadable }
+          if failed {
+            Section {
+              Text("Could not save the selected servers. Review their sources and names, then try again.")
+                .foregroundStyle(Palette.dangerStrong)
             }
           }
-        } else if library.discovery != nil {
-          Section { Text("No new MCP servers to import.").foregroundStyle(Palette.ink3) }
-        } else {
-          Section { FormLoadingRow() }
         }
-        if given == nil { kept }
-        if given == nil { unreadable }
-        if failed {
-          Section {
-            Text("Could not save the selected servers. Review their sources and names, then try again.")
-              .foregroundStyle(Palette.dangerStrong)
-          }
+        .deskForm()
+        .kettuContentMargins(.top, 0, for: .scrollContent)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+          McpSheetFoot(
+            note: Text("The agents’ own entries stay in place and keep working in the terminal."),
+            cancel: Text("Not now"), confirm: Text("Import \(selected)"), busy: busy, disabled: choices == nil,
+            onCancel: { dismiss() }, onConfirm: { Task { await submit(choices) } })
         }
       }
-      .deskForm()
-      .kettuContentMargins(.top, 0, for: .scrollContent)
-      .safeAreaInset(edge: .bottom, spacing: 0) {
-        McpSheetFoot(
-          note: Text("The agents’ own entries stay in place and keep working in the terminal."),
-          cancel: Text("Not now"), confirm: Text("Import \(selected)"), busy: busy, disabled: choices == nil,
-          onCancel: { dismiss() }, onConfirm: { Task { await submit(choices) } })
-      }
-    }
-    .task {
-      if library.discovery == nil { await library.loadDiscovery() }
-      if !started {
-        started = true
-        picks = McpImportPlan.picks(rows: rows, add: false, given: given)
+      .task {
+        if library.discovery == nil { await library.loadDiscovery() }
+        if !started {
+          started = true
+          picks = McpImportPlan.picks(rows: rows, add: false, given: given)
+        }
       }
     }
   }
@@ -416,91 +422,93 @@ struct McpAddSheet: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    let keptNames = model.kept?.mcp.map(\.name) ?? []
-    let choices = text == read && !bad ? McpImportPlan.choices(picks, add: true, keptNames: keptNames) : nil
-    NavigationStack {
-      Form {
-        Section {
-          TextField(text: $text, axis: .vertical) {
-            Text(verbatim: "https://mcp.example.com/mcp")
+    WithPerceptionTracking {
+      let keptNames = model.kept?.mcp.map(\.name) ?? []
+      let choices = text == read && !bad ? McpImportPlan.choices(picks, add: true, keptNames: keptNames) : nil
+      NavigationStack {
+        Form {
+          Section {
+            TextField(text: $text, axis: .vertical) {
+              Text(verbatim: "https://mcp.example.com/mcp")
+            }
+            .font(Typography.mono(14, relativeTo: .subheadline))
+            .lineLimit(3...8)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+          } header: {
+            Text("Paste a URL, command, or MCP configuration")
+          } footer: {
+            FormFootnoteMark {
+              if bad, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Enter a URL, a command, an mcpServers JSON block, or an MCP add command.")
+                  .foregroundStyle(Palette.dangerStrong)
+              } else {
+                Text(
+                  "A URL, a command, an \(Text(verbatim: "mcpServers").font(Typography.mono(12, relativeTo: .caption))) block, or a \(Text(verbatim: "claude mcp add").font(Typography.mono(12, relativeTo: .caption))) or \(Text(verbatim: "codex mcp add").font(Typography.mono(12, relativeTo: .caption))) line."
+                )
+              }
+            }
           }
-          .font(Typography.mono(14, relativeTo: .subheadline))
-          .lineLimit(3...8)
-          .autocorrectionDisabled()
-          .textInputAutocapitalization(.never)
-        } header: {
-          Text("Paste a URL, command, or MCP configuration")
-        } footer: {
-          FormFootnoteMark {
-            if bad, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-              Text("Enter a URL, a command, an mcpServers JSON block, or an MCP add command.")
+          ForEach($picks) { $pick in
+            if let row = rows.first(where: { $0.id == pick.rowId }) {
+              willAdd(row, pick: $pick)
+            }
+          }
+          if failed {
+            Section {
+              Text("Could not save the selected servers. Review their sources and names, then try again.")
                 .foregroundStyle(Palette.dangerStrong)
-            } else {
-              Text(
-                "A URL, a command, an \(Text(verbatim: "mcpServers").font(Typography.mono(12, relativeTo: .caption))) block, or a \(Text(verbatim: "claude mcp add").font(Typography.mono(12, relativeTo: .caption))) or \(Text(verbatim: "codex mcp add").font(Typography.mono(12, relativeTo: .caption))) line."
-              )
             }
           }
         }
-        ForEach($picks) { $pick in
-          if let row = rows.first(where: { $0.id == pick.rowId }) {
-            willAdd(row, pick: $pick)
-          }
+        .scrollDismissesKeyboard(.interactively)
+        .formPage(Text("Add MCP server"), computer: host)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
         }
-        if failed {
-          Section {
-            Text("Could not save the selected servers. Review their sources and names, then try again.")
-              .foregroundStyle(Palette.dangerStrong)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+          Button {
+            Task { await submit(choices) }
+          } label: {
+            ZStack {
+              Text("Add and check").opacity(busy ? 0 : 1)
+              if busy { ProgressView() }
+            }
+            .frame(maxWidth: .infinity)
           }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(choices == nil || busy)
+          .padding(.horizontal, 16)
+          .padding(.top, 10)
+          .padding(.bottom, 8)
+          .background { Rectangle().fill(.bar).ignoresSafeArea() }
         }
       }
-      .scrollDismissesKeyboard(.interactively)
-      .formPage(Text("Add MCP server"), computer: host)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-      }
-      .safeAreaInset(edge: .bottom, spacing: 0) {
-        Button {
-          Task { await submit(choices) }
-        } label: {
-          ZStack {
-            Text("Add and check").opacity(busy ? 0 : 1)
-            if busy { ProgressView() }
-          }
-          .frame(maxWidth: .infinity)
+      .task(id: text) {
+        let line = text
+        guard !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+          rows = []
+          picks = []
+          bad = false
+          read = line
+          return
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(choices == nil || busy)
-        .padding(.horizontal, 16)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
-        .background { Rectangle().fill(.bar).ignoresSafeArea() }
-      }
-    }
-    .task(id: text) {
-      let line = text
-      guard !line.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-        rows = []
-        picks = []
-        bad = false
+        try? await Task.sleep(for: .milliseconds(200))
+        guard !Task.isCancelled else { return }
+        do {
+          let found = try await host.client.previewMcp(line)
+          guard line == text else { return }
+          rows = found
+          picks = McpImportPlan.picks(rows: found, add: true)
+          bad = found.isEmpty
+        } catch {
+          guard line == text else { return }
+          rows = []
+          picks = []
+          bad = true
+        }
         read = line
-        return
       }
-      try? await Task.sleep(for: .milliseconds(200))
-      guard !Task.isCancelled else { return }
-      do {
-        let found = try await host.client.previewMcp(line)
-        guard line == text else { return }
-        rows = found
-        picks = McpImportPlan.picks(rows: found, add: true)
-        bad = found.isEmpty
-      } catch {
-        guard line == text else { return }
-        rows = []
-        picks = []
-        bad = true
-      }
-      read = line
     }
   }
 

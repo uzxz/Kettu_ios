@@ -12,37 +12,39 @@ struct DeviceAccessCard: View {
   @Environment(\.answersInDock) private var answersInDock
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 7) {
-        RequestHeading(
-          agentId: model.agentId ?? "",
-          text: Text(
-            "\(Text(verbatim: agentName).fontWeight(.semibold)) wants to \(Text("use a mobile device").fontWeight(.semibold))"
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 7) {
+          RequestHeading(
+            agentId: model.agentId ?? "",
+            text: Text(
+              "\(Text(verbatim: agentName).fontWeight(.semibold)) wants to \(Text("use a mobile device").fontWeight(.semibold))"
+            )
           )
-        )
-        RequestSubject(icon: .phone, text: entry.deviceName, on: model.host.displayName)
-        RequestReason(
-          Text("It can tap, type and take screenshots, and the screenshots go to the agent's model provider."))
-        if let expiresAt = entry.expiresAt, !answersInDock { AutoDenyNote(expiresAt: expiresAt) }
-      }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        AnswerButtons(answers: answers) { item in
-          guard let choice = DeviceAccessEntry.Choice(rawValue: item.id) else { return }
-          answered += 1
-          model.answerDeviceAccess(entry.id, choice)
+          RequestSubject(icon: .phone, text: entry.deviceName, on: model.host.displayName)
+          RequestReason(
+            Text("It can tap, type and take screenshots, and the screenshots go to the agent's model provider."))
+          if let expiresAt = entry.expiresAt, !answersInDock { AutoDenyNote(expiresAt: expiresAt) }
         }
-        // A saved copy shown offline can't answer; the request may be gone by now.
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          AnswerButtons(answers: answers) { item in
+            guard let choice = DeviceAccessEntry.Choice(rawValue: item.id) else { return }
+            answered += 1
+            model.answerDeviceAccess(entry.id, choice)
+          }
+          // A saved copy shown offline can't answer; the request may be gone by now.
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
+        }
       }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Mobile device request")
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Mobile device request")
   }
 
   private var answers: [AnswerButtons.Answer] {
@@ -62,18 +64,20 @@ struct DeviceAccessLine: View {
   @State private var revoking = false
 
   var body: some View {
-    AnsweredRequestLine(
-      mark: mark, answer: title, subject: entry.deviceName, device: model.otherDevice(entry.device)
-    ) {
-      if canRevoke {
-        LineButton(title: Text("Revoke"), busy: revoking) {
-          revoking = true
-          Task {
-            await model.revokeDeviceAccess(entry.deviceId)
-            revoking = false
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        mark: mark, answer: title, subject: entry.deviceName, device: model.otherDevice(entry.device)
+      ) {
+        if canRevoke {
+          LineButton(title: Text("Revoke"), busy: revoking) {
+            revoking = true
+            Task {
+              await model.revokeDeviceAccess(entry.deviceId)
+              revoking = false
+            }
           }
+          .disabled(!model.host.state.isConnected)
         }
-        .disabled(!model.host.state.isConnected)
       }
     }
   }

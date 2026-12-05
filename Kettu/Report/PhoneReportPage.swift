@@ -12,7 +12,7 @@ import SwiftUI
 struct PhoneReportPage: View {
   /// Opened from the notice after a crash, so its report is ticked.
   var crash = false
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var text = ""
   /// The draft a computer wrote, and who wrote it on which computer, while it stands unedited.
   @State private var draft: (text: String, agent: String?, host: String)?
@@ -47,39 +47,41 @@ struct PhoneReportPage: View {
   private var device: String { UIDevice.current.model }
 
   var body: some View {
-    Form {
-      if let sent {
-        done(sent)
-      } else if let bundle {
-        review(bundle)
-      } else {
-        form
+    WithPerceptionTracking {
+      Form {
+        if let sent {
+          done(sent)
+        } else if let bundle {
+          review(bundle)
+        } else {
+          form
+        }
       }
-    }
-    .formPage(Text("Report a problem"))
-    .toolbar {
-      if sent == nil && bundle == nil {
-        ToolbarItem(placement: .confirmationAction) {
-          if packing {
-            ProgressView()
-          } else {
-            Button("Send", action: pack).disabled(description.isEmpty || !app.account.isSignedIn)
+      .formPage(Text("Report a problem"))
+      .toolbar {
+        if sent == nil && bundle == nil {
+          ToolbarItem(placement: .confirmationAction) {
+            if packing {
+              ProgressView()
+            } else {
+              Button("Send", action: pack).disabled(description.isEmpty || !app.account.isSignedIn)
+            }
           }
         }
       }
-    }
-    .failureAlert($failure, title: "Couldn't report the problem")
-    .onAppear { if crash { CrashReports.shared.closeNotice() } }
-    .task(id: online.map(\.id)) { await drafting() }
-    .task(id: withCrash) {
-      // Signed out, the crash report can still be shared by hand.
-      guard withCrash, !app.account.isSignedIn, !crashes.isEmpty else { return }
-      shared = try? PhoneBundle.make(device: deviceFacts, log: false, crashes: crashes, screenshot: nil).zip
-    }
-    .kettuOnChange(of: picked) { Task { await loadScreenshot() } }
-    .onDisappear {
-      if let shared { try? FileManager.default.removeItem(at: shared) }
-      bundle?.discard()
+      .failureAlert($failure, title: "Couldn't report the problem")
+      .onAppear { if crash { CrashReports.shared.closeNotice() } }
+      .task(id: online.map(\.id)) { await drafting() }
+      .task(id: withCrash) {
+        // Signed out, the crash report can still be shared by hand.
+        guard withCrash, !app.account.isSignedIn, !crashes.isEmpty else { return }
+        shared = try? PhoneBundle.make(device: deviceFacts, log: false, crashes: crashes, screenshot: nil).zip
+      }
+      .kettuOnChange(of: picked) { Task { await loadScreenshot() } }
+      .onDisappear {
+        if let shared { try? FileManager.default.removeItem(at: shared) }
+        bundle?.discard()
+      }
     }
   }
 

@@ -38,22 +38,22 @@ enum ReferenceFound: Hashable {
 /// The pull requests and issues a host's replies name, as its gh describes them. A reference is
 /// read when its reply first comes on screen, and while it stays there the host keeps an open one
 /// current, as the desktop's window has it.
-@MainActor @Observable
+@MainActor @Perceptible
 final class GitHubReferences {
   /// By the reference's own URL, each observed on its own: an issue address that turned out to be
   /// a pull request keeps it.
-  @ObservationIgnored let found = ObservedByKey<String, ReferenceFound>()
+  @PerceptionIgnored let found = ObservedByKey<String, ReferenceFound>()
   /// Each project's repository on github.com, which a bare `#12` names.
   private(set) var repositories: [String: GitStatus.GitHubRepository] = [:]
 
-  @ObservationIgnored private unowned let host: HostModel
-  @ObservationIgnored private var loading: Set<String> = []
-  @ObservationIgnored private var failedAt: [String: Date] = [:]
-  @ObservationIgnored private var readProjects: Set<String> = []
-  @ObservationIgnored private var shown: [String: (reference: GitHubReference, count: Int)] = [:]
-  @ObservationIgnored private var sent = ""
-  @ObservationIgnored private var syncing = false
-  @ObservationIgnored private var foreground = true
+  @PerceptionIgnored private unowned let host: HostModel
+  @PerceptionIgnored private var loading: Set<String> = []
+  @PerceptionIgnored private var failedAt: [String: Date] = [:]
+  @PerceptionIgnored private var readProjects: Set<String> = []
+  @PerceptionIgnored private var shown: [String: (reference: GitHubReference, count: Int)] = [:]
+  @PerceptionIgnored private var sent = ""
+  @PerceptionIgnored private var syncing = false
+  @PerceptionIgnored private var foreground = true
 
   /// The host follows this many for one connection.
   private static let watched = 60

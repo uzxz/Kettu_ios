@@ -94,14 +94,16 @@ struct StepCheckCard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      row
-      Unfold(open: open) {
-        card.padding(.top, 2).padding(.bottom, 4)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        row
+        Unfold(open: open) {
+          card.padding(.top, 2).padding(.bottom, 4)
+        }
       }
+      .animation(reduceMotion ? nil : .easeOutQuint(0.36), value: open)
+      .padding(.vertical, -4)
     }
-    .animation(reduceMotion ? nil : .easeOutQuint(0.36), value: open)
-    .padding(.vertical, -4)
   }
 
   @ViewBuilder private var card: some View {

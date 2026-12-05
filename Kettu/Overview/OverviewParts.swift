@@ -253,17 +253,19 @@ struct OverviewOutputs: View {
   var opens = true
 
   var body: some View {
-    HStack(spacing: 6) {
-      ForEach(outputs.prefix(max)) { output in
-        if opens {
-          OverviewOutputLink(output: output, host: host, label: chip)
-        } else {
-          let look = OverviewOutputLink<EmptyView>.look(output)
-          chip(look.icon, look.color, look.title)
+    WithPerceptionTracking {
+      HStack(spacing: 6) {
+        ForEach(outputs.prefix(max)) { output in
+          if opens {
+            OverviewOutputLink(output: output, host: host, label: chip)
+          } else {
+            let look = OverviewOutputLink<EmptyView>.look(output)
+            chip(look.icon, look.color, look.title)
+          }
         }
-      }
-      if outputs.count > max {
-        Text(verbatim: "+\(outputs.count - max)").font(.footnote).foregroundStyle(.tertiary).monospacedDigit()
+        if outputs.count > max {
+          Text(verbatim: "+\(outputs.count - max)").font(.footnote).foregroundStyle(.tertiary).monospacedDigit()
+        }
       }
     }
   }
@@ -286,20 +288,22 @@ struct OverviewOutputLink<Label: View>: View {
   let output: OverviewOutput
   let host: HostModel
   @ViewBuilder let label: (_ icon: ImageResource, _ color: Color, _ title: String) -> Label
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    Button {
-      switch output {
-      case .pullRequest(let url, _, _): if let url = URL(string: url) { openURL(url) }
-      case .artifact(let id, _): app.open(.artifact(hostId: host.id, id: id, sheet: nil))
+    WithPerceptionTracking {
+      Button {
+        switch output {
+        case .pullRequest(let url, _, _): if let url = URL(string: url) { openURL(url) }
+        case .artifact(let id, _): app.open(.artifact(hostId: host.id, id: id, sheet: nil))
+        }
+      } label: {
+        let look = Self.look(output)
+        label(look.icon, look.color, look.title)
       }
-    } label: {
-      let look = Self.look(output)
-      label(look.icon, look.color, look.title)
+      .buttonStyle(.plain)
     }
-    .buttonStyle(.plain)
   }
 
   static func look(_ output: OverviewOutput) -> (icon: ImageResource, color: Color, title: String) {
@@ -318,7 +322,7 @@ struct OverviewOutputLink<Label: View>: View {
 struct OverviewSubRow: View {
   let child: HomeChild
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var state: OverviewState? {
@@ -329,29 +333,31 @@ struct OverviewSubRow: View {
   }
 
   var body: some View {
-    Button {
-      if let id = child.sessionId {
-        app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
-      }
-    } label: {
-      HStack(spacing: 9) {
-        Bubble(size: 22) {
-          AgentMark(child.agentId ?? "", size: AgentMark.harness(child.agentId ?? "") == "codex" ? 14 : 13)
+    WithPerceptionTracking {
+      Button {
+        if let id = child.sessionId {
+          app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
         }
-        Text(verbatim: child.session?.shownTitle ?? "").font(.subheadline).lineLimit(1)
-        Spacer(minLength: 4)
-        HStack(spacing: 4) {
-          if state == .running { RunDots(live: host.state.isConnected, dot: 3, gap: 2) }
-          if let state { Text(state.title) } else { Text("Idle") }
+      } label: {
+        HStack(spacing: 9) {
+          Bubble(size: 22) {
+            AgentMark(child.agentId ?? "", size: AgentMark.harness(child.agentId ?? "") == "codex" ? 14 : 13)
+          }
+          Text(verbatim: child.session?.shownTitle ?? "").font(.subheadline).lineLimit(1)
+          Spacer(minLength: 4)
+          HStack(spacing: 4) {
+            if state == .running { RunDots(live: host.state.isConnected, dot: 3, gap: 2) }
+            if let state { Text(state.title) } else { Text("Idle") }
+          }
+          .font(.footnote)
+          .foregroundStyle(state == .you ? AnyShapeStyle(TaskInk.amberText) : AnyShapeStyle(.secondary))
+          .fixedSize()
         }
-        .font(.footnote)
-        .foregroundStyle(state == .you ? AnyShapeStyle(TaskInk.amberText) : AnyShapeStyle(.secondary))
-        .fixedSize()
+        .frame(height: 34)
+        .contentShape(Rectangle())
       }
-      .frame(height: 34)
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
     }
-    .buttonStyle(.plain)
   }
 }
 

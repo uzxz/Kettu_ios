@@ -87,7 +87,7 @@ struct FleetUpdateBanner: View {
 /// Interactive bottom sheet orchestrating updates across all paired computers from iOS, plus an
 /// explicit local-device row for TestFlight / App Store updates.
 struct FleetUpdateSheet: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @State private var showSkipped = false
@@ -100,115 +100,117 @@ struct FleetUpdateSheet: View {
   }
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 5)) { context in
-      let summary = fleet.summary(for: app.hosts, now: context.date)
-      NavigationStack {
-        Form {
-          if summary.overallPhase == .available && !summary.primaryHosts.isEmpty {
-            Section {
-              Segmented(
-                selection: Binding(
-                  get: { fleet.strategy },
-                  set: { fleet.strategy = $0 }
-                ),
-                options: FleetUpdateStrategy.allCases,
-                large: true
-              ) { option in
-                switch option {
-                case .whenIdle: Text("When idle")
-                case .now: Text("Restart now")
-                case .downloadOnly: Text("Download only")
+    WithPerceptionTracking {
+      TimelineView(.periodic(from: .now, by: 5)) { context in
+        let summary = fleet.summary(for: app.hosts, now: context.date)
+        NavigationStack {
+          Form {
+            if summary.overallPhase == .available && !summary.primaryHosts.isEmpty {
+              Section {
+                Segmented(
+                  selection: Binding(
+                    get: { fleet.strategy },
+                    set: { fleet.strategy = $0 }
+                  ),
+                  options: FleetUpdateStrategy.allCases,
+                  large: true
+                ) { option in
+                  switch option {
+                  case .whenIdle: Text("When idle")
+                  case .now: Text("Restart now")
+                  case .downloadOnly: Text("Download only")
+                  }
+                }
+              } header: {
+                Text("When a computer has running sessions")
+              } footer: {
+                FormFootnoteMark {
+                  Text("Computers with unsaved files are never restarted automatically.")
                 }
               }
+            }
+
+            if !summary.primaryHosts.isEmpty {
+              Section {
+                ForEach(summary.primaryHosts) { item in
+                  if let host = app.hosts.first(where: { $0.id == item.id }) {
+                    hostRow(item: item, host: host)
+                  }
+                }
+              } header: {
+                HStack {
+                  Text("Computers · \(summary.updatedCount)/\(summary.primaryHosts.count)")
+                  Spacer()
+                  if let version = summary.highestTargetVersion {
+                    Text(verbatim: version).font(Typography.code)
+                  }
+                }
+              }
+            }
+
+            // Honest local-device status row: iOS updates go through TestFlight / App Store.
+            Section {
+              HStack(spacing: 11) {
+                MarkTile(size: .regular) { Image(icon: .phone).font(Typography.icon(18)) }
+                VStack(alignment: .leading, spacing: 2) {
+                  HStack(spacing: 6) {
+                    Text(verbatim: UIDevice.current.model).fontWeight(.medium)
+                    Pill("This device", tone: .neutral)
+                  }
+                  Text("iOS \(appVersion) · Updated via TestFlight or App Store")
+                    .font(Typography.facts)
+                    .foregroundStyle(Palette.ink3)
+                }
+                Spacer(minLength: 4)
+                if let url = URL(string: "itms-beta://") {
+                  Button("TestFlight") { openURL(url) }
+                    .buttonStyle(.secondary(.small))
+                }
+              }
+              .padding(.vertical, 2)
             } header: {
-              Text("When a computer has running sessions")
-            } footer: {
-              FormFootnoteMark {
-                Text("Computers with unsaved files are never restarted automatically.")
-              }
+              Text("This device")
             }
-          }
 
-          if !summary.primaryHosts.isEmpty {
-            Section {
-              ForEach(summary.primaryHosts) { item in
-                if let host = app.hosts.first(where: { $0.id == item.id }) {
-                  hostRow(item: item, host: host)
-                }
-              }
-            } header: {
-              HStack {
-                Text("Computers · \(summary.updatedCount)/\(summary.primaryHosts.count)")
-                Spacer()
-                if let version = summary.highestTargetVersion {
-                  Text(verbatim: version).font(Typography.code)
+            if !summary.skippedHosts.isEmpty {
+              Section {
+                DisclosureGroup(
+                  "Not included (\(summary.skippedHosts.count))",
+                  isExpanded: $showSkipped
+                ) {
+                  ForEach(summary.skippedHosts) { item in
+                    skippedRow(item)
+                  }
                 }
               }
             }
           }
-
-          // Honest local-device status row: iOS updates go through TestFlight / App Store.
-          Section {
-            HStack(spacing: 11) {
-              MarkTile(size: .regular) { Image(icon: .phone).font(Typography.icon(18)) }
-              VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                  Text(verbatim: UIDevice.current.model).fontWeight(.medium)
-                  Pill("This device", tone: .neutral)
+          .formPage(Text("Update all clients"), density: .compact)
+          .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+              Button("Close") { dismiss() }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+              if fleet.checkingAll {
+                DotMatrix(phase: .think, size: 15, tint: Palette.ink3)
+              } else {
+                Button {
+                  Task { await fleet.checkAll(hosts: app.hosts) }
+                } label: {
+                  Image(icon: .refresh)
                 }
-                Text("iOS \(appVersion) · Updated via TestFlight or App Store")
-                  .font(Typography.facts)
-                  .foregroundStyle(Palette.ink3)
-              }
-              Spacer(minLength: 4)
-              if let url = URL(string: "itms-beta://") {
-                Button("TestFlight") { openURL(url) }
-                  .buttonStyle(.secondary(.small))
-              }
-            }
-            .padding(.vertical, 2)
-          } header: {
-            Text("This device")
-          }
-
-          if !summary.skippedHosts.isEmpty {
-            Section {
-              DisclosureGroup(
-                "Not included (\(summary.skippedHosts.count))",
-                isExpanded: $showSkipped
-              ) {
-                ForEach(summary.skippedHosts) { item in
-                  skippedRow(item)
-                }
+                .accessibilityLabel("Check all updates")
               }
             }
           }
-        }
-        .formPage(Text("Update all clients"), density: .compact)
-        .toolbar {
-          ToolbarItem(placement: .topBarLeading) {
-            Button("Close") { dismiss() }
+          .safeAreaInset(edge: .bottom) {
+            bottomActionBar(summary: summary)
           }
-          ToolbarItem(placement: .topBarTrailing) {
-            if fleet.checkingAll {
-              DotMatrix(phase: .think, size: 15, tint: Palette.ink3)
-            } else {
-              Button {
-                Task { await fleet.checkAll(hosts: app.hosts) }
-              } label: {
-                Image(icon: .refresh)
-              }
-              .accessibilityLabel("Check all updates")
-            }
-          }
-        }
-        .safeAreaInset(edge: .bottom) {
-          bottomActionBar(summary: summary)
         }
       }
-    }
-    .task {
-      fleet.bind(hosts: app.hosts)
+      .task {
+        fleet.bind(hosts: app.hosts)
+      }
     }
   }
 

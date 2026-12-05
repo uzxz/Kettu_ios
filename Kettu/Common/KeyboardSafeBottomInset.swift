@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 import UIKit
 
@@ -11,21 +10,21 @@ import UIKit
 /// `KeyboardInsetSpacer` replaces SwiftUI's implicit keyboard safe-area avoidance on screens with
 /// `List` + `.safeAreaInset(edge: .bottom)` + `PlainTextEditor`, avoiding stale keyboard gaps left
 /// behind after interactive scroll dismissal or rapid streaming relayouts.
-@Observable
+@Perceptible
 final class KeyboardInsetObserver {
   /// Additional bottom inset in points above the container's hardware bottom safe area.
   private(set) var bottomInset: CGFloat = 0
   /// Whether a docked keyboard is currently occupying space above the bottom safe area.
   private(set) var isVisible = false
 
-  @ObservationIgnored private var state = KeyboardInsetState()
-  @ObservationIgnored private weak var anchorView: KeyboardInsetAnchorView?
-  @ObservationIgnored private let bridge = NotificationBridge()
-  @ObservationIgnored private var publishedInset: CGFloat = 0
-  @ObservationIgnored private var publishedVisible = false
-  @ObservationIgnored private var hasPendingPublish = false
-  @ObservationIgnored private var pendingPublishAnimation: KeyboardInsetAnimation = .immediate
-  @ObservationIgnored private var deferredReconcileTask: Task<Void, Never>?
+  @PerceptionIgnored private var state = KeyboardInsetState()
+  @PerceptionIgnored private weak var anchorView: KeyboardInsetAnchorView?
+  @PerceptionIgnored private let bridge = NotificationBridge()
+  @PerceptionIgnored private var publishedInset: CGFloat = 0
+  @PerceptionIgnored private var publishedVisible = false
+  @PerceptionIgnored private var hasPendingPublish = false
+  @PerceptionIgnored private var pendingPublishAnimation: KeyboardInsetAnimation = .immediate
+  @PerceptionIgnored private var deferredReconcileTask: Task<Void, Never>?
 
   init() {
     bridge.owner = self
@@ -115,7 +114,7 @@ final class KeyboardInsetObserver {
   }
 
   /// Fast-path reconciliation safe to call from scroll-phase idle callbacks without subscribing
-  /// the caller to `@Observable` properties.
+  /// the caller to `@Perceptible` properties.
   func reconcileIfNeeded() {
     guard state.bottomInset > 0 || state.isKeyboardVisible || publishedInset > 0 || publishedVisible else { return }
     reconcileNow()
@@ -338,7 +337,7 @@ final class KeyboardInsetObserver {
     schedulePublish(animation: update.animation)
   }
 
-  /// Defers `@Observable` writes out of UIKit layout and window-transition passes to prevent
+  /// Defers `@Perceptible` writes out of UIKit layout and window-transition passes to prevent
   /// re-entrant SwiftUI AttributeGraph updates while coalescing burst notifications in the same turn.
   private func schedulePublish(animation: KeyboardInsetAnimation) {
     pendingPublishAnimation = animation
@@ -610,11 +609,13 @@ struct KeyboardInsetSpacer: View {
   var fill: Color = Palette.app
 
   var body: some View {
-    Color.clear
-      .frame(height: observer.bottomInset)
-      .background(fill.ignoresSafeArea(edges: .bottom))
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
+    WithPerceptionTracking {
+      Color.clear
+        .frame(height: observer.bottomInset)
+        .background(fill.ignoresSafeArea(edges: .bottom))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
   }
 }
 
@@ -625,7 +626,9 @@ struct KeyboardBottomPadding: ViewModifier {
   let base: CGFloat
 
   func body(content: Content) -> some View {
-    content.padding(.bottom, base + observer.bottomInset)
+    WithPerceptionTracking {
+      content.padding(.bottom, base + observer.bottomInset)
+    }
   }
 }
 
@@ -636,13 +639,15 @@ struct KeyboardShowFollow: View {
   let onShow: () -> Void
 
   var body: some View {
-    Color.clear
-      .frame(width: 0, height: 0)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
-      .kettuOnChange(of: observer.isVisible) { wasVisible, isVisible in
-        if !wasVisible && isVisible { onShow() }
-      }
+    WithPerceptionTracking {
+      Color.clear
+        .frame(width: 0, height: 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .kettuOnChange(of: observer.isVisible) { wasVisible, isVisible in
+          if !wasVisible && isVisible { onShow() }
+        }
+    }
   }
 }
 

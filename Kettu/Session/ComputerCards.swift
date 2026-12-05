@@ -8,10 +8,12 @@ struct HostRequestCard: View {
   let model: SessionModel
 
   var body: some View {
-    switch entry.subject {
-    case .app(let name): AccessRequestCard(entry: entry, model: model, kind: .app(name))
-    case .site(let origin): AccessRequestCard(entry: entry, model: model, kind: .site(origin))
-    case .computerSetup: ComputerSetupCard(entry: entry, model: model)
+    WithPerceptionTracking {
+      switch entry.subject {
+      case .app(let name): AccessRequestCard(entry: entry, model: model, kind: .app(name))
+      case .site(let origin): AccessRequestCard(entry: entry, model: model, kind: .site(origin))
+      case .computerSetup: ComputerSetupCard(entry: entry, model: model)
+      }
     }
   }
 }
@@ -31,46 +33,48 @@ private struct AccessRequestCard: View {
   @Environment(\.answersInDock) private var answersInDock
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 7) {
-        RequestHeading(agentId: model.agentId ?? "", text: heading)
-        switch kind {
-        case .app(let name):
-          RequestSubject(icon: .browser, text: name, on: model.host.displayName)
-          RequestReason(Text("Reads its windows and clicks and types in them, in the background"))
-        case .site(let origin):
-          RequestSubject(icon: .globe, text: origin, mono: true)
-          RequestReason(
-            Text(
-              "In this session's browser on \(model.host.displayName) · with your sign-ins. Always allow keeps it for this project."
-            ))
-        }
-        if let expiresAt = entry.expiresAt, !answersInDock { AutoDenyNote(expiresAt: expiresAt) }
-      }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        AnswerButtons(answers: answers) { item in
-          answered += 1
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 7) {
+          RequestHeading(agentId: model.agentId ?? "", text: heading)
           switch kind {
-          case .app:
-            if let choice = HostRequestEntry.AppChoice(rawValue: item.id) { model.answerComputerApp(entry.id, choice) }
-          case .site:
-            if let choice = HostRequestEntry.SiteChoice(rawValue: item.id) {
-              model.answerBrowserOrigin(entry.id, choice)
+          case .app(let name):
+            RequestSubject(icon: .browser, text: name, on: model.host.displayName)
+            RequestReason(Text("Reads its windows and clicks and types in them, in the background"))
+          case .site(let origin):
+            RequestSubject(icon: .globe, text: origin, mono: true)
+            RequestReason(
+              Text(
+                "In this session's browser on \(model.host.displayName) · with your sign-ins. Always allow keeps it for this project."
+              ))
+          }
+          if let expiresAt = entry.expiresAt, !answersInDock { AutoDenyNote(expiresAt: expiresAt) }
+        }
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          AnswerButtons(answers: answers) { item in
+            answered += 1
+            switch kind {
+            case .app:
+              if let choice = HostRequestEntry.AppChoice(rawValue: item.id) { model.answerComputerApp(entry.id, choice) }
+            case .site:
+              if let choice = HostRequestEntry.SiteChoice(rawValue: item.id) {
+                model.answerBrowserOrigin(entry.id, choice)
+              }
             }
           }
+          // A saved copy shown offline can't answer; the request may be gone by now.
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
         }
-        // A saved copy shown offline can't answer; the request may be gone by now.
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
       }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(label)
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(label)
   }
 
   private var heading: Text {
@@ -111,41 +115,43 @@ private struct ComputerSetupCard: View {
   @Environment(\.answersInDock) private var answersInDock
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 12) {
-        AskHeading(
-          icon: .computer, title: Text("Finish setting up on \(model.host.displayName)"),
-          note: Text(
-            "The switch and the permissions can only be set in Kettu on that computer. \(model.agentName) goes on by itself once they are."
-          ))
-        if !entry.steps.isEmpty {
-          VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(entry.steps.enumerated()), id: \.offset) { index, step in
-              row(step, index: index)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 12) {
+          AskHeading(
+            icon: .computer, title: Text("Finish setting up on \(model.host.displayName)"),
+            note: Text(
+              "The switch and the permissions can only be set in Kettu on that computer. \(model.agentName) goes on by itself once they are."
+            ))
+          if !entry.steps.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+              ForEach(Array(entry.steps.enumerated()), id: \.offset) { index, step in
+                row(step, index: index)
+              }
             }
+            .padding(.leading, 29)
           }
-          .padding(.leading, 29)
+        }
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          HStack {
+            Button {
+              model.declineComputerSetup(entry.id)
+            } label: {
+              AnswerLabel(title: Text("Not now"), icon: .close, color: .secondary)
+            }
+            .buttonStyle(RequestButtonStyle(fill: true))
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
         }
       }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        HStack {
-          Button {
-            model.declineComputerSetup(entry.id)
-          } label: {
-            AnswerLabel(title: Text("Not now"), icon: .close, color: .secondary)
-          }
-          .buttonStyle(RequestButtonStyle(fill: true))
-        }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
-      }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Computer use setup")
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Computer use setup")
   }
 
   /// The first step not done yet is the one to do now.
@@ -187,7 +193,9 @@ struct HostRequestLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(mark, title, subject: subject, device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(mark, title, subject: subject, device: model.otherDevice(entry.device))
+    }
   }
 
   private var mark: AnsweredMark {

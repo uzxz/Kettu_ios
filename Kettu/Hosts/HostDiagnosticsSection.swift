@@ -12,7 +12,7 @@ struct HostDiagnosticsSections: View {
   let onNotice: (String) -> Void
   let onFailure: (String) -> Void
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var recordingBusy = false
   @State private var verboseBusy = false
   @State private var clearingVerbose = false
@@ -24,25 +24,27 @@ struct HostDiagnosticsSections: View {
   private var diagnostics: HostDiagnosticsStatus? { admin.diagnostics }
 
   var body: some View {
-    if admin.supportsDiagnostics {
-      Section {
-        if let diagnostics, diagnostics.canRecord {
-          recordStepsRow(recording: diagnostics.recording)
+    WithPerceptionTracking {
+      if admin.supportsDiagnostics {
+        Section {
+          if let diagnostics, diagnostics.canRecord {
+            recordStepsRow(recording: diagnostics.recording)
+          }
+          detailedRecordsRow
+          if let logsPath = admin.details?.logsPath, !logsPath.isEmpty {
+            logsPathRow(logsPath)
+          }
+          NavigationLink(value: AppRoute.manage(host.id, .report)) {
+            Label("Report a problem", icon: .bug)
+          }
+          .disabled(!host.state.isConnected)
+        } header: {
+          Text("Diagnostics")
         }
-        detailedRecordsRow
-        if let logsPath = admin.details?.logsPath, !logsPath.isEmpty {
-          logsPathRow(logsPath)
-        }
-        NavigationLink(value: AppRoute.manage(host.id, .report)) {
-          Label("Report a problem", icon: .bug)
-        }
-        .disabled(!host.state.isConnected)
-      } header: {
-        Text("Diagnostics")
-      }
 
-      if let diagnostics {
-        debugModeSection(diagnostics)
+        if let diagnostics {
+          debugModeSection(diagnostics)
+        }
       }
     }
   }
@@ -398,74 +400,76 @@ struct HostDiagnosticsBanners: View {
   let host: HostModel
   let onFailure: (String) -> Void
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var stopping = false
 
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    if admin.supportsDiagnostics, let diagnostics = admin.diagnostics,
-      diagnostics.recording != nil || diagnostics.debug.on
-    {
-      Section {
-        VStack(spacing: 8) {
-          if let recording = diagnostics.recording {
-            Banner(tone: .bad, icon: .record) {
-              VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                  Text("Recording steps to reproduce")
-                    .fontWeight(.medium)
-                    .foregroundStyle(Palette.ink)
-                  Spacer(minLength: 4)
-                  TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let nowMs = max(context.date.timeIntervalSince1970, Date.now.timeIntervalSince1970) * 1000
-                    Text(verbatim: recording.elapsedText(at: nowMs))
-                      .font(Typography.facts)
-                      .foregroundStyle(Palette.danger)
-                      .monospacedDigit()
-                  }
-                }
-                if diagnostics.canRecord {
-                  Button {
-                    stopRecording()
-                  } label: {
-                    HStack(spacing: 6) {
-                      if stopping { DotMatrix(phase: .think, size: 12, tint: Palette.danger) }
-                      Text("Stop and report")
+    WithPerceptionTracking {
+      if admin.supportsDiagnostics, let diagnostics = admin.diagnostics,
+        diagnostics.recording != nil || diagnostics.debug.on
+      {
+        Section {
+          VStack(spacing: 8) {
+            if let recording = diagnostics.recording {
+              Banner(tone: .bad, icon: .record) {
+                VStack(alignment: .leading, spacing: 8) {
+                  HStack(spacing: 8) {
+                    Text("Recording steps to reproduce")
+                      .fontWeight(.medium)
+                      .foregroundStyle(Palette.ink)
+                    Spacer(minLength: 4)
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                      let nowMs = max(context.date.timeIntervalSince1970, Date.now.timeIntervalSince1970) * 1000
+                      Text(verbatim: recording.elapsedText(at: nowMs))
+                        .font(Typography.facts)
+                        .foregroundStyle(Palette.danger)
+                        .monospacedDigit()
                     }
                   }
-                  .buttonStyle(.danger(.small))
-                  .disabled(stopping || !host.state.isConnected)
+                  if diagnostics.canRecord {
+                    Button {
+                      stopRecording()
+                    } label: {
+                      HStack(spacing: 6) {
+                        if stopping { DotMatrix(phase: .think, size: 12, tint: Palette.danger) }
+                        Text("Stop and report")
+                      }
+                    }
+                    .buttonStyle(.danger(.small))
+                    .disabled(stopping || !host.state.isConnected)
+                  }
                 }
               }
             }
-          }
 
-          if diagnostics.debug.on {
-            Banner(tone: .warn, icon: .bug) {
-              HStack(alignment: .center, spacing: 10) {
-                VStack(alignment: .leading, spacing: 2) {
-                  Text("\(host.displayName) is running in debug mode.")
-                    .fontWeight(.medium)
-                    .foregroundStyle(Palette.ink)
-                  Text(
-                    diagnostics.canRestartNormally
-                      ? LocalizedStringKey("View open debugging ports or restart normally.")
-                      : LocalizedStringKey("View open debugging ports.")
-                  )
-                  .font(Typography.facts)
-                  .foregroundStyle(Palette.ink2)
+            if diagnostics.debug.on {
+              Banner(tone: .warn, icon: .bug) {
+                HStack(alignment: .center, spacing: 10) {
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text("\(host.displayName) is running in debug mode.")
+                      .fontWeight(.medium)
+                      .foregroundStyle(Palette.ink)
+                    Text(
+                      diagnostics.canRestartNormally
+                        ? LocalizedStringKey("View open debugging ports or restart normally.")
+                        : LocalizedStringKey("View open debugging ports.")
+                    )
+                    .font(Typography.facts)
+                    .foregroundStyle(Palette.ink2)
+                  }
+                  Spacer(minLength: 4)
+                  Button("Details") {
+                    app.open(.manage(host.id, .advanced))
+                  }
+                  .buttonStyle(.secondary(.small))
                 }
-                Spacer(minLength: 4)
-                Button("Details") {
-                  app.open(.manage(host.id, .advanced))
-                }
-                .buttonStyle(.secondary(.small))
               }
             }
           }
+          .formBareRow()
         }
-        .formBareRow()
       }
     }
   }

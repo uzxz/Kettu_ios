@@ -4,7 +4,7 @@ import SwiftUI
 /// Computers: paired computers with clean route badges, followed directly by same-account
 /// discovery with 1-click connect, pending approval banner when collapsed, and manual pairing.
 struct HostsView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var showFleetUpdates = false
   /// Other computers on the signed-in account; nil until loaded.
   @State private var accountComputers: [AccountComputer]?
@@ -36,127 +36,131 @@ struct HostsView: View {
   }
 
   var body: some View {
-    let fleetSummary = app.fleetUpdates.summary(for: app.hosts)
-    Form {
-      if !app.pairingRequests.dismissedCards.isEmpty {
-        Section {
-          PendingPairingBanner().formBareRow()
+    WithPerceptionTracking {
+      let fleetSummary = app.fleetUpdates.summary(for: app.hosts)
+      Form {
+        if !app.pairingRequests.dismissedCards.isEmpty {
+          Section {
+            PendingPairingBanner().formBareRow()
+          }
         }
-      }
-      if !app.hosts.isEmpty && (fleetSummary.overallPhase != .idle || !fleetSummary.primaryHosts.isEmpty) {
-        Section {
-          FleetUpdateBanner(
-            summary: fleetSummary,
-            onOpen: { showFleetUpdates = true },
-            onUpdateAll: {
-              showFleetUpdates = true
-              Task { await app.fleetUpdates.startUpdateAll(hosts: app.hosts) }
+        if !app.hosts.isEmpty && (fleetSummary.overallPhase != .idle || !fleetSummary.primaryHosts.isEmpty) {
+          Section {
+            FleetUpdateBanner(
+              summary: fleetSummary,
+              onOpen: { showFleetUpdates = true },
+              onUpdateAll: {
+                showFleetUpdates = true
+                Task { await app.fleetUpdates.startUpdateAll(hosts: app.hosts) }
+              }
+            )
+          }
+        }
+        if !online.isEmpty {
+          Section {
+            ForEach(online) { row($0) }
+          } header: {
+            CountedHeader(title: Text("Online"), count: online.count)
+          }
+        }
+        if !others.isEmpty {
+          Section {
+            ForEach(others) { row($0) }
+          } header: {
+            CountedHeader(title: Text("Offline"), count: others.count)
+          }
+        }
+        if app.account.isSignedIn {
+          accountDiscoverySection
+        }
+        let folded = app.otherAccountHosts
+        if !folded.isEmpty {
+          Section {
+            NavigationLink(value: AppRoute.otherAccountHosts) {
+              Label {
+                Text("^[\(folded.count) computer](inflect: true) of another account")
+              } icon: {
+                Image(icon: .users)
+              }
             }
-          )
-        }
-      }
-      if !online.isEmpty {
-        Section {
-          ForEach(online) { row($0) }
-        } header: {
-          CountedHeader(title: Text("Online"), count: online.count)
-        }
-      }
-      if !others.isEmpty {
-        Section {
-          ForEach(others) { row($0) }
-        } header: {
-          CountedHeader(title: Text("Offline"), count: others.count)
-        }
-      }
-      if app.account.isSignedIn {
-        accountDiscoverySection
-      }
-      let folded = app.otherAccountHosts
-      if !folded.isEmpty {
-        Section {
-          NavigationLink(value: AppRoute.otherAccountHosts) {
-            Label {
-              Text("^[\(folded.count) computer](inflect: true) of another account")
-            } icon: {
-              Image(icon: .users)
+            .labelStyle(TintedLabelStyle())
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "They belong to another Kettu account than the one signed in here. Sign in with that account to bring them back."
+              )
             }
+          }
+        }
+        Section {
+          NavigationLink(value: AppRoute.addComputer) {
+            Label("Add a computer…", icon: .plus).fontWeight(.medium)
           }
           .labelStyle(TintedLabelStyle())
         } footer: {
           FormFootnoteMark {
-            Text(
-              "They belong to another Kettu account than the one signed in here. Sign in with that account to bring them back."
-            )
-          }
-        }
-      }
-      Section {
-        NavigationLink(value: AppRoute.addComputer) {
-          Label("Add a computer…", icon: .plus).fontWeight(.medium)
-        }
-        .labelStyle(TintedLabelStyle())
-      } footer: {
-        FormFootnoteMark {
-          if let account = app.account.account, let limits = PlanLimits(account: account) {
-            Text("\(Text(limits.devicesLine)) used on your Kettu account")
-          } else if app.hosts.isEmpty {
-            Text("Kettu must be running on the computer, as the app or as the daemon.")
-          }
-        }
-      }
-    }
-    .formPage(Text("Computers"), density: .compact)
-    .refreshable {
-      await readAccountComputers()
-    }
-    .toolbar {
-      if !online.isEmpty {
-        ToolbarItem(placement: .topBarTrailing) {
-          if app.fleetUpdates.checkingAll {
-            DotMatrix(phase: .think, size: 15, tint: Palette.ink3)
-          } else {
-            Button {
-              Task { await app.fleetUpdates.checkAll(hosts: app.hosts) }
-            } label: {
-              Image(icon: .refresh)
+            if let account = app.account.account, let limits = PlanLimits(account: account) {
+              Text("\(Text(limits.devicesLine)) used on your Kettu account")
+            } else if app.hosts.isEmpty {
+              Text("Kettu must be running on the computer, as the app or as the daemon.")
             }
-            .accessibilityLabel("Check all updates")
           }
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        NavigationLink(value: AppRoute.addComputer) {
-          Image(icon: .plus)
-        }
-        .accessibilityLabel("Add a computer")
-      }
-    }
-    .sheet(isPresented: $showFleetUpdates) {
-      FleetUpdateSheet()
-    }
-    .sheet(item: $pairingHost, onDismiss: { Task { await readAccountComputers() } }) { host in
-      AccountPairSheet(host: host) { failure in
-        if let failure { pairingAlert = AccountPairingAlert(name: host.name, failure: failure) }
-      }
-      .presentationDetents([.height(420)])
-      .presentationDragIndicator(.visible)
-      .presentationBackground(Palette.card)
-    }
-    .sheet(item: $groupPairing, onDismiss: { Task { await readAccountComputers() } }) { model in
-      GroupPairSheet(model: model)
-    }
-    .accountPairingAlert($pairingAlert) { alert in
-      Task {
+      .formPage(Text("Computers"), density: .compact)
+      .refreshable {
         await readAccountComputers()
-        pairingHost = connectableOtherComputers.first { $0.name == alert.name }
       }
-    }
-    .task {
-      app.fleetUpdates.bind(hosts: app.hosts)
-    }
-    .task(id: discoveryRefreshKey) {
-      await readAccountComputers()
+      .toolbar {
+        if !online.isEmpty {
+          ToolbarItem(placement: .topBarTrailing) {
+            if app.fleetUpdates.checkingAll {
+              DotMatrix(phase: .think, size: 15, tint: Palette.ink3)
+            } else {
+              Button {
+                Task { await app.fleetUpdates.checkAll(hosts: app.hosts) }
+              } label: {
+                Image(icon: .refresh)
+              }
+              .accessibilityLabel("Check all updates")
+            }
+          }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          NavigationLink(value: AppRoute.addComputer) {
+            Image(icon: .plus)
+          }
+          .accessibilityLabel("Add a computer")
+        }
+      }
+      .sheet(isPresented: $showFleetUpdates) {
+        FleetUpdateSheet()
+      }
+      .sheet(item: $pairingHost, onDismiss: { Task { await readAccountComputers() } }) { host in
+        WithPerceptionTracking {
+          AccountPairSheet(host: host) { failure in
+            if let failure { pairingAlert = AccountPairingAlert(name: host.name, failure: failure) }
+          }
+          .presentationDetents([.height(420)])
+          .presentationDragIndicator(.visible)
+          .presentationBackground(Palette.card)
+        }
+      }
+      .sheet(item: $groupPairing, onDismiss: { Task { await readAccountComputers() } }) { model in
+        GroupPairSheet(model: model)
+      }
+      .accountPairingAlert($pairingAlert) { alert in
+        Task {
+          await readAccountComputers()
+          pairingHost = connectableOtherComputers.first { $0.name == alert.name }
+        }
+      }
+      .task {
+        app.fleetUpdates.bind(hosts: app.hosts)
+      }
+      .task(id: discoveryRefreshKey) {
+        await readAccountComputers()
+      }
     }
   }
 
@@ -267,56 +271,58 @@ struct HostsView: View {
 /// and Kettu version, how it is reached, what runs there, and its CPU and memory.
 private struct ComputerRow: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let signal = host.signal
-    let away = signal == .offline
-    HStack(alignment: .top, spacing: 12) {
-      MarkTile(size: .regular) { HostIcon(host.info, size: 20) }
-        .opacity(away ? 0.45 : 1)
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 6) {
-          Text(verbatim: host.displayName)
-            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-            .font(Typography.scaled(16.5, .medium, relativeTo: .callout))
-            .foregroundStyle(away ? Palette.faint : Palette.ink)
-            .lineLimit(1)
-          Spacer(minLength: 0)
-          if let badge = host.updateBadge {
-            Pill(badge.title, tone: badge.tone)
-          } else if let routePill {
-            Pill(routePill.title, tone: routePill.tone)
+    WithPerceptionTracking {
+      let signal = host.signal
+      let away = signal == .offline
+      HStack(alignment: .top, spacing: 12) {
+        MarkTile(size: .regular) { HostIcon(host.info, size: 20) }
+          .opacity(away ? 0.45 : 1)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(spacing: 6) {
+            Text(verbatim: host.displayName)
+              .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+              .font(Typography.scaled(16.5, .medium, relativeTo: .callout))
+              .foregroundStyle(away ? Palette.faint : Palette.ink)
+              .lineLimit(1)
+            Spacer(minLength: 0)
+            if let badge = host.updateBadge {
+              Pill(badge.title, tone: badge.tone)
+            } else if let routePill {
+              Pill(routePill.title, tone: routePill.tone)
+            }
           }
-        }
-        if let about = host.systemLine {
-          Text(verbatim: about).font(Typography.facts).foregroundStyle(away ? Palette.faint : Palette.ink3)
-            .lineLimit(1)
-        }
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          HStack(spacing: 7) {
-            ConnectionMark(signal: signal, size: 8)
-            Text(verbatim: host.listConnection(at: context.date)).lineLimit(1)
+          if let about = host.systemLine {
+            Text(verbatim: about).font(Typography.facts).foregroundStyle(away ? Palette.faint : Palette.ink3)
+              .lineLimit(1)
           }
-          .font(Typography.scaled(13.5, relativeTo: .footnote))
-          .foregroundStyle(away ? Palette.ink3 : Palette.ink2)
-        }
-        .padding(.top, 7)
-        runs
-          .font(Typography.scaled(13.5, relativeTo: .footnote))
-          .foregroundStyle(away ? Palette.ink3 : Palette.ink2)
-          .lineLimit(1)
-          .padding(.top, 3)
-        if let live = host.load.shownLive {
-          LoadLine(load: live.load).padding(.top, 8)
-        }
-        if signal == .failed {
-          Button("Retry") { host.retry() }.buttonStyle(.secondary(.small)).padding(.top, 8)
+          TimelineView(.periodic(from: .now, by: 1)) { context in
+            HStack(spacing: 7) {
+              ConnectionMark(signal: signal, size: 8)
+              Text(verbatim: host.listConnection(at: context.date)).lineLimit(1)
+            }
+            .font(Typography.scaled(13.5, relativeTo: .footnote))
+            .foregroundStyle(away ? Palette.ink3 : Palette.ink2)
+          }
+          .padding(.top, 7)
+          runs
+            .font(Typography.scaled(13.5, relativeTo: .footnote))
+            .foregroundStyle(away ? Palette.ink3 : Palette.ink2)
+            .lineLimit(1)
+            .padding(.top, 3)
+          if let live = host.load.shownLive {
+            LoadLine(load: live.load).padding(.top, 8)
+          }
+          if signal == .failed {
+            Button("Retry") { host.retry() }.buttonStyle(.secondary(.small)).padding(.top, 8)
+          }
         }
       }
+      .padding(.vertical, 4)
+      .accessibilityElement(children: .combine)
     }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .combine)
   }
 
   /// Compact route pill shown beside the host name when connected, never leaking official hostnames.
@@ -474,7 +480,7 @@ extension HostModel {
 /// those that can connect at once, then scanning a code or pasting a link. The account adds no
 /// device: the computer, or another device of its owner, confirms.
 struct AddComputerPage: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   /// The account's computers; nil until read.
   @State private var computers: [AccountComputer]?
   /// What the relay said, for why none shows.
@@ -488,135 +494,139 @@ struct AddComputerPage: View {
   private var connectable: [AccountHost] { computers?.compactMap(\.host) ?? [] }
 
   var body: some View {
-    Form {
-      if app.account.isSignedIn {
-        Section {
-          if let computers {
-            ForEach(computers) { computer in
-              AccountComputerRow(
-                computer: computer, waiting: waits(computer),
-                connect: { pairing = computer.host },
-                answer: { if case .added(let id) = computer.state { app.pairingRequests.bringForward(id) } })
-            }
-            if computers.isEmpty {
-              empty.foregroundStyle(Palette.ink3)
-            }
-            if connectable.count >= 2 {
-              Button {
-                group = GroupPairingModel(hosts: connectable, app: app)
-              } label: {
-                Label("Connect all \(connectable.count) with one code", icon: .link)
+    WithPerceptionTracking {
+      Form {
+        if app.account.isSignedIn {
+          Section {
+            if let computers {
+              ForEach(computers) { computer in
+                AccountComputerRow(
+                  computer: computer, waiting: waits(computer),
+                  connect: { pairing = computer.host },
+                  answer: { if case .added(let id) = computer.state { app.pairingRequests.bringForward(id) } })
               }
-              .labelStyle(TintedLabelStyle())
-              .fontWeight(.medium)
+              if computers.isEmpty {
+                empty.foregroundStyle(Palette.ink3)
+              }
+              if connectable.count >= 2 {
+                Button {
+                  group = GroupPairingModel(hosts: connectable, app: app)
+                } label: {
+                  Label("Connect all \(connectable.count) with one code", icon: .link)
+                }
+                .labelStyle(TintedLabelStyle())
+                .fontWeight(.medium)
+              }
+            } else if failed {
+              HStack {
+                Text("Couldn't load your computers.").foregroundStyle(Palette.ink3)
+                Spacer()
+                Button("Try again") { Task { await readComputers() } }.buttonStyle(.secondary(.small))
+              }
+            } else {
+              HStack(spacing: 10) {
+                DotMatrix(phase: .fetch, size: 14, tint: Palette.ink3)
+                Text("Looking for your computers…").foregroundStyle(Palette.ink3)
+              }
+              .font(Typography.scaled(14.5, relativeTo: .subheadline))
             }
-          } else if failed {
+          } header: {
             HStack {
-              Text("Couldn't load your computers.").foregroundStyle(Palette.ink3)
+              CountedHeader(title: Text("On your account"), count: computers?.count ?? 0)
               Spacer()
-              Button("Try again") { Task { await readComputers() } }.buttonStyle(.secondary(.small))
+              Button {
+                Task { await readComputers() }
+              } label: {
+                Image(icon: .refresh).font(Typography.icon(17))
+              }
+              .buttonStyle(.plain)
+              .foregroundStyle(Palette.ink3)
+              .accessibilityLabel("Refresh")
             }
-          } else {
-            HStack(spacing: 10) {
-              DotMatrix(phase: .fetch, size: 14, tint: Palette.ink3)
-              Text("Looking for your computers…").foregroundStyle(Palette.ink3)
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "Connecting shows a code on both. Check that it matches, then add this \(UIDevice.current.model) on that computer or on another of your devices."
+              )
             }
-            .font(Typography.scaled(14.5, relativeTo: .subheadline))
+          }
+        }
+
+        Section {
+          Button {
+            app.pairing = PairingStart()
+          } label: {
+            ChevronRow { Label("Scan a pairing code", icon: .scan) }
+          }
+          .foregroundStyle(Palette.ink)
+          Button {
+            // iOS may refuse this read without asking: then the scanner opens, with its own Paste.
+            app.pairing = PairingStart(link: UIPasteboard.general.string)
+          } label: {
+            ChevronRow { Label("Paste a pairing link", icon: .link) }
+          }
+          .foregroundStyle(Palette.ink)
+          NavigationLink {
+            OverSSHPage()
+          } label: {
+            Label("Over SSH", icon: .terminal)
           }
         } header: {
-          HStack {
-            CountedHeader(title: Text("On your account"), count: computers?.count ?? 0)
-            Spacer()
-            Button {
-              Task { await readComputers() }
-            } label: {
-              Image(icon: .refresh).font(Typography.icon(17))
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(Palette.ink3)
-            .accessibilityLabel("Refresh")
-          }
+          Text("Another computer")
         } footer: {
           FormFootnoteMark {
-            Text(
-              "Connecting shows a code on both. Check that it matches, then add this \(UIDevice.current.model) on that computer or on another of your devices."
-            )
+            Text("That computer shows the code and the link in Settings › Remote access › Add device…")
+          }
+        }
+
+        Section {
+          HStack(spacing: 12) {
+            Image(icon: .globe).font(Typography.icon(19)).foregroundStyle(Palette.iconInk)
+            Text(verbatim: Self.download).font(Typography.mono(16, relativeTo: .callout)).lineLimit(1)
+            Spacer(minLength: 4)
+            Button {
+              UIPasteboard.general.string = "https://\(Self.download)"
+              copied = true
+            } label: {
+              Label(copied ? "Copied" : "Copy", icon: copied ? .check : .copy)
+            }
+            .buttonStyle(.secondary(.small))
+          }
+        } header: {
+          Text("Install Kettu on another computer")
+        } footer: {
+          FormFootnoteMark {
+            Text("Open it on that computer. Kettu has to be running there, as the app or as the daemon.")
           }
         }
       }
-
-      Section {
-        Button {
-          app.pairing = PairingStart()
-        } label: {
-          ChevronRow { Label("Scan a pairing code", icon: .scan) }
-        }
-        .foregroundStyle(Palette.ink)
-        Button {
-          // iOS may refuse this read without asking: then the scanner opens, with its own Paste.
-          app.pairing = PairingStart(link: UIPasteboard.general.string)
-        } label: {
-          ChevronRow { Label("Paste a pairing link", icon: .link) }
-        }
-        .foregroundStyle(Palette.ink)
-        NavigationLink {
-          OverSSHPage()
-        } label: {
-          Label("Over SSH", icon: .terminal)
-        }
-      } header: {
-        Text("Another computer")
-      } footer: {
-        FormFootnoteMark {
-          Text("That computer shows the code and the link in Settings › Remote access › Add device…")
-        }
-      }
-
-      Section {
-        HStack(spacing: 12) {
-          Image(icon: .globe).font(Typography.icon(19)).foregroundStyle(Palette.iconInk)
-          Text(verbatim: Self.download).font(Typography.mono(16, relativeTo: .callout)).lineLimit(1)
-          Spacer(minLength: 4)
-          Button {
-            UIPasteboard.general.string = "https://\(Self.download)"
-            copied = true
-          } label: {
-            Label(copied ? "Copied" : "Copy", icon: copied ? .check : .copy)
-          }
-          .buttonStyle(.secondary(.small))
-        }
-      } header: {
-        Text("Install Kettu on another computer")
-      } footer: {
-        FormFootnoteMark {
-          Text("Open it on that computer. Kettu has to be running there, as the app or as the daemon.")
-        }
-      }
-    }
-    .formPage(Text("Add a computer"), density: .compact)
-    .refreshable { await readComputers() }
-    .task(id: app.account.isSignedIn) {
-      await readComputers()
-      #if DEBUG
-        if PairingGallery.isOn && PairingGallery.page == "connect" && group == nil { group = PairingGallery.group(app) }
-      #endif
-    }
-    .kettuOnChange(of: app.hosts.count) { Task { await readComputers() } }
-    .sheet(item: $pairing) { host in
-      AccountPairSheet(host: host) { failure in
-        if let failure { notAdded = AccountPairingAlert(name: host.name, failure: failure) }
-      }
-      .presentationDetents([.height(420)])
-      .presentationDragIndicator(.visible)
-      .presentationBackground(Palette.card)
-    }
-    .sheet(item: $group, onDismiss: { Task { await readComputers() } }) { model in
-      GroupPairSheet(model: model)
-    }
-    .accountPairingAlert($notAdded) { alert in
-      Task {
+      .formPage(Text("Add a computer"), density: .compact)
+      .refreshable { await readComputers() }
+      .task(id: app.account.isSignedIn) {
         await readComputers()
-        pairing = connectable.first { $0.name == alert.name }
+        #if DEBUG
+          if PairingGallery.isOn && PairingGallery.page == "connect" && group == nil { group = PairingGallery.group(app) }
+        #endif
+      }
+      .kettuOnChange(of: app.hosts.count) { Task { await readComputers() } }
+      .sheet(item: $pairing) { host in
+        WithPerceptionTracking {
+          AccountPairSheet(host: host) { failure in
+            if let failure { notAdded = AccountPairingAlert(name: host.name, failure: failure) }
+          }
+          .presentationDetents([.height(420)])
+          .presentationDragIndicator(.visible)
+          .presentationBackground(Palette.card)
+        }
+      }
+      .sheet(item: $group, onDismiss: { Task { await readComputers() } }) { model in
+        GroupPairSheet(model: model)
+      }
+      .accountPairingAlert($notAdded) { alert in
+        Task {
+          await readComputers()
+          pairing = connectable.first { $0.name == alert.name }
+        }
       }
     }
   }

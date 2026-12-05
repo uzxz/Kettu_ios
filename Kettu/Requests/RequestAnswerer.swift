@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// Sends the answers to one session's requests, wherever they are answered: the session's dock or
@@ -108,7 +107,7 @@ struct RequestAnswerer {
 
 /// 提问草稿的可观察包装器：底层状态统一复用 `KettuKit.QuestionDraftState`，
 /// 确保会话流卡片、首页待处理卡片与单元测试遵循完全一致的作答逻辑。
-@Observable
+@Perceptible
 final class QuestionDraft {
   private var state: QuestionDraftState
   /// 供首页卡片或兜底 dock 切换到纯输入框模式时使用。
@@ -175,9 +174,9 @@ final class QuestionDraft {
 
 /// The drafts of the asks open on a screen, one per request, so the thread's card and the dock
 /// share them and paging away keeps what was picked.
-@Observable
+@Perceptible
 final class RequestDrafts {
-  @ObservationIgnored private var questions: [String: QuestionDraft] = [:]
+  @PerceptionIgnored private var questions: [String: QuestionDraft] = [:]
   /// What Keep planning… says should change, per plan.
   var planNotes: [String: String] = [:]
   /// The mode a plan starts building in, per plan.

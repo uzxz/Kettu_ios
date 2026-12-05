@@ -27,81 +27,83 @@ struct HostPathPage: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    Form {
-      Section {
-        TextField(kind == .folder ? "Folder" : "Program", text: $typed)
-          .font(Typography.mono(15, relativeTo: .body))
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .keyboardType(.URL)
-          .focused($focused)
-          .submitLabel(.done)
-          .onSubmit(commit)
-      } footer: {
-        FormFootnoteMark {
-          if let status { status } else { Text(note) }
-        }
-      }
-      if !entries.isEmpty {
+    WithPerceptionTracking {
+      Form {
         Section {
-          ForEach(entries, id: \.path) { entry in
-            Button {
-              typed = entry.path
-            } label: {
-              HStack(spacing: 8) {
-                Label {
-                  Text(verbatim: entry.name).font(Typography.mono(14, relativeTo: .callout)).foregroundStyle(.primary)
-                    .lineLimit(1)
-                } icon: {
-                  Image(icon: entry.folder ? .folder : .terminal)
-                }
-                Spacer(minLength: 0)
-                if entry.folder {
-                  Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
-                }
-              }
-              .contentShape(Rectangle())
-            }
-          }
-        } header: {
-          Text("On \(host.displayName)")
-        }
-      }
-      if let reset {
-        Section {
-          Button(reset.label) {
-            Task {
-              do {
-                try await reset.run()
-                dismiss()
-              } catch {
-                failure = error.localizedDescription
-              }
-            }
+          TextField(kind == .folder ? "Folder" : "Program", text: $typed)
+            .font(Typography.mono(15, relativeTo: .body))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .keyboardType(.URL)
+            .focused($focused)
+            .submitLabel(.done)
+            .onSubmit(commit)
+        } footer: {
+          FormFootnoteMark {
+            if let status { status } else { Text(note) }
           }
         }
+        if !entries.isEmpty {
+          Section {
+            ForEach(entries, id: \.path) { entry in
+              Button {
+                typed = entry.path
+              } label: {
+                HStack(spacing: 8) {
+                  Label {
+                    Text(verbatim: entry.name).font(Typography.mono(14, relativeTo: .callout)).foregroundStyle(.primary)
+                      .lineLimit(1)
+                  } icon: {
+                    Image(icon: entry.folder ? .folder : .terminal)
+                  }
+                  Spacer(minLength: 0)
+                  if entry.folder {
+                    Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
+                  }
+                }
+                .contentShape(Rectangle())
+              }
+            }
+          } header: {
+            Text("On \(host.displayName)")
+          }
+        }
+        if let reset {
+          Section {
+            Button(reset.label) {
+              Task {
+                do {
+                  try await reset.run()
+                  dismiss()
+                } catch {
+                  failure = error.localizedDescription
+                }
+              }
+            }
+          }
+        }
       }
-    }
-    .formPage(Text(verbatim: title))
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: commit).disabled(!canSave)
+      .formPage(Text(verbatim: title))
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save", action: commit).disabled(!canSave)
+        }
       }
-    }
-    .onAppear {
-      if typed.isEmpty { typed = initial.isEmpty ? "~/" : initial }
-      focused = true
-    }
-    .task(id: typed) {
-      guard Self.isCompletable(typed) else {
-        completion = nil
-        return
+      .onAppear {
+        if typed.isEmpty { typed = initial.isEmpty ? "~/" : initial }
+        focused = true
       }
-      try? await Task.sleep(for: .milliseconds(150))
-      guard !Task.isCancelled else { return }
-      completion = try? await host.client.completePath(typed)
+      .task(id: typed) {
+        guard Self.isCompletable(typed) else {
+          completion = nil
+          return
+        }
+        try? await Task.sleep(for: .milliseconds(150))
+        guard !Task.isCancelled else { return }
+        completion = try? await host.client.completePath(typed)
+      }
+      .failureAlert($failure)
     }
-    .failureAlert($failure)
   }
 
   private struct Entry {

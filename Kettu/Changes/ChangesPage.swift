@@ -45,91 +45,99 @@ struct ChangesPage: View {
   private var host: HostModel { session.host }
 
   var body: some View {
-    List {
-      Group {
-        content
-        Color.clear.frame(height: 24)
+    WithPerceptionTracking {
+      List {
+        Group {
+          content
+          Color.clear.frame(height: 24)
+        }
+        .listRowInsets(EdgeInsets())
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
       }
-      .listRowInsets(EdgeInsets())
-      .listRowSeparator(.hidden)
-      .listRowBackground(Color.clear)
-    }
-    .listStyle(.plain)
-    .scrollContentBackground(.hidden)
-    .environment(\.defaultMinListRowHeight, 0)
-    .refreshable { await model.load() }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let status = model.status, let step = model.nextStep {
-        NextStepDock(step: step, status: status, busy: model.moving, copied: copied, perform: perform)
-          .disabled(model.offline)
-          .padding(.bottom, 4)
+      .listStyle(.plain)
+      .scrollContentBackground(.hidden)
+      .environment(\.defaultMinListRowHeight, 0)
+      .refreshable { await model.load() }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let status = model.status, let step = model.nextStep {
+          NextStepDock(step: step, status: status, busy: model.moving, copied: copied, perform: perform)
+            .disabled(model.offline)
+            .padding(.bottom, 4)
+        }
       }
-    }
-    .sheet(item: $committing) { CommitSheet(model: model, andPush: $0.andPush) }
-    .sheet(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model) }
-    .sheet(isPresented: $switchingBranch) {
-      BranchSheet(model: model, sessionBranch: host.summaries[session.id]?.worktree?.branch)
-    }
-    .panelPage(Text("Changes"), subtitle: host.projectName(model.projectPath))
-    .kettuSafeAreaBar(edge: .top) {
-      if model.offline {
-        OfflineCapsule(host: host, since: model.readAt)
-          .padding(.top, 2)
-          .padding(.bottom, 6)
+      .sheet(item: $committing) { CommitSheet(model: model, andPush: $0.andPush) }
+      .sheet(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model) }
+      .sheet(isPresented: $switchingBranch) {
+        WithPerceptionTracking {
+          BranchSheet(model: model, sessionBranch: host.summaries[session.id]?.worktree?.branch)
+        }
       }
-    }
-    .kettuNavigationDestination(item: $route) { route in
-      switch route {
-      case .file(let path): DiffPage(changes: model.uncommitted, path: path)
-      case .commit(let commit, let path):
-        CommitDiffPage(host: host, projectPath: model.projectPath, commit: commit, path: path)
+      .panelPage(Text("Changes"), subtitle: host.projectName(model.projectPath))
+      .kettuSafeAreaBar(edge: .top) {
+        if model.offline {
+          OfflineCapsule(host: host, since: model.readAt)
+            .padding(.top, 2)
+            .padding(.bottom, 6)
+        }
       }
-    }
-    .sheet(item: $pullRequestSheet) { target in
-      PullRequestSheet(host: host, target: target, known: model.pullRequest)
-    }
-    .task { await model.load() }
-    .task { await model.follow() }
-    .onDisappear { model.stopWatching() }
-    .alert(
-      "Couldn't do that",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.actionError ?? "")
-    }
-    .alert("Push to \(model.status?.head.branch ?? "")?", isPresented: $pushingToDefault) {
-      Button("Push") { model.move(.push) }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("This is the repository's default branch. The commits go straight to it on the remote.")
-    }
-    .alert("Publish \(model.status?.head.branch ?? "")?", isPresented: $publishing) {
-      Button("Publish") { Task { await model.publish() } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("This branch isn’t on a remote yet. Kettu will push it to \(model.status?.push?.remote ?? "") and track it.")
-    }
-    .alert("Publish to GitHub", isPresented: $publishingRepo) {
-      TextField("Repository name", text: $repoName).textInputAutocapitalization(.never).autocorrectionDisabled()
-      Button("Private") { publishRepository(isPublic: false) }
-      Button("Public") { publishRepository(isPublic: true) }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Publish creates a GitHub repository and pushes this branch.")
-    }
-    .alert(
-      discardTitle,
-      isPresented: Binding(get: { !discarding.isEmpty }, set: { if !$0 { discarding = [] } })
-    ) {
-      Button("Discard", role: .destructive) {
-        let paths = discarding.map(\.path)
-        Task { await model.discard(paths) }
+      .kettuNavigationDestination(item: $route) { route in
+        WithPerceptionTracking {
+          switch route {
+          case .file(let path): DiffPage(changes: model.uncommitted, path: path)
+          case .commit(let commit, let path):
+            CommitDiffPage(host: host, projectPath: model.projectPath, commit: commit, path: path)
+          }
+        }
       }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("The files go back to how the last commit has them, or are deleted if they are new. This can’t be undone.")
+      .sheet(item: $pullRequestSheet) { target in
+        WithPerceptionTracking {
+          PullRequestSheet(host: host, target: target, known: model.pullRequest)
+        }
+      }
+      .task { await model.load() }
+      .task { await model.follow() }
+      .onDisappear { model.stopWatching() }
+      .alert(
+        "Couldn't do that",
+        isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(model.actionError ?? "")
+      }
+      .alert("Push to \(model.status?.head.branch ?? "")?", isPresented: $pushingToDefault) {
+        Button("Push") { model.move(.push) }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("This is the repository's default branch. The commits go straight to it on the remote.")
+      }
+      .alert("Publish \(model.status?.head.branch ?? "")?", isPresented: $publishing) {
+        Button("Publish") { Task { await model.publish() } }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("This branch isn’t on a remote yet. Kettu will push it to \(model.status?.push?.remote ?? "") and track it.")
+      }
+      .alert("Publish to GitHub", isPresented: $publishingRepo) {
+        TextField("Repository name", text: $repoName).textInputAutocapitalization(.never).autocorrectionDisabled()
+        Button("Private") { publishRepository(isPublic: false) }
+        Button("Public") { publishRepository(isPublic: true) }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Publish creates a GitHub repository and pushes this branch.")
+      }
+      .alert(
+        discardTitle,
+        isPresented: Binding(get: { !discarding.isEmpty }, set: { if !$0 { discarding = [] } })
+      ) {
+        Button("Discard", role: .destructive) {
+          let paths = discarding.map(\.path)
+          Task { await model.discard(paths) }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("The files go back to how the last commit has them, or are deleted if they are new. This can’t be undone.")
+      }
     }
   }
 

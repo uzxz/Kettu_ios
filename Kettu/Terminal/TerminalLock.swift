@@ -1,11 +1,10 @@
 import Foundation
 import KettuKit
-import Observation
 import SwiftUI
 
 /// Face ID or the passcode before the terminal shows again after the user has been away from it
 /// for five minutes. When the user left is kept across launches, so a relaunch counts too.
-@Observable
+@Perceptible
 final class TerminalLock {
   static let awayLimit: TimeInterval = TerminalLockState.awayLimit
   private static let key = "terminalLeftAt"

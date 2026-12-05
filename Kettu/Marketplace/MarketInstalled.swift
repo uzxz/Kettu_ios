@@ -11,43 +11,45 @@ struct InstalledList: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    let servers = model.kept?.mcp ?? []
-    let skills = model.kept?.skills ?? []
-    let plugins = model.kettuPlugins.installed
-    let kettu = model.status?.servers.first(where: \.builtIn)
-    let kettuSkills = model.skills?.builtIn ?? []
-    if kettu != nil || !kettuSkills.isEmpty {
-      Section {
-        if let kettu { kettuRow(kettu) }
-        if !kettuSkills.isEmpty { kettuSkillsRow(kettuSkills) }
-      } header: {
-        MarketCountHeader(title: Text("Built in"), count: (kettu == nil ? 0 : 1) + (kettuSkills.isEmpty ? 0 : 1))
+    WithPerceptionTracking {
+      let servers = model.kept?.mcp ?? []
+      let skills = model.kept?.skills ?? []
+      let plugins = model.kettuPlugins.installed
+      let kettu = model.status?.servers.first(where: \.builtIn)
+      let kettuSkills = model.skills?.builtIn ?? []
+      if kettu != nil || !kettuSkills.isEmpty {
+        Section {
+          if let kettu { kettuRow(kettu) }
+          if !kettuSkills.isEmpty { kettuSkillsRow(kettuSkills) }
+        } header: {
+          MarketCountHeader(title: Text("Built in"), count: (kettu == nil ? 0 : 1) + (kettuSkills.isEmpty ? 0 : 1))
+        }
       }
-    }
-    if !plugins.isEmpty {
-      Section {
-        ForEach(plugins) { pluginRow($0) }
-      } header: {
-        MarketCountHeader(title: Text("Plugins"), count: plugins.count)
+      if !plugins.isEmpty {
+        Section {
+          ForEach(plugins) { pluginRow($0) }
+        } header: {
+          MarketCountHeader(title: Text("Plugins"), count: plugins.count)
+        }
       }
-    }
-    if !servers.isEmpty {
-      Section {
-        ForEach(servers) { serverRow($0) }
-      } header: {
-        MarketCountHeader(title: Text("MCP servers"), count: servers.count)
+      if !servers.isEmpty {
+        Section {
+          ForEach(servers) { serverRow($0) }
+        } header: {
+          MarketCountHeader(title: Text("MCP servers"), count: servers.count)
+        }
       }
-    }
-    if !skills.isEmpty {
-      Section {
-        ForEach(skills) { skillRow($0) }
-      } header: {
-        MarketCountHeader(title: Text("Skills"), count: skills.count)
+      if !skills.isEmpty {
+        Section {
+          ForEach(skills) { skillRow($0) }
+        } header: {
+          MarketCountHeader(title: Text("Skills"), count: skills.count)
+        }
       }
-    }
-    agentsOwn
-    if servers.isEmpty && skills.isEmpty && plugins.isEmpty && model.kept != nil {
-      MarketNote(text: Text("Nothing is installed yet. Find servers, Skills and plugins under All."))
+      agentsOwn
+      if servers.isEmpty && skills.isEmpty && plugins.isEmpty && model.kept != nil {
+        MarketNote(text: Text("Nothing is installed yet. Find servers, Skills and plugins under All."))
+      }
     }
   }
 
@@ -475,43 +477,45 @@ private struct KettuAgentsMenu: View {
   private var admin: HostAdminModel { model.host.admin }
 
   var body: some View {
-    let off = admin.settings?.mcp.kettu.off
-    let agents = model.agents
-    let count = agents.count { !(off ?? []).contains($0.id) }
-    Menu {
-      ForEach(agents, id: \.id) { agent in
-        Toggle(
-          isOn: Binding(
-            get: { !(off ?? []).contains(agent.id) },
-            set: { on in set(agent.id, on: on, off: off ?? []) })
-        ) {
-          Text(verbatim: agent.name)
+    WithPerceptionTracking {
+      let off = admin.settings?.mcp.kettu.off
+      let agents = model.agents
+      let count = agents.count { !(off ?? []).contains($0.id) }
+      Menu {
+        ForEach(agents, id: \.id) { agent in
+          Toggle(
+            isOn: Binding(
+              get: { !(off ?? []).contains(agent.id) },
+              set: { on in set(agent.id, on: on, off: off ?? []) })
+          ) {
+            Text(verbatim: agent.name)
+          }
         }
+        // The app's own switch is for rows; a menu ticks its items.
+        .toggleStyle(.automatic)
+      } label: {
+        HStack(spacing: 3) {
+          Text("\(count) agents")
+          Image(icon: .chevronDown).font(Typography.icon(13)).foregroundStyle(Palette.faint)
+        }
+        .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+        .foregroundStyle(Palette.ink)
+        .padding(.leading, 9)
+        .padding(.trailing, 8)
+        .frame(height: 30)
+        .background { Color.clear.raised(.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
       }
-      // The app's own switch is for rows; a menu ticks its items.
-      .toggleStyle(.automatic)
-    } label: {
-      HStack(spacing: 3) {
-        Text("\(count) agents")
-        Image(icon: .chevronDown).font(Typography.icon(13)).foregroundStyle(Palette.faint)
+      .menuActionDismissBehavior(.disabled)
+      .tint(Palette.ink)
+      .disabled(off == nil || !model.host.state.isConnected)
+      .accessibilityLabel(Text("Agents that get Kettu's tools"))
+      .alert(
+        "Couldn't change Kettu's tools", isPresented: Binding(get: { failed != nil }, set: { _ in failed = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(verbatim: failed ?? "")
       }
-      .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink)
-      .padding(.leading, 9)
-      .padding(.trailing, 8)
-      .frame(height: 30)
-      .background { Color.clear.raised(.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
-    }
-    .menuActionDismissBehavior(.disabled)
-    .tint(Palette.ink)
-    .disabled(off == nil || !model.host.state.isConnected)
-    .accessibilityLabel(Text("Agents that get Kettu's tools"))
-    .alert(
-      "Couldn't change Kettu's tools", isPresented: Binding(get: { failed != nil }, set: { _ in failed = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(verbatim: failed ?? "")
     }
   }
 

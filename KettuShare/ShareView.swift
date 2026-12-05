@@ -5,54 +5,79 @@ import SwiftUI
 /// project, with an agent, or a recent session. Offline computers are left out and named under
 /// the list.
 struct ShareView: View {
-  @Bindable var model: ShareModel
+  @Perception.Bindable var model: ShareModel
   let close: (_ saved: Bool) -> Void
 
   var body: some View {
-    NavigationStack {
-      Group {
-        if model.choices.hosts.isEmpty {
-          ContentUnavailableView {
-            Text(model.offline.isEmpty ? "No computer yet" : "No computer is online")
-          } description: {
-            Text(
-              model.offline.isEmpty
-                ? "Open Kettu and add a computer first, then share to one of its sessions."
-                : "Kettu can add this once one of your computers is online.")
+    WithPerceptionTracking {
+      NavigationStack {
+        Group {
+          if model.choices.hosts.isEmpty {
+            emptyState
+          } else {
+            form
           }
-        } else {
-          form
         }
-      }
-      .background(Palette.desk)
-      .navigationTitle(Text(verbatim: "Kettu"))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { close(false) }
-            .foregroundStyle(Palette.ink)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button(action: save) {
-            if model.saving {
-              ProgressView()
-            } else {
-              Text("Add to draft")
+        .background(Palette.desk)
+        .navigationTitle(Text(verbatim: "Kettu"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { close(false) }
+              .foregroundStyle(Palette.ink)
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            WithPerceptionTracking {
+              Button(action: save) {
+                if model.saving {
+                  ProgressView()
+                } else {
+                  Text("Add to draft")
+                }
+              }
+              .foregroundStyle(model.canSave ? Palette.primaryInk : Palette.faint)
+              .disabled(!model.canSave)
             }
           }
-          .foregroundStyle(model.canSave ? Palette.primaryInk : Palette.faint)
-          .disabled(!model.canSave)
+        }
+        .alert(
+          "Couldn't add this", isPresented: Binding(get: { model.failure != nil }, set: { _ in model.failure = nil })
+        ) {
+          Button("OK", role: .cancel) {}
+        } message: {
+          Text(model.failure ?? "")
         }
       }
-      .alert(
-        "Couldn't add this", isPresented: Binding(get: { model.failure != nil }, set: { _ in model.failure = nil })
-      ) {
-        Button("OK", role: .cancel) {}
-      } message: {
-        Text(model.failure ?? "")
-      }
+      .tint(Palette.control)
     }
-    .tint(Palette.control)
+  }
+
+  @ViewBuilder private var emptyState: some View {
+    let title: LocalizedStringKey = model.offline.isEmpty ? "No computer yet" : "No computer is online"
+    let message: LocalizedStringKey =
+      model.offline.isEmpty
+      ? "Open Kettu and add a computer first, then share to one of its sessions."
+      : "Kettu can add this once one of your computers is online."
+    if #available(iOS 17.0, *) {
+      ContentUnavailableView {
+        Text(title)
+      } description: {
+        Text(message)
+      }
+    } else {
+      VStack(spacing: 10) {
+        Text(title)
+          .font(.title3.weight(.semibold))
+          .foregroundStyle(Palette.ink)
+          .multilineTextAlignment(.center)
+        Text(message)
+          .font(.subheadline)
+          .foregroundStyle(Palette.ink3)
+          .multilineTextAlignment(.center)
+      }
+      .padding(.horizontal, 28)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
   }
 
   private var form: some View {
@@ -126,10 +151,11 @@ struct ShareView: View {
 
 /// New session, then where it starts, each picked from a menu as a Settings row is.
 private struct NewSessionGroup: View {
-  @Bindable var model: ShareModel
+  @Perception.Bindable var model: ShareModel
 
   var body: some View {
-    VStack(spacing: 0) {
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
       Button {
         model.session = nil
       } label: {
@@ -200,6 +226,7 @@ private struct NewSessionGroup: View {
       }
     }
     .shareGroup()
+    }
   }
 }
 
@@ -254,17 +281,19 @@ private struct SharedPreview: View {
   let model: ShareModel
 
   var body: some View {
-    HStack(spacing: 10) {
-      tile
-      VStack(alignment: .leading, spacing: 1) {
-        Text(title).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Palette.ink).lineLimit(1)
-        if let subtitle {
-          Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Palette.ink3).lineLimit(1)
+    WithPerceptionTracking {
+      HStack(spacing: 10) {
+        tile
+        VStack(alignment: .leading, spacing: 1) {
+          Text(title).font(.system(size: 14.5, weight: .medium)).foregroundStyle(Palette.ink).lineLimit(1)
+          if let subtitle {
+            Text(subtitle).font(.system(size: 12.5)).foregroundStyle(Palette.ink3).lineLimit(1)
+          }
         }
+        Spacer(minLength: 0)
       }
-      Spacer(minLength: 0)
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   private var tile: some View {

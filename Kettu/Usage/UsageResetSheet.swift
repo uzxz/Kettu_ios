@@ -9,7 +9,7 @@ struct UsageResetSheet: View {
   let title: String
   /// Says what the spend did once it worked.
   let done: (String) -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var chosen: String?
   /// One per credit chosen, kept across tries.
@@ -23,76 +23,78 @@ struct UsageResetSheet: View {
   private var host: HostModel? { resets.flatMap { app.host($0.hostId) } }
 
   var body: some View {
-    let now = Date.now.timeIntervalSince1970 * 1000
-    VStack(alignment: .leading, spacing: 0) {
-      SheetHeader(title: Text("Use a rate-limit reset"), note: Text(verbatim: accountLine))
+    WithPerceptionTracking {
+      let now = Date.now.timeIntervalSince1970 * 1000
       VStack(alignment: .leading, spacing: 0) {
-        lead(now: now)
-          .padding(.horizontal, 6)
-          .padding(.top, 2)
-        Text("Which reset")
-          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 6)
-          .padding(.top, 14)
-          .padding(.bottom, 6)
-          .accessibilityAddTraits(.isHeader)
-        VStack(spacing: 0) {
-          ForEach(Array(credits.enumerated()), id: \.element.id) { index, credit in
-            row(credit, soonest: index == 0, first: index == 0, now: now)
-          }
-        }
-        .raised(.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        if let failure {
-          Text(verbatim: failure)
-            .font(Typography.scaled(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.dangerStrong)
-            .fixedSize(horizontal: false, vertical: true)
+        SheetHeader(title: Text("Use a rate-limit reset"), note: Text(verbatim: accountLine))
+        VStack(alignment: .leading, spacing: 0) {
+          lead(now: now)
             .padding(.horizontal, 6)
-            .padding(.top, 10)
-        }
-      }
-      .padding(.horizontal, 16)
-      SheetFooter {
-        Button("Cancel") { dismiss() }
-          .buttonStyle(.secondary(.large, fill: true))
-        Button {
-          Task { await spend() }
-        } label: {
-          if spending {
-            ProgressView().controlSize(.small)
-          } else {
-            Label {
-              Text(failure == nil ? "Use reset" : "Try again")
-            } icon: {
-              Image(icon: .repeat)
+            .padding(.top, 2)
+          Text("Which reset")
+            .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 6)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+            .accessibilityAddTraits(.isHeader)
+          VStack(spacing: 0) {
+            ForEach(Array(credits.enumerated()), id: \.element.id) { index, credit in
+              row(credit, soonest: index == 0, first: index == 0, now: now)
             }
           }
+          .raised(.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+          if let failure {
+            Text(verbatim: failure)
+              .font(Typography.scaled(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.dangerStrong)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 6)
+              .padding(.top, 10)
+          }
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(spending || chosen == nil || host?.state.isConnected != true)
+        .padding(.horizontal, 16)
+        SheetFooter {
+          Button("Cancel") { dismiss() }
+            .buttonStyle(.secondary(.large, fill: true))
+          Button {
+            Task { await spend() }
+          } label: {
+            if spending {
+              ProgressView().controlSize(.small)
+            } else {
+              Label {
+                Text(failure == nil ? "Use reset" : "Try again")
+              } icon: {
+                Image(icon: .repeat)
+              }
+            }
+          }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(spending || chosen == nil || host?.state.isConnected != true)
+        }
+        .padding(.top, 6)
       }
-      .padding(.top, 6)
-    }
-    .fixedSize(horizontal: false, vertical: true)
-    .onGeometryChange(for: CGFloat.self) {
-      GeometrySafety.nonNegativeFinite($0.size.height)
-    } action: { measured in
-      guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-      height = measured
-    }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 420))])
-    .kettuSheet()
-    .interactiveDismissDisabled(spending)
-    .onAppear { chosen = chosen ?? credits.first?.id }
-    #if DEBUG
-      .task {
-        // The gallery's frames of a spend that failed, and of one that worked.
-        guard UsageGallery.isOn, ["reset-failed", "reset-done"].contains(UsageGallery.stage) else { return }
-        try? await Task.sleep(for: .seconds(1))
-        await spend()
+      .fixedSize(horizontal: false, vertical: true)
+      .onGeometryChange(for: CGFloat.self) {
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
       }
-    #endif
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 420))])
+      .kettuSheet()
+      .interactiveDismissDisabled(spending)
+      .onAppear { chosen = chosen ?? credits.first?.id }
+      #if DEBUG
+        .task {
+          // The gallery's frames of a spend that failed, and of one that worked.
+          guard UsageGallery.isOn, ["reset-failed", "reset-done"].contains(UsageGallery.stage) else { return }
+          try? await Task.sleep(for: .seconds(1))
+          await spend()
+        }
+      #endif
+    }
   }
 
   /// "Codex", the agent the account is signed in to, with the account's email.

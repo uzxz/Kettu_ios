@@ -23,42 +23,44 @@ struct SessionRow: View {
   private var running: Bool { (summary.status.isRunning || subagents.contains(where: \.working)) && !waiting }
 
   var body: some View {
-    Row(
-      title: Text(summary.shownTitle),
-      time: Text(verbatim: RelativeTime.clock(summary.updatedAt)),
-      unread: summary.attention == .unread,
-      pinned: summary.pinnedAt != nil,
-      detail: detail?.font(.subheadline),
-      badge: subagents.isEmpty ? nil : AnyView(SubagentBadge(host: host, subagents: subagents))
-    ) {
-      Bubble {
-        if failed {
-          Image(icon: .alertCircle).font(Typography.icon(14)).foregroundStyle(Palette.dangerStrong)
-            .accessibilityHidden(true)
-        } else if running, host.state.isConnected {
-          DotMatrix(phase: .chase, size: 15)
-        } else {
-          summary.mark
+    WithPerceptionTracking {
+      Row(
+        title: Text(summary.shownTitle),
+        time: Text(verbatim: RelativeTime.clock(summary.updatedAt)),
+        unread: summary.attention == .unread,
+        pinned: summary.pinnedAt != nil,
+        detail: detail?.font(.subheadline),
+        badge: subagents.isEmpty ? nil : AnyView(SubagentBadge(host: host, subagents: subagents))
+      ) {
+        Bubble {
+          if failed {
+            Image(icon: .alertCircle).font(Typography.icon(14)).foregroundStyle(Palette.dangerStrong)
+              .accessibilityHidden(true)
+          } else if running, host.state.isConnected {
+            DotMatrix(phase: .chase, size: 15)
+          } else {
+            summary.mark
+          }
         }
-      }
-    } trail: {
-      if let childrenOpen, let toggleChildren {
-        Button(action: toggleChildren) {
-          Image(icon: childrenOpen ? .chevronDown : .chevronRight)
-            .font(Typography.icon(12, .semibold))
-            .foregroundStyle(Palette.faint)
-            .frame(width: 24, height: 28)
-            .contentShape(Rectangle())
+      } trail: {
+        if let childrenOpen, let toggleChildren {
+          Button(action: toggleChildren) {
+            Image(icon: childrenOpen ? .chevronDown : .chevronRight)
+              .font(Typography.icon(12, .semibold))
+              .foregroundStyle(Palette.faint)
+              .frame(width: 24, height: 28)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.borderless)
+          .accessibilityLabel(childrenOpen ? Text("Collapse") : Text("Expand"))
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(childrenOpen ? Text("Collapse") : Text("Expand"))
+      } extra: {
+        SessionFacts(host: host, summary: summary, folded: foldedChildren, compact: compact)
       }
-    } extra: {
-      SessionFacts(host: host, summary: summary, folded: foldedChildren, compact: compact)
+      .padding(.horizontal, compact ? -24 : 0)
+      .opacity(host.isOffline ? 0.45 : 1)
+      .accessibilityElement(children: subagents.isEmpty && toggleChildren == nil ? .combine : .contain)
     }
-    .padding(.horizontal, compact ? -24 : 0)
-    .opacity(host.isOffline ? 0.45 : 1)
-    .accessibilityElement(children: subagents.isEmpty && toggleChildren == nil ? .combine : .contain)
   }
 
   private var detail: Text? {
@@ -95,89 +97,91 @@ struct SessionMenuItems: View {
   var archived: (() -> Void)?
   /// Asks before deleting; without it the menu has no Delete.
   var delete: (() -> Void)?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Section {
-      if let rename {
-        Button(action: rename) {
-          Label {
-            Text("Rename…")
-          } icon: {
-            Image(icon: .edit)
-          }
-        }
-      }
-      // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
-      if summary.parentId == nil {
-        Button {
-          host.pin(summary.id, summary.pinnedAt == nil)
-        } label: {
-          Label {
-            summary.pinnedAt == nil ? Text("Pin") : Text("Unpin")
-          } icon: {
-            Image(icon: summary.pinnedAt == nil ? .pin : .unpin)
-          }
-        }
-      }
-      Button {
-        host.markUnread(summary.id, summary.attention != .unread)
-      } label: {
-        Label {
-          summary.attention == .unread ? Text("Mark as read") : Text("Mark as unread")
-        } icon: {
-          Image(icon: summary.attention == .unread ? .circle : .dot)
-        }
-      }
-      if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
-        Button {
-          Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host) }
-        } label: {
-          Label {
-            muted ? Text("Unmute notifications") : Text("Mute notifications")
-          } icon: {
-            Image(icon: muted ? .bell : .bellOff)
-          }
-        }
-      }
-    }
-    if summary.origin != .subagent {
+    WithPerceptionTracking {
       Section {
-        Button {
-          Task {
-            if let id = await host.fork(summary.id) { opened?(id) }
-          }
-        } label: {
-          Label {
-            Text("Fork")
-          } icon: {
-            Image(icon: .branch)
+        if let rename {
+          Button(action: rename) {
+            Label {
+              Text("Rename…")
+            } icon: {
+              Image(icon: .edit)
+            }
           }
         }
+        // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
         if summary.parentId == nil {
           Button {
-            app.archive(host, summary)
-            archived?()
+            host.pin(summary.id, summary.pinnedAt == nil)
           } label: {
             Label {
-              Text("Archive")
+              summary.pinnedAt == nil ? Text("Pin") : Text("Unpin")
             } icon: {
-              Image(icon: .archive)
+              Image(icon: summary.pinnedAt == nil ? .pin : .unpin)
+            }
+          }
+        }
+        Button {
+          host.markUnread(summary.id, summary.attention != .unread)
+        } label: {
+          Label {
+            summary.attention == .unread ? Text("Mark as read") : Text("Mark as unread")
+          } icon: {
+            Image(icon: summary.attention == .unread ? .circle : .dot)
+          }
+        }
+        if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
+          Button {
+            Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host) }
+          } label: {
+            Label {
+              muted ? Text("Unmute notifications") : Text("Mute notifications")
+            } icon: {
+              Image(icon: muted ? .bell : .bellOff)
             }
           }
         }
       }
-    }
-    if let delete {
-      Section {
-        Button(role: .destructive, action: delete) {
-          Label {
-            Text("Delete")
-          } icon: {
-            Image(icon: .trash)
+      if summary.origin != .subagent {
+        Section {
+          Button {
+            Task {
+              if let id = await host.fork(summary.id) { opened?(id) }
+            }
+          } label: {
+            Label {
+              Text("Fork")
+            } icon: {
+              Image(icon: .branch)
+            }
+          }
+          if summary.parentId == nil {
+            Button {
+              app.archive(host, summary)
+              archived?()
+            } label: {
+              Label {
+                Text("Archive")
+              } icon: {
+                Image(icon: .archive)
+              }
+            }
           }
         }
-        .destructiveMenuIcon()
+      }
+      if let delete {
+        Section {
+          Button(role: .destructive, action: delete) {
+            Label {
+              Text("Delete")
+            } icon: {
+              Image(icon: .trash)
+            }
+          }
+          .destructiveMenuIcon()
+        }
       }
     }
   }
@@ -233,8 +237,10 @@ struct SessionLinkRow: View {
   let summary: SessionSummary
 
   var body: some View {
-    HomeSessionRow(host: host, summary: summary) {
-      SessionRow(host: host, summary: summary, subagents: host.subagents(of: summary.id))
+    WithPerceptionTracking {
+      HomeSessionRow(host: host, summary: summary) {
+        SessionRow(host: host, summary: summary, subagents: host.subagents(of: summary.id))
+      }
     }
   }
 }

@@ -2,7 +2,7 @@ import KettuKit
 import SwiftUI
 
 /// What a find in the session found: the messages that hold every word, oldest first.
-@Observable
+@Perceptible
 final class SessionFinder {
   var query = ""
   private(set) var matches: [String] = []
@@ -10,7 +10,7 @@ final class SessionFinder {
   var index = 0
   private(set) var capped = false
   /// Each match's position in the thread, from the host.
-  @ObservationIgnored private var positions: [String: Int] = [:]
+  @PerceptionIgnored private var positions: [String: Int] = [:]
 
   func position(of entryId: String) -> Int? { positions[entryId] }
 
@@ -56,40 +56,42 @@ final class SessionFinder {
 
 /// The find bar under the title: the words, which match of how many, older and newer, close.
 struct FindBar: View {
-  @Bindable var finder: SessionFinder
+  @Perception.Bindable var finder: SessionFinder
   let move: () -> Void
   let close: () -> Void
   @FocusState private var focused: Bool
 
   var body: some View {
-    HStack(spacing: 8) {
-      Image(icon: .search).font(Typography.icon(16)).foregroundStyle(Palette.ink3)
-      TextField("Find in session", text: $finder.query)
-        .font(.system(size: 15))
-        .focused($focused)
-        .submitLabel(.search)
-        .onSubmit { step(1) }
-      if finder.query.trimmingCharacters(in: .whitespaces).count >= 2 {
-        Text(
-          verbatim: finder.matches.isEmpty ? "0" : "\(finder.matches.count - finder.index) / \(finder.matches.count)"
-        )
-        .font(.system(size: 13).monospacedDigit())
-        .foregroundStyle(Palette.ink3)
-        .fixedSize()
+    WithPerceptionTracking {
+      HStack(spacing: 8) {
+        Image(icon: .search).font(Typography.icon(16)).foregroundStyle(Palette.ink3)
+        TextField("Find in session", text: $finder.query)
+          .font(.system(size: 15))
+          .focused($focused)
+          .submitLabel(.search)
+          .onSubmit { step(1) }
+        if finder.query.trimmingCharacters(in: .whitespaces).count >= 2 {
+          Text(
+            verbatim: finder.matches.isEmpty ? "0" : "\(finder.matches.count - finder.index) / \(finder.matches.count)"
+          )
+          .font(.system(size: 13).monospacedDigit())
+          .foregroundStyle(Palette.ink3)
+          .fixedSize()
+        }
+        button(.chevronUp, "Earlier match") { step(1) }
+          .disabled(finder.index >= finder.matches.count - 1)
+        button(.chevronDown, "Later match") { step(-1) }
+          .disabled(finder.index == 0)
+        button(.close, "Close") { close() }
       }
-      button(.chevronUp, "Earlier match") { step(1) }
-        .disabled(finder.index >= finder.matches.count - 1)
-      button(.chevronDown, "Later match") { step(-1) }
-        .disabled(finder.index == 0)
-      button(.close, "Close") { close() }
+      .padding(.leading, 12)
+      .padding(.trailing, 6)
+      .frame(height: 40)
+      .kettuGlass(in: Capsule())
+      .padding(.horizontal, 16)
+      .padding(.bottom, 6)
+      .onAppear { focused = true }
     }
-    .padding(.leading, 12)
-    .padding(.trailing, 6)
-    .frame(height: 40)
-    .kettuGlass(in: Capsule())
-    .padding(.horizontal, 16)
-    .padding(.bottom, 6)
-    .onAppear { focused = true }
   }
 
   private func step(_ by: Int) {

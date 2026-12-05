@@ -29,23 +29,25 @@ struct NamedMedia: View {
   }
 
   var body: some View {
-    if let projectPath = model.folder ?? model.projectPath {
-      let entries: [ResolvedEntry] = references.compactMap { reference in
-        guard let item = MediaItem(path: reference.path, projectPath: projectPath, sessionId: model.id) else {
-          return nil
-        }
-        return ResolvedEntry(item: item, origin: reference.origin)
-      }
-      let explicit = entries.filter { !MediaReferences.shouldHideFailure(origin: $0.origin, path: $0.item.label) }
-      let quiet = entries.filter { MediaReferences.shouldHideFailure(origin: $0.origin, path: $0.item.label) }
-      if !entries.isEmpty {
-        VStack(alignment: .leading, spacing: 0) {
-          if !explicit.isEmpty {
-            explicitSection(explicit)
-              .padding(.top, topPadding)
+    WithPerceptionTracking {
+      if let projectPath = model.folder ?? model.projectPath {
+        let entries: [ResolvedEntry] = references.compactMap { reference in
+          guard let item = MediaItem(path: reference.path, projectPath: projectPath, sessionId: model.id) else {
+            return nil
           }
-          if !quiet.isEmpty {
-            QuietMediaStrip(items: quiet.map(\.item), model: model, topPadding: explicit.isEmpty ? topPadding : 8)
+          return ResolvedEntry(item: item, origin: reference.origin)
+        }
+        let explicit = entries.filter { !MediaReferences.shouldHideFailure(origin: $0.origin, path: $0.item.label) }
+        let quiet = entries.filter { MediaReferences.shouldHideFailure(origin: $0.origin, path: $0.item.label) }
+        if !entries.isEmpty {
+          VStack(alignment: .leading, spacing: 0) {
+            if !explicit.isEmpty {
+              explicitSection(explicit)
+                .padding(.top, topPadding)
+            }
+            if !quiet.isEmpty {
+              QuietMediaStrip(items: quiet.map(\.item), model: model, topPadding: explicit.isEmpty ? topPadding : 8)
+            }
           }
         }
       }
@@ -95,55 +97,57 @@ private struct QuietMediaStrip: View {
   }
 
   var body: some View {
-    let visible = items.compactMap { item -> (item: MediaItem, outcome: Outcome)? in
-      guard let outcome = loaded[item.source] else { return nil }
-      return (item, outcome)
-    }
-    let pictures = visible.filter {
-      if case .image = $0.outcome { true } else { false }
-    }
-    let rest = visible.filter {
-      if case .image = $0.outcome { false } else { true }
-    }
-    Group {
-      if !visible.isEmpty {
-        VStack(alignment: .leading, spacing: 8) {
-          if pictures.count > 1 {
-            ScrollView(.horizontal, showsIndicators: false) {
-              HStack(alignment: .top, spacing: 8) {
-                ForEach(pictures, id: \.item.id) { entry in
-                  if case .image(let image) = entry.outcome {
-                    InlineMedia.PictureButton(
-                      item: entry.item, image: image, model: model, rowHeight: NamedMedia.rowHeight)
+    WithPerceptionTracking {
+      let visible = items.compactMap { item -> (item: MediaItem, outcome: Outcome)? in
+        guard let outcome = loaded[item.source] else { return nil }
+        return (item, outcome)
+      }
+      let pictures = visible.filter {
+        if case .image = $0.outcome { true } else { false }
+      }
+      let rest = visible.filter {
+        if case .image = $0.outcome { false } else { true }
+      }
+      Group {
+        if !visible.isEmpty {
+          VStack(alignment: .leading, spacing: 8) {
+            if pictures.count > 1 {
+              ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: 8) {
+                  ForEach(pictures, id: \.item.id) { entry in
+                    if case .image(let image) = entry.outcome {
+                      InlineMedia.PictureButton(
+                        item: entry.item, image: image, model: model, rowHeight: NamedMedia.rowHeight)
+                    }
                   }
                 }
               }
+              .kettuScrollClipDisabled()
+            } else if let only = pictures.first, case .image(let image) = only.outcome {
+              InlineMedia.PictureButton(item: only.item, image: image, model: model, rowHeight: nil)
             }
-            .kettuScrollClipDisabled()
-          } else if let only = pictures.first, case .image(let image) = only.outcome {
-            InlineMedia.PictureButton(item: only.item, image: image, model: model, rowHeight: nil)
-          }
-          ForEach(rest, id: \.item.id) { entry in
-            switch entry.outcome {
-            case .video:
-              VideoPoster(item: entry.item, model: model)
-            case .failed(let failure, let message):
-              InlineMedia.FailureCard(name: entry.item.name, message: message, retries: failure?.retries ?? true) {
-                MediaLoading.invalidateAvailability(for: entry.item, host: model.host)
-                loaded.removeValue(forKey: entry.item.source)
-                attempts[entry.item.source, default: 0] += 1
+            ForEach(rest, id: \.item.id) { entry in
+              switch entry.outcome {
+              case .video:
+                VideoPoster(item: entry.item, model: model)
+              case .failed(let failure, let message):
+                InlineMedia.FailureCard(name: entry.item.name, message: message, retries: failure?.retries ?? true) {
+                  MediaLoading.invalidateAvailability(for: entry.item, host: model.host)
+                  loaded.removeValue(forKey: entry.item.source)
+                  attempts[entry.item.source, default: 0] += 1
+                }
+              case .image:
+                EmptyView()
               }
-            case .image:
-              EmptyView()
             }
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, topPadding)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, topPadding)
       }
-    }
-    .task(id: LoadKey(ids: items.map(\.id), scale: displayScale, attempts: attempts)) {
-      await loadAll()
+      .task(id: LoadKey(ids: items.map(\.id), scale: displayScale, attempts: attempts)) {
+        await loadAll()
+      }
     }
   }
 
@@ -235,17 +239,19 @@ struct InlineMedia: View {
   }
 
   var body: some View {
-    Group {
-      if item.kind == .video {
-        VideoPoster(item: item, model: model)
-      } else {
-        picture
-          .task(id: LoadKey(id: item.id, attempt: attempt, scale: displayScale)) {
-            await load()
-          }
+    WithPerceptionTracking {
+      Group {
+        if item.kind == .video {
+          VideoPoster(item: item, model: model)
+        } else {
+          picture
+            .task(id: LoadKey(id: item.id, attempt: attempt, scale: displayScale)) {
+              await load()
+            }
+        }
       }
+      .frame(maxWidth: rowHeight == nil ? .infinity : nil, alignment: .leading)
     }
-    .frame(maxWidth: rowHeight == nil ? .infinity : nil, alignment: .leading)
   }
 
   @ViewBuilder private var picture: some View {
@@ -296,29 +302,31 @@ struct InlineMedia: View {
     let rowHeight: CGFloat?
 
     var body: some View {
-      Button {
-        model.view(item)
-      } label: {
-        // The edge goes round the fitted picture, not the larger box it may fit in.
-        Group {
-          if let rowHeight {
-            Image(uiImage: image).resizable().scaledToFit().frame(height: rowHeight)
-          } else {
-            Image(uiImage: image).resizable().scaledToFit()
+      WithPerceptionTracking {
+        Button {
+          model.view(item)
+        } label: {
+          // The edge goes round the fitted picture, not the larger box it may fit in.
+          Group {
+            if let rowHeight {
+              Image(uiImage: image).resizable().scaledToFit().frame(height: rowHeight)
+            } else {
+              Image(uiImage: image).resizable().scaledToFit()
+            }
           }
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
+          )
+          .mediaZoomSource(item)
+          .frame(
+            maxWidth: rowHeight == nil ? min(image.size.width, InlineMedia.largest.width) : nil,
+            maxHeight: rowHeight ?? InlineMedia.largest.height, alignment: .leading)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
-        )
-        .mediaZoomSource(item)
-        .frame(
-          maxWidth: rowHeight == nil ? min(image.size.width, InlineMedia.largest.width) : nil,
-          maxHeight: rowHeight ?? InlineMedia.largest.height, alignment: .leading)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(item.name))
+        .accessibilityAddTraits(.isImage)
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text(item.name))
-      .accessibilityAddTraits(.isImage)
     }
   }
 
@@ -362,24 +370,26 @@ struct SentAttachments: View {
   var contextMenu: (() -> AnyView)? = nil
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    HStack(spacing: 6) {
-      Spacer(minLength: 48)
-      ForEach(attachments, id: \.id) { attachment in
-        Group {
-          if let item = MediaItem(attachment: attachment, sessionId: model.id) {
-            Button {
-              model.view(item)
-            } label: {
-              tile(attachment).mediaZoomSource(item)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      HStack(spacing: 6) {
+        Spacer(minLength: 48)
+        ForEach(attachments, id: \.id) { attachment in
+          Group {
+            if let item = MediaItem(attachment: attachment, sessionId: model.id) {
+              Button {
+                model.view(item)
+              } label: {
+                tile(attachment).mediaZoomSource(item)
+              }
+              .buttonStyle(.plain)
+            } else {
+              tile(attachment)
             }
-            .buttonStyle(.plain)
-          } else {
-            tile(attachment)
           }
+          .contentShape(.contextMenuPreview, shape)
+          .optionalContextMenu(contextMenu)
         }
-        .contentShape(.contextMenuPreview, shape)
-        .optionalContextMenu(contextMenu)
       }
     }
   }

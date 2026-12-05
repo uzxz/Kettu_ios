@@ -17,7 +17,7 @@ struct SessionScreen: View {
   var botHeader: BotChatHeaderContext? = nil
   /// Optional thumb-zone approval dock for waiting `bot_work` requests of this Bot.
   var botApprovalDock: AnyView? = nil
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarVisible) private var splitSidebarVisible
@@ -180,396 +180,412 @@ struct SessionScreen: View {
   private var phase: PlanPhase { PlanPhase(model.session?.status ?? .ready) }
 
   var body: some View {
-    Group {
-      if let thread = model.thread {
-        conversation(thread)
-      } else if let failure = model.failure {
-        KettuContentUnavailableView {
-          Label("Can't open this session", icon: .alert)
-        } description: {
-          Text(failure)
-        } actions: {
-          Button("Try again") { Task { await model.load() } }
-            .buttonStyle(.primary)
-        }
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-      }
-    }
-    .background(Palette.app)
-    .onGeometryChange(for: SessionViewportMeasurement.self) { proxy in
-      SessionViewportMeasurement(
-        width: Double(proxy.size.width),
-        leadingSafeArea: Double(proxy.safeAreaInsets.leading),
-        trailingSafeArea: Double(proxy.safeAreaInsets.trailing)
-      )
-    } action: { next in
-      if viewportMeasurement.differsMeaningfully(from: next) {
-        viewportMeasurement = next
-        keyboard.scheduleReconcile(delayMilliseconds: 60)
-      }
-    }
-    .kettuOnVerticalBarEdgeChange { edge in
-      if systemVerticalBarEdge != edge {
-        systemVerticalBarEdge = edge
-        keyboard.scheduleReconcile(delayMilliseconds: 60)
-      }
-    }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .toolbar {
-      // The system back button can't carry a badge, and replacing it loses the swipe back, so the
-      // count sits right after the arrow.
-      if hasBackButton && waitingElsewhere > 0 {
-        ToolbarItem(placement: .topBarLeading) {
-          Button(action: goBack) {
-            BackCount(count: waitingElsewhere)
+    WithPerceptionTracking {
+      Group {
+        if let thread = model.thread {
+          conversation(thread)
+        } else if let failure = model.failure {
+          KettuContentUnavailableView {
+            Label("Can't open this session", icon: .alert)
+          } description: {
+            Text(failure)
+          } actions: {
+            Button("Try again") { Task { await model.load() } }
+              .buttonStyle(.primary)
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text("\(waitingElsewhere) waiting for you"))
-        }
-        .kettuSharedBackgroundHidden()
-      } else if !hasBackButton && !splitSidebarVisible {
-        // Show the settings avatar in the detail bar only when the split sidebar is collapsed.
-        AccountToolbarItem()
-      }
-      ToolbarItem(placement: .principal) {
-        if let botHeader {
-          BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
-            botHeader.onOpenInfo()
-          }
-          .frame(maxWidth: titleWidth)
         } else {
-          titleItem
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        if let botHeader {
-          BotNavTrailingActions(
-            bot: botHeader.bot,
-            host: model.host,
-            activeBadgeCount: botHeader.activeBadgeCount,
-            onOpenInfo: botHeader.onOpenInfo,
-            onQuickDispatch: botHeader.onQuickDispatch,
-            onOpenProjects: botHeader.onOpenProjects,
-            onEditBot: botHeader.onEditBot,
-            onTogglePause: botHeader.onTogglePause,
-            onArchiveDone: botHeader.onArchiveDone
-          )
-        } else {
-          panelButton
+      .background(Palette.app)
+      .onGeometryChange(for: SessionViewportMeasurement.self) { proxy in
+        SessionViewportMeasurement(
+          width: Double(proxy.size.width),
+          leadingSafeArea: Double(proxy.safeAreaInsets.leading),
+          trailingSafeArea: Double(proxy.safeAreaInsets.trailing)
+        )
+      } action: { next in
+        if viewportMeasurement.differsMeaningfully(from: next) {
+          viewportMeasurement = next
+          keyboard.scheduleReconcile(delayMilliseconds: 60)
         }
       }
-    }
-    .navigationBarTitleDisplayMode(.inline)
-    .provideMenuSafeTop()
-    .allowsHitTesting(menu == nil)
-    .overlay {
-      // A tap or drag outside an open menu closes it and does not reach what is under it.
-      if menu != nil {
-        Color.black.opacity(0.001).ignoresSafeArea()
-          .onTapGesture(perform: closeMenu)
-          .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
-          .accessibilityHidden(true)
+      .kettuOnVerticalBarEdgeChange { edge in
+        if systemVerticalBarEdge != edge {
+          systemVerticalBarEdge = edge
+          keyboard.scheduleReconcile(delayMilliseconds: 60)
+        }
       }
-    }
-    .overlay(alignment: .top) {
-      if menu == .session, let summary {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 2
-          )
-          let prWidth = CGFloat(
-            SessionViewportLayout.floatingCardWidth(
-              preferred: 260,
-              containerWidth: Double(geometry.size.width)
-            )
-          )
-          let menuWidth = CGFloat(
-            SessionViewportLayout.floatingCardWidth(
-              preferred: 286,
-              containerWidth: Double(geometry.size.width)
-            )
-          )
-          Group {
-            if menuPullRequests {
-              PullRequestsMenu(prs: summary.menuPullRequests, maxHeight: maxHeight) {
-                withAnimation(.easeOut(duration: 0.15)) { menuPullRequests = false }
-              } open: { pr in
-                menu = nil
-                pullRequest = PullRequestTarget(url: pr.url)
-              }
-              .frame(width: prWidth)
-            } else {
-              sessionMenu(summary, maxHeight: maxHeight, width: menuWidth)
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .toolbar {
+        // The system back button can't carry a badge, and replacing it loses the swipe back, so the
+        // count sits right after the arrow.
+        if hasBackButton && waitingElsewhere > 0 {
+          ToolbarItem(placement: .topBarLeading) {
+            Button(action: goBack) {
+              BackCount(count: waitingElsewhere)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("\(waitingElsewhere) waiting for you"))
           }
-          .padding(.top, 2)
-          .frame(maxWidth: .infinity, alignment: .top)
+          .kettuSharedBackgroundHidden()
+        } else if !hasBackButton && !splitSidebarVisible {
+          // Show the settings avatar in the detail bar only when the split sidebar is collapsed.
+          AccountToolbarItem()
         }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
-      }
-    }
-    .overlay(alignment: .top) {
-      if let flashed = model.flashed {
-        HStack(spacing: 7) {
-          Image(icon: .check).font(Typography.icon(13)).foregroundStyle(Palette.ok)
-          Text(verbatim: flashed.text).font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
-        }
-        .padding(.horizontal, 14)
-        .frame(height: 38)
-        .kettuGlass(in: Capsule())
-        .padding(.top, 8)
-        .id(flashed.id)
-        .transition(.move(edge: .top).combined(with: .opacity))
-        .accessibilityAddTraits(.isStaticText)
-        .onAppear { kettuAnnounce(flashed.text) }
-      }
-    }
-    .animation(reduceMotion ? nil : .kettuSnappy(duration: 0.3), value: model.flashed)
-    .overlay(alignment: .top) {
-      if menu == .viewers, let viewers {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 2
-          )
-          let viewersWidth = CGFloat(
-            SessionViewportLayout.floatingCardWidth(
-              preferred: 276,
-              containerWidth: Double(geometry.size.width)
-            )
-          )
-          ViewersMenu(
-            host: model.host, viewers: viewers,
-            worktree: summary.flatMap { s in
-              s.worktree.flatMap { _ in s.branch }.map { ($0, panelSummary.changedFiles) }
-            },
-            maxHeight: maxHeight,
-            width: viewersWidth
-          ) {
-            menu = nil
-            open(.changes)
+        ToolbarItem(placement: .principal) {
+          if let botHeader {
+            BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
+              botHeader.onOpenInfo()
+            }
+            .frame(maxWidth: titleWidth)
+          } else {
+            titleItem
           }
-          .padding(.top, 2)
-          .frame(maxWidth: .infinity, alignment: .top)
         }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
-      }
-    }
-    .overlay(alignment: .topTrailing) {
-      if menu == .panel {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 2
-          )
-          let panelMaxWidth = CGFloat(
-            SessionViewportLayout.floatingCardWidth(
-              preferred: 320,
-              containerWidth: Double(geometry.size.width)
+        ToolbarItem(placement: .topBarTrailing) {
+          if let botHeader {
+            BotNavTrailingActions(
+              bot: botHeader.bot,
+              host: model.host,
+              activeBadgeCount: botHeader.activeBadgeCount,
+              onOpenInfo: botHeader.onOpenInfo,
+              onQuickDispatch: botHeader.onQuickDispatch,
+              onOpenProjects: botHeader.onOpenProjects,
+              onEditBot: botHeader.onEditBot,
+              onTogglePause: botHeader.onTogglePause,
+              onArchiveDone: botHeader.onArchiveDone
             )
-          )
-          panelMenu(maxHeight: maxHeight)
-            .frame(maxWidth: panelMaxWidth)
-            .padding(.horizontal, 16)
+          } else {
+            panelButton
+          }
+        }
+      }
+      .navigationBarTitleDisplayMode(.inline)
+      .provideMenuSafeTop()
+      .allowsHitTesting(menu == nil)
+      .overlay {
+        // A tap or drag outside an open menu closes it and does not reach what is under it.
+        if menu != nil {
+          Color.black.opacity(0.001).ignoresSafeArea()
+            .onTapGesture(perform: closeMenu)
+            .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
+            .accessibilityHidden(true)
+        }
+      }
+      .overlay(alignment: .top) {
+        if menu == .session, let summary {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 2
+            )
+            let prWidth = CGFloat(
+              SessionViewportLayout.floatingCardWidth(
+                preferred: 260,
+                containerWidth: Double(geometry.size.width)
+              )
+            )
+            let menuWidth = CGFloat(
+              SessionViewportLayout.floatingCardWidth(
+                preferred: 286,
+                containerWidth: Double(geometry.size.width)
+              )
+            )
+            Group {
+              if menuPullRequests {
+                PullRequestsMenu(prs: summary.menuPullRequests, maxHeight: maxHeight) {
+                  withAnimation(.easeOut(duration: 0.15)) { menuPullRequests = false }
+                } open: { pr in
+                  menu = nil
+                  pullRequest = PullRequestTarget(url: pr.url)
+                }
+                .frame(width: prWidth)
+              } else {
+                sessionMenu(summary, maxHeight: maxHeight, width: menuWidth)
+              }
+            }
             .padding(.top, 2)
-            .frame(maxWidth: .infinity, alignment: .topTrailing)
+            .frame(maxWidth: .infinity, alignment: .top)
+          }
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
         }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
-    }
-    .kettuOnChange(of: model.id) {
-      menu = nil
-      hiddenAbove = nil
-      keptTop = nil
-      following = true
-      followPace.cancel()
-      listScroller.cancel()
-      revealTask?.cancel()
-      track.reset()
-      outlineOpen = false
-      outlineHeld = false
-      keyboard.reconcileNow()
-    }
-    .kettuOnChange(of: menu) { if menu == nil { menuPullRequests = false } }
-    .overlay(alignment: .bottom) {
-      if let toast {
-        MarketToastView(toast: toast) { self.toast = nil }
-          .modifier(KeyboardBottomPadding(observer: keyboard, base: bottomHeight + 8))
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+      .overlay(alignment: .top) {
+        if let flashed = model.flashed {
+          HStack(spacing: 7) {
+            Image(icon: .check).font(Typography.icon(13)).foregroundStyle(Palette.ok)
+            Text(verbatim: flashed.text).font(.system(size: 14, weight: .medium)).foregroundStyle(Palette.ink)
+          }
+          .padding(.horizontal, 14)
+          .frame(height: 38)
+          .kettuGlass(in: Capsule())
+          .padding(.top, 8)
+          .id(flashed.id)
+          .transition(.move(edge: .top).combined(with: .opacity))
+          .accessibilityAddTraits(.isStaticText)
+          .onAppear { kettuAnnounce(flashed.text) }
+        }
       }
-    }
-    .animation(.easeOut(duration: 0.2), value: toast)
-    // Over the composer or the dock, where the request that failed was made.
-    .overlay(alignment: .bottom) {
-      if let failure = model.actionFailure {
-        FailurePop(failure: failure) { model.actionFailure = nil }
-          .modifier(KeyboardBottomPadding(observer: keyboard, base: bottomHeight + 8))
-          .transition(.opacity.combined(with: .move(edge: .bottom)))
+      .animation(reduceMotion ? nil : .kettuSnappy(duration: 0.3), value: model.flashed)
+      .overlay(alignment: .top) {
+        if menu == .viewers, let viewers {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 2
+            )
+            let viewersWidth = CGFloat(
+              SessionViewportLayout.floatingCardWidth(
+                preferred: 276,
+                containerWidth: Double(geometry.size.width)
+              )
+            )
+            ViewersMenu(
+              host: model.host, viewers: viewers,
+              worktree: summary.flatMap { s in
+                s.worktree.flatMap { _ in s.branch }.map { ($0, panelSummary.changedFiles) }
+              },
+              maxHeight: maxHeight,
+              width: viewersWidth
+            ) {
+              menu = nil
+              open(.changes)
+            }
+            .padding(.top, 2)
+            .frame(maxWidth: .infinity, alignment: .top)
+          }
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
+        }
       }
-    }
-    .animation(.easeOut(duration: 0.2), value: model.actionFailure)
-    .ignoresSafeArea(.keyboard, edges: .bottom)
-    .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
-    .sheet(item: $removingWorktree) { summary in
-      RemoveWorktreeSheet(host: model.host, summary: summary) { toast = MarketToast(text: $0, ok: true) }
-    }
-    .sheet(item: $pullRequest) { PullRequestSheet(host: model.host, target: $0) }
-    .sheet(item: $pluginLink) { PluginLinkSheet(host: model.host, target: $0) }
-    .sheet(item: $openedFile) { target in
-      if let folder = model.folder ?? model.projectPath {
-        NavigationStack {
-          FilePreview(host: model.host, projectPath: folder, target: target, change: nil)
-            .toolbar {
-              ToolbarItem(placement: .cancellationAction) {
-                Button("Close", icon: .close) { openedFile = nil }
+      .overlay(alignment: .topTrailing) {
+        if menu == .panel {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 2
+            )
+            let panelMaxWidth = CGFloat(
+              SessionViewportLayout.floatingCardWidth(
+                preferred: 320,
+                containerWidth: Double(geometry.size.width)
+              )
+            )
+            panelMenu(maxHeight: maxHeight)
+              .frame(maxWidth: panelMaxWidth)
+              .padding(.horizontal, 16)
+              .padding(.top, 2)
+              .frame(maxWidth: .infinity, alignment: .topTrailing)
+          }
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+        }
+      }
+      .kettuOnChange(of: model.id) {
+        menu = nil
+        hiddenAbove = nil
+        keptTop = nil
+        following = true
+        followPace.cancel()
+        listScroller.cancel()
+        revealTask?.cancel()
+        track.reset()
+        outlineOpen = false
+        outlineHeld = false
+        keyboard.reconcileNow()
+      }
+      .kettuOnChange(of: menu) { if menu == nil { menuPullRequests = false } }
+      .overlay(alignment: .bottom) {
+        if let toast {
+          MarketToastView(toast: toast) { self.toast = nil }
+            .modifier(KeyboardBottomPadding(observer: keyboard, base: bottomHeight + 8))
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+      }
+      .animation(.easeOut(duration: 0.2), value: toast)
+      // Over the composer or the dock, where the request that failed was made.
+      .overlay(alignment: .bottom) {
+        if let failure = model.actionFailure {
+          FailurePop(failure: failure) { model.actionFailure = nil }
+            .modifier(KeyboardBottomPadding(observer: keyboard, base: bottomHeight + 8))
+            .transition(.opacity.combined(with: .move(edge: .bottom)))
+        }
+      }
+      .animation(.easeOut(duration: 0.2), value: model.actionFailure)
+      .ignoresSafeArea(.keyboard, edges: .bottom)
+      .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
+      .sheet(item: $removingWorktree) { summary in
+        WithPerceptionTracking {
+          RemoveWorktreeSheet(host: model.host, summary: summary) { toast = MarketToast(text: $0, ok: true) }
+        }
+      }
+      .sheet(item: $pullRequest) { target in
+        WithPerceptionTracking { PullRequestSheet(host: model.host, target: target) }
+      }
+      .sheet(item: $pluginLink) { target in
+        WithPerceptionTracking { PluginLinkSheet(host: model.host, target: target) }
+      }
+      .sheet(item: $openedFile) { target in
+        WithPerceptionTracking {
+          if let folder = model.folder ?? model.projectPath {
+            NavigationStack {
+              FilePreview(host: model.host, projectPath: folder, target: target, change: nil)
+                .toolbar {
+                  ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", icon: .close) { openedFile = nil }
+                  }
+                }
+            }
+          }
+        }
+      }
+      .sheet(item: $openedAudio) { source in
+        WithPerceptionTracking {
+          NavigationStack {
+            AudioClipView(source: source, host: model.host)
+              .padding(20)
+              .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+              .background(Palette.app)
+              .navigationTitle(Text(verbatim: source.name))
+              .navigationBarTitleDisplayMode(.inline)
+              .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                  Button("Close", icon: .close) { openedAudio = nil }
+                }
               }
-            }
-        }
-      }
-    }
-    .sheet(item: $openedAudio) { source in
-      NavigationStack {
-        AudioClipView(source: source, host: model.host)
-          .padding(20)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .background(Palette.app)
-          .navigationTitle(Text(verbatim: source.name))
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button("Close", icon: .close) { openedAudio = nil }
-            }
           }
+          .presentationDetents([.height(220)])
+          .presentationDragIndicator(.visible)
+        }
       }
-      .presentationDetents([.height(220)])
-      .presentationDragIndicator(.visible)
-    }
-    .sheet(isPresented: Binding(get: { model.infoOpen }, set: { model.infoOpen = $0 })) {
-      ContextSheet(session: model)
-    }
-    .sheet(isPresented: Binding(get: { model.sideChatOpen }, set: { model.sideChatOpen = $0 })) {
-      SideChatSheet(model: model)
-    }
-    .sheet(item: Binding(get: { model.reportDraft }, set: { model.reportDraft = $0 })) { draft in
-      NavigationStack {
-        ReportPage(host: model.host, draft: draft)
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button("Close", icon: .close) { model.reportDraft = nil }
-            }
+      .sheet(isPresented: Binding(get: { model.infoOpen }, set: { model.infoOpen = $0 })) {
+        ContextSheet(session: model)
+      }
+      .sheet(isPresented: Binding(get: { model.sideChatOpen }, set: { model.sideChatOpen = $0 })) {
+        SideChatSheet(model: model)
+      }
+      .sheet(item: Binding(get: { model.reportDraft }, set: { model.reportDraft = $0 })) { draft in
+        WithPerceptionTracking {
+          NavigationStack {
+            ReportPage(host: model.host, draft: draft)
+              .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                  Button("Close", icon: .close) { model.reportDraft = nil }
+                }
+              }
           }
-      }
-    }
-    .sheet(item: Binding(get: { model.pendingEditFacts }, set: { model.pendingEditFacts = $0 })) { facts in
-      EditFromHereSheet(model: model, facts: facts)
-    }
-    .environment(
-      \.openPullRequest,
-      OpenPullRequestAction { url in
-        guard let found = GitHubReference(link: url) else { return false }
-        pullRequest = PullRequestTarget(url: found.url, issue: found.kind == .issue)
-        return true
-      }
-    )
-    .environment(
-      \.openPluginLink,
-      OpenPluginLinkAction { url in
-        guard let found = HostPlugins.of(model.host).link(for: url) else { return false }
-        pluginLink = PluginLinkTarget(url: url.absoluteString, plugin: found.plugin, link: found.link)
-        return true
-      }
-    )
-    .environment(
-      \.openFileLink,
-      OpenFileLinkAction { url in openFileLink(url) }
-    )
-    .environment(\.githubReferences, model.host.references)
-    .kettuOnChange(of: liveSession, initial: true) { _, live in
-      guard let live else { return }
-      drawnLive = live
-      // Once the frame that draws it is laid out.
-      DispatchQueue.main.async { model.drewLive() }
-    }
-    .task(id: drawnLive) {
-      guard drawnLive != nil else { return }
-      devices = MobileDevicesModel.of(model.host)
-      if replyRuns == nil {
-        let runs = ReplyRuns(model: model)
-        // Not the screen itself, whose state holds the runs: that would keep the screen for good.
-        let (model, app) = (model, app)
-        let ref = SessionRef(hostId: model.host.id, sessionId: model.id)
-        runs.openTerminal = { id in
-          TerminalsModel.of(model.host)?.show(id, in: model.id)
-          app.open(.sessionPanel(ref, .surfaces))
-        }
-        replyRuns = runs
-      }
-      await model.host.ensureBrowserTabs(for: model.id)
-    }
-    .task(id: isStep ? model.id : nil) {
-      guard isStep else {
-        step = nil
-        return
-      }
-      let found = StepSessionModel(session: model)
-      step = found
-      await found.start()
-    }
-    .task(id: drawnLive == model.id && model.callsWorkflow) {
-      // Only a thread with a workflow tool's call has cards to read.
-      guard drawnLive == model.id, model.callsWorkflow else { return }
-      await suggestions.follow()
-    }
-    .task(id: drawnLive == model.id ? model.folder : nil) {
-      guard drawnLive == model.id, let folder = model.folder, let projectPath else { return }
-      await panelSummary.follow(model.host, folder: folder, projectPath: projectPath, sessionId: model.id)
-    }
-    .task(id: model.thread == nil) {
-      guard model.thread != nil, !entered else { return }
-      // One frame for the thread to settle at its end before the blocks rise.
-      if !reduceMotion { try? await Task.sleep(for: .milliseconds(40)) }
-      entered = true
-    }
-    .kettuOnChange(of: plan == nil) { _, gone in
-      if gone { planOpen = false }
-    }
-    .fullScreenCover(item: Binding(get: { model.viewing }, set: { model.viewing = $0 })) { target in
-      MediaViewer(host: model.host, items: target.items, start: target.index)
-        .mediaZoomTransition(target, in: mediaZoom)
-    }
-    .environment(\.mediaZoom, mediaZoom)
-    // Route forked sessions through the single root NavigationStack path instead of registering
-    // recursive navigationDestination modifiers inside pushed SessionScreen instances.
-    .kettuOnChange(of: model.forked) { _, forkedId in
-      guard let forkedId else { return }
-      model.forked = nil
-      app.open(.session(SessionRef(hostId: model.host.id, sessionId: forkedId)))
-    }
-    .background {
-      WindowPresence(app: app, screen: screen, model: model) { inWindow in
-        if inWindow {
-          app.sessionFocused(screen, ref: ref)
-          keyboard.scheduleReconcile()
-          Task { await model.appear(screen) }
-        } else {
-          menu = nil
-          planOpen = false
-          followPace.cancel()
-          listScroller.cancel()
-          revealTask?.cancel()
-          app.sessionUnfocused(screen)
-          model.disappear(screen)
-          // A sound stops when its session leaves the screen, as on the desktop.
-          AudioPlayback.shared.stop()
         }
       }
+      .sheet(item: Binding(get: { model.pendingEditFacts }, set: { model.pendingEditFacts = $0 })) { facts in
+        EditFromHereSheet(model: model, facts: facts)
+      }
+      .environment(
+        \.openPullRequest,
+        OpenPullRequestAction { url in
+          guard let found = GitHubReference(link: url) else { return false }
+          pullRequest = PullRequestTarget(url: found.url, issue: found.kind == .issue)
+          return true
+        }
+      )
+      .environment(
+        \.openPluginLink,
+        OpenPluginLinkAction { url in
+          guard let found = HostPlugins.of(model.host).link(for: url) else { return false }
+          pluginLink = PluginLinkTarget(url: url.absoluteString, plugin: found.plugin, link: found.link)
+          return true
+        }
+      )
+      .environment(
+        \.openFileLink,
+        OpenFileLinkAction { url in openFileLink(url) }
+      )
+      .environment(\.githubReferences, model.host.references)
+      .kettuOnChange(of: liveSession, initial: true) { _, live in
+        guard let live else { return }
+        drawnLive = live
+        // Once the frame that draws it is laid out.
+        DispatchQueue.main.async { model.drewLive() }
+      }
+      .task(id: drawnLive) {
+        guard drawnLive != nil else { return }
+        devices = MobileDevicesModel.of(model.host)
+        if replyRuns == nil {
+          let runs = ReplyRuns(model: model)
+          // Not the screen itself, whose state holds the runs: that would keep the screen for good.
+          let (model, app) = (model, app)
+          let ref = SessionRef(hostId: model.host.id, sessionId: model.id)
+          runs.openTerminal = { id in
+            TerminalsModel.of(model.host)?.show(id, in: model.id)
+            app.open(.sessionPanel(ref, .surfaces))
+          }
+          replyRuns = runs
+        }
+        await model.host.ensureBrowserTabs(for: model.id)
+      }
+      .task(id: isStep ? model.id : nil) {
+        guard isStep else {
+          step = nil
+          return
+        }
+        let found = StepSessionModel(session: model)
+        step = found
+        await found.start()
+      }
+      .task(id: drawnLive == model.id && model.callsWorkflow) {
+        // Only a thread with a workflow tool's call has cards to read.
+        guard drawnLive == model.id, model.callsWorkflow else { return }
+        await suggestions.follow()
+      }
+      .task(id: drawnLive == model.id ? model.folder : nil) {
+        guard drawnLive == model.id, let folder = model.folder, let projectPath else { return }
+        await panelSummary.follow(model.host, folder: folder, projectPath: projectPath, sessionId: model.id)
+      }
+      .task(id: model.thread == nil) {
+        guard model.thread != nil, !entered else { return }
+        // One frame for the thread to settle at its end before the blocks rise.
+        if !reduceMotion { try? await Task.sleep(for: .milliseconds(40)) }
+        entered = true
+      }
+      .kettuOnChange(of: plan == nil) { _, gone in
+        if gone { planOpen = false }
+      }
+      .fullScreenCover(item: Binding(get: { model.viewing }, set: { model.viewing = $0 })) { target in
+        WithPerceptionTracking {
+          MediaViewer(host: model.host, items: target.items, start: target.index)
+            .mediaZoomTransition(target, in: mediaZoom)
+        }
+      }
+      .environment(\.mediaZoom, mediaZoom)
+      // Route forked sessions through the single root NavigationStack path instead of registering
+      // recursive navigationDestination modifiers inside pushed SessionScreen instances.
+      .kettuOnChange(of: model.forked) { _, forkedId in
+        guard let forkedId else { return }
+        model.forked = nil
+        app.open(.session(SessionRef(hostId: model.host.id, sessionId: forkedId)))
+      }
+      .background {
+        WindowPresence(app: app, screen: screen, model: model) { inWindow in
+          if inWindow {
+            app.sessionFocused(screen, ref: ref)
+            keyboard.scheduleReconcile()
+            Task { await model.appear(screen) }
+          } else {
+            menu = nil
+            planOpen = false
+            followPace.cancel()
+            listScroller.cancel()
+            revealTask?.cancel()
+            app.sessionUnfocused(screen)
+            model.disappear(screen)
+            // A sound stops when its session leaves the screen, as on the desktop.
+            AudioPlayback.shared.stop()
+          }
+        }
+      }
+      .kettuOnChange(of: ref) { _, next in
+        app.sessionRefChanged(screen, ref: next)
+      }
+      .modifier(DeleteFromTitle(isPresented: $deleting, host: model.host, summary: summary) { goBack() })
     }
-    .kettuOnChange(of: ref) { _, next in
-      app.sessionRefChanged(screen, ref: next)
-    }
-    .modifier(DeleteFromTitle(isPresented: $deleting, host: model.host, summary: summary) { goBack() })
   }
 
   private func conversation(_ thread: ThreadState) -> some View {
@@ -1849,10 +1865,12 @@ private struct DeleteFromTitle: ViewModifier {
   let deleted: () -> Void
 
   func body(content: Content) -> some View {
-    if let summary {
-      content.deleteSessionAlert(isPresented: $isPresented, host: host, summary: summary, deleted: deleted)
-    } else {
-      content
+    WithPerceptionTracking {
+      if let summary {
+        content.deleteSessionAlert(isPresented: $isPresented, host: host, summary: summary, deleted: deleted)
+      } else {
+        content
+      }
     }
   }
 }
@@ -1961,42 +1979,44 @@ private struct OutlineListLayer: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
-    GeometryReader { geometry in
-      let containerWidth = GeometrySafety.nonNegativeFinite(geometry.size.width)
-      let containerHeight = GeometrySafety.nonNegativeFinite(geometry.size.height)
-      let safeAnchorY = GeometrySafety.finite(anchorY)
-      ZStack(alignment: .topTrailing) {
-        if open {
-          // A session opens at its latest message, until scrolling says otherwise.
-          let current = track.position()?.entryId ?? rows.last?.entryId
-          let index = rows.firstIndex { $0.entryId == current } ?? max(0, rows.count - 1)
-          let maxHeight = min(
-            OutlineList.tallest,
-            max(OutlineList.rowHeight + OutlineList.inset * 2, containerHeight - 16)
-          )
-          let listTrailing = 22 + GeometrySafety.nonNegativeFinite(trailingClearance)
-          let listWidth = CGFloat(
-            SessionViewportLayout.outlineListWidth(
-              containerWidth: Double(containerWidth),
-              trailingInset: Double(listTrailing)
+    WithPerceptionTracking {
+      GeometryReader { geometry in
+        let containerWidth = GeometrySafety.nonNegativeFinite(geometry.size.width)
+        let containerHeight = GeometrySafety.nonNegativeFinite(geometry.size.height)
+        let safeAnchorY = GeometrySafety.finite(anchorY)
+        ZStack(alignment: .topTrailing) {
+          if open {
+            // A session opens at its latest message, until scrolling says otherwise.
+            let current = track.position()?.entryId ?? rows.last?.entryId
+            let index = rows.firstIndex { $0.entryId == current } ?? max(0, rows.count - 1)
+            let maxHeight = min(
+              OutlineList.tallest,
+              max(OutlineList.rowHeight + OutlineList.inset * 2, containerHeight - 16)
             )
-          )
-          let height = OutlineList.height(rows.count, maxHeight: maxHeight)
-          // A list that scrolls puts its current row in the middle.
-          let row =
-            height >= maxHeight
-            ? height / 2 : OutlineList.inset + (CGFloat(index) + 0.5) * OutlineList.rowHeight
-          let top = GeometrySafety.clamped(safeAnchorY - row, min: 8, max: max(8, containerHeight - height - 8))
-          let anchor = UnitPoint(x: 1, y: GeometrySafety.clamped((safeAnchorY - top) / max(1, height), min: 0, max: 1))
-          Color.clear.contentShape(Rectangle()).onTapGesture { open = false }
-            .accessibilityHidden(true)
-          OutlineList(rows: rows, reading: current, time: time, pick: pick, maxHeight: maxHeight, width: listWidth)
-            .padding(.trailing, listTrailing)
-            .padding(.top, top)
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
+            let listTrailing = 22 + GeometrySafety.nonNegativeFinite(trailingClearance)
+            let listWidth = CGFloat(
+              SessionViewportLayout.outlineListWidth(
+                containerWidth: Double(containerWidth),
+                trailingInset: Double(listTrailing)
+              )
+            )
+            let height = OutlineList.height(rows.count, maxHeight: maxHeight)
+            // A list that scrolls puts its current row in the middle.
+            let row =
+              height >= maxHeight
+              ? height / 2 : OutlineList.inset + (CGFloat(index) + 0.5) * OutlineList.rowHeight
+            let top = GeometrySafety.clamped(safeAnchorY - row, min: 8, max: max(8, containerHeight - height - 8))
+            let anchor = UnitPoint(x: 1, y: GeometrySafety.clamped((safeAnchorY - top) / max(1, height), min: 0, max: 1))
+            Color.clear.contentShape(Rectangle()).onTapGesture { open = false }
+              .accessibilityHidden(true)
+            OutlineList(rows: rows, reading: current, time: time, pick: pick, maxHeight: maxHeight, width: listWidth)
+              .padding(.trailing, listTrailing)
+              .padding(.top, top)
+              .transition(reduceMotion ? .opacity : .scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
+          }
         }
+        .frame(width: containerWidth, height: containerHeight, alignment: .topTrailing)
       }
-      .frame(width: containerWidth, height: containerHeight, alignment: .topTrailing)
     }
   }
 }

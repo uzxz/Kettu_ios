@@ -124,58 +124,60 @@ struct RemoveWorktreeSheet: View {
   private var worktree: SessionWorktree? { summary.worktree }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text("Remove the worktree?").font(.title3.weight(.semibold)).padding(.top, 26)
-      if let worktree {
-        HStack(spacing: 12) {
-          Label {
-            Text(verbatim: FilePath.name(worktree.path))
-          } icon: {
-            Image(icon: .folder)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 14) {
+        Text("Remove the worktree?").font(.title3.weight(.semibold)).padding(.top, 26)
+        if let worktree {
+          HStack(spacing: 12) {
+            Label {
+              Text(verbatim: FilePath.name(worktree.path))
+            } icon: {
+              Image(icon: .folder)
+            }
+            Label {
+              Text(verbatim: worktree.branch)
+            } icon: {
+              Image(icon: .branch)
+            }
           }
-          Label {
-            Text(verbatim: worktree.branch)
-          } icon: {
-            Image(icon: .branch)
-          }
+          .font(.system(size: 13, design: .monospaced))
+          .foregroundStyle(.secondary)
+          .lineLimit(1)
         }
-        .font(.system(size: 13, design: .monospaced))
-        .foregroundStyle(.secondary)
-        .lineLimit(1)
+        // As tall as what it says, scrolling only past a long list of files.
+        ScrollView {
+          VStack(alignment: .leading, spacing: 12) { facts }
+            .font(.system(size: 15))
+            .foregroundStyle(Palette.ink.opacity(0.85))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) {
+              $0.size.height
+            } action: {
+              factsHeight = $0
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(factsHeight, 320))
+        Text("The conversation stays. While the branch is kept, the next message makes the worktree again.")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+        buttons
       }
-      // As tall as what it says, scrolling only past a long list of files.
-      ScrollView {
-        VStack(alignment: .leading, spacing: 12) { facts }
-          .font(.system(size: 15))
-          .foregroundStyle(Palette.ink.opacity(0.85))
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .onGeometryChange(for: CGFloat.self) {
-            $0.size.height
-          } action: {
-            factsHeight = $0
-          }
+      .padding(.horizontal, 24)
+      .padding(.bottom, 8)
+      .onGeometryChange(for: CGFloat.self) {
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(height: min(factsHeight, 320))
-      Text("The conversation stays. While the branch is kept, the next message makes the worktree again.")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-      buttons
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, minimum: 280, fallback: 280))])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
+      .interactiveDismissDisabled(busy)
+      .task { await inspect() }
     }
-    .padding(.horizontal, 24)
-    .padding(.bottom, 8)
-    .onGeometryChange(for: CGFloat.self) {
-      GeometrySafety.nonNegativeFinite($0.size.height)
-    } action: { measured in
-      guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-      height = measured
-    }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, minimum: 280, fallback: 280))])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
-    .interactiveDismissDisabled(busy)
-    .task { await inspect() }
   }
 
   @ViewBuilder private var facts: some View {

@@ -14,11 +14,13 @@ struct DeviceStage: View {
   @Binding var keyboard: Bool
 
   var body: some View {
-    VStack(spacing: 0) {
-      checklist
-      stage
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(.vertical, 8)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        checklist
+        stage
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .padding(.vertical, 8)
+      }
     }
   }
 
@@ -124,34 +126,36 @@ struct DevicePicker: View {
   let sessionId: String
 
   var body: some View {
-    if let opening = model.opening[sessionId] {
-      VStack(spacing: 12) {
+    WithPerceptionTracking {
+      if let opening = model.opening[sessionId] {
+        VStack(spacing: 12) {
+          ProgressView()
+          Text("Starting \(model.devices.first { $0.id == opening }?.name ?? String(localized: "the device"))…")
+            .font(.headline)
+            .foregroundStyle(Palette.ink)
+          Text("A simulator or emulator can take a minute to boot.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .multilineTextAlignment(.center)
+        .padding(32)
+      } else if model.offered == false {
+        PanelEmpty(
+          icon: .phone, title: Text("Mobile devices aren't available"),
+          detail: Text("This computer doesn't offer its mobile devices to this \(UIDevice.current.model)."))
+      } else if !model.connection.isConnected && model.offered == nil {
+        PanelEmpty(
+          icon: .phone, title: Text("Waiting for \(host.displayName)"),
+          detail: Text("Devices come back on their own once the computer is online."))
+      } else if model.offered == nil {
         ProgressView()
-        Text("Starting \(model.devices.first { $0.id == opening }?.name ?? String(localized: "the device"))…")
-          .font(.headline)
-          .foregroundStyle(Palette.ink)
-        Text("A simulator or emulator can take a minute to boot.")
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
+      } else if let environment = model.environment, !environment.runsDevices {
+        PanelEmpty(
+          icon: .phone, title: Text("This computer can't run mobile devices"),
+          detail: Text(environment.problems.map(\.text).joined(separator: " ")))
+      } else {
+        picker
       }
-      .multilineTextAlignment(.center)
-      .padding(32)
-    } else if model.offered == false {
-      PanelEmpty(
-        icon: .phone, title: Text("Mobile devices aren't available"),
-        detail: Text("This computer doesn't offer its mobile devices to this \(UIDevice.current.model)."))
-    } else if !model.connection.isConnected && model.offered == nil {
-      PanelEmpty(
-        icon: .phone, title: Text("Waiting for \(host.displayName)"),
-        detail: Text("Devices come back on their own once the computer is online."))
-    } else if model.offered == nil {
-      ProgressView()
-    } else if let environment = model.environment, !environment.runsDevices {
-      PanelEmpty(
-        icon: .phone, title: Text("This computer can't run mobile devices"),
-        detail: Text(environment.problems.map(\.text).joined(separator: " ")))
-    } else {
-      picker
     }
   }
 

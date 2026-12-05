@@ -1,10 +1,9 @@
 import KettuKit
-import Observation
 import UIKit
 
 /// One device's live screen while it is shown: the host's frames, decoded and acknowledged, and
 /// the user's touches and typing sent back in order.
-@Observable
+@Perceptible
 final class DeviceStream {
   enum Phase: Equatable {
     case starting
@@ -37,20 +36,20 @@ final class DeviceStream {
   private(set) var chrome: MobileDeviceChrome?
   /// The host has answered for the frame.
   private(set) var chromeRead = false
-  @ObservationIgnored let decoder = DeviceDecoder()
+  @PerceptionIgnored let decoder = DeviceDecoder()
 
-  @ObservationIgnored private let client: MobileDeviceClient
-  @ObservationIgnored private var screen: MobileDeviceScreen?
-  @ObservationIgnored private var record: Data?
-  @ObservationIgnored private var configuredCodec: MobileDeviceCodec?
-  @ObservationIgnored private var gate = MobileDeviceFrameGate()
-  @ObservationIgnored private var acks = MobileDeviceAcks()
-  @ObservationIgnored private var inputs = MobileDeviceInputQueue()
-  @ObservationIgnored private var sending = false
-  @ObservationIgnored private(set) var watching = false
+  @PerceptionIgnored private let client: MobileDeviceClient
+  @PerceptionIgnored private var screen: MobileDeviceScreen?
+  @PerceptionIgnored private var record: Data?
+  @PerceptionIgnored private var configuredCodec: MobileDeviceCodec?
+  @PerceptionIgnored private var gate = MobileDeviceFrameGate()
+  @PerceptionIgnored private var acks = MobileDeviceAcks()
+  @PerceptionIgnored private var inputs = MobileDeviceInputQueue()
+  @PerceptionIgnored private var sending = false
+  @PerceptionIgnored private(set) var watching = false
   /// Counts watches, so what an earlier one answers late is dropped.
-  @ObservationIgnored private var watches = 0
-  @ObservationIgnored private var lastRecovery: ContinuousClock.Instant?
+  @PerceptionIgnored private var watches = 0
+  @PerceptionIgnored private var lastRecovery: ContinuousClock.Instant?
 
   init(deviceId: String, sessionId: String, client: MobileDeviceClient) {
     self.deviceId = deviceId

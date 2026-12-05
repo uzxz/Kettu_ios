@@ -13,7 +13,7 @@ struct TaskDocumentScreen: View {
   @State private var failure: String?
   @State private var showingComments = false
   @State private var comparing = false
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   let roundId: String
 
@@ -38,38 +38,40 @@ struct TaskDocumentScreen: View {
   private var threads: [CommentThread] { (artifact?.threads ?? []).filter { !$0.isResolved } }
 
   var body: some View {
-    Group {
-      if let view = model.view, let round, let document = round.document {
-        page(view, round, document)
-      } else if model.removed {
-        KettuContentUnavailableView("This task is gone", image: .flowchart)
-      } else if let failure = model.failure ?? failure {
-        KettuContentUnavailableView(
-          "Couldn't open this document", image: .alert, description: Text(failure))
-      } else if model.view != nil {
-        KettuContentUnavailableView("No document", image: .doc)
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+    WithPerceptionTracking {
+      Group {
+        if let view = model.view, let round, let document = round.document {
+          page(view, round, document)
+        } else if model.removed {
+          KettuContentUnavailableView("This task is gone", image: .flowchart)
+        } else if let failure = model.failure ?? failure {
+          KettuContentUnavailableView(
+            "Couldn't open this document", image: .alert, description: Text(failure))
+        } else if model.view != nil {
+          KettuContentUnavailableView("No document", image: .doc)
+        } else {
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
       }
-    }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .task { await model.start() }
-    .task(id: round?.document) {
-      guard let document = round?.document else { return }
-      let viewer = ArtifactViewerModel(host: model.host, id: document.artifactId)
-      artifact = viewer
-      async let reading: Void = read(document, viewer.handler)
-      async let following: Void = viewer.start()
-      _ = await (reading, following)
-    }
-    .onDisappear { artifact?.stop() }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.actionError ?? "")
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .task { await model.start() }
+      .task(id: round?.document) {
+        guard let document = round?.document else { return }
+        let viewer = ArtifactViewerModel(host: model.host, id: document.artifactId)
+        artifact = viewer
+        async let reading: Void = read(document, viewer.handler)
+        async let following: Void = viewer.start()
+        _ = await (reading, following)
+      }
+      .onDisappear { artifact?.stop() }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(model.actionError ?? "")
+      }
     }
   }
 
@@ -139,15 +141,19 @@ struct TaskDocumentScreen: View {
       }
     }
     .sheet(isPresented: $showingComments) {
-      if let artifact {
-        CommentsSheet(model: artifact, page: nil, path: ArtifactTypeName.document.entry) { ref in
-          showingComments = false
-          app.open(.session(ref))
+      WithPerceptionTracking {
+        if let artifact {
+          CommentsSheet(model: artifact, page: nil, path: ArtifactTypeName.document.entry) { ref in
+            showingComments = false
+            app.open(.session(ref))
+          }
         }
       }
     }
     .sheet(isPresented: $comparing) {
-      if let files = artifact?.handler { TaskDocumentCompare(files: files, document: document) }
+      WithPerceptionTracking {
+        if let files = artifact?.handler { TaskDocumentCompare(files: files, document: document) }
+      }
     }
   }
 }
@@ -188,61 +194,63 @@ private struct TaskDocumentBody: View {
   }
 
   var body: some View {
-    let (heading, rest) = DocumentBlock.title(blocks)
-    let (pieces, unplaced) = Self.pieces(rest, threads: threads)
-    let paper = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    ScrollView {
-      VStack(alignment: .leading, spacing: 10) {
-        VStack(alignment: .leading, spacing: 2) {
-          Text(heading ?? title)
-            .font(.system(size: 20, weight: .bold))
-            .tracking(-0.4)
-            .foregroundStyle(Palette.threadInk)
-            .accessibilityAddTraits(.isHeader)
-          Text(verbatim: byline)
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.threadMuted)
-        }
-        .padding(.bottom, 4)
-        ForEach(pieces) { piece in
-          switch piece {
-          case .text(_, let blocks):
-            MarkdownText(markdown: "", font: font, blocks: blocks)
-          case .image(_, let path, let alt):
-            ArtifactImage(path: path, alt: alt, version: version, files: files)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.vertical, 4)
-          case .comments(_, let threads):
-            VStack(spacing: 8) {
-              ForEach(threads, id: \.1.id) { number, thread in
-                TaskCommentCard(number: number, thread: thread, host: host)
+    WithPerceptionTracking {
+      let (heading, rest) = DocumentBlock.title(blocks)
+      let (pieces, unplaced) = Self.pieces(rest, threads: threads)
+      let paper = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text(heading ?? title)
+              .font(.system(size: 20, weight: .bold))
+              .tracking(-0.4)
+              .foregroundStyle(Palette.threadInk)
+              .accessibilityAddTraits(.isHeader)
+            Text(verbatim: byline)
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.threadMuted)
+          }
+          .padding(.bottom, 4)
+          ForEach(pieces) { piece in
+            switch piece {
+            case .text(_, let blocks):
+              MarkdownText(markdown: "", font: font, blocks: blocks)
+            case .image(_, let path, let alt):
+              ArtifactImage(path: path, alt: alt, version: version, files: files)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, 4)
+            case .comments(_, let threads):
+              VStack(spacing: 8) {
+                ForEach(threads, id: \.1.id) { number, thread in
+                  TaskCommentCard(number: number, thread: thread, host: host)
+                }
               }
+              .padding(.vertical, 2)
             }
-            .padding(.vertical, 2)
+          }
+          if !unplaced.isEmpty {
+            Text("Other comments")
+              .font(.system(size: 20, weight: .semibold))
+              .padding(.top, 16)
+            ForEach(unplaced, id: \.1.id) { number, thread in
+              TaskCommentCard(number: number, thread: thread, host: host)
+            }
           }
         }
-        if !unplaced.isEmpty {
-          Text("Other comments")
-            .font(.system(size: 20, weight: .semibold))
-            .padding(.top, 16)
-          ForEach(unplaced, id: \.1.id) { number, thread in
-            TaskCommentCard(number: number, thread: thread, host: host)
-          }
-        }
+        .padding(16)
+        .frame(maxWidth: 672, alignment: .leading)
+        .background(Palette.planPaper, in: paper)
+        .overlay(paper.strokeBorder(Palette.line, lineWidth: 0.5))
+        .padding(.horizontal, 16)
+        .padding(.top, 2)
+        .padding(.bottom, 24)
+        .frame(maxWidth: .infinity)
+        .textSelection(.enabled)
       }
-      .padding(16)
-      .frame(maxWidth: 672, alignment: .leading)
-      .background(Palette.planPaper, in: paper)
-      .overlay(paper.strokeBorder(Palette.line, lineWidth: 0.5))
-      .padding(.horizontal, 16)
-      .padding(.top, 2)
-      .padding(.bottom, 24)
-      .frame(maxWidth: .infinity)
-      .textSelection(.enabled)
-    }
-    .task(id: markdown) {
-      let text = markdown
-      blocks = await Task.detached(priority: .userInitiated) { DocumentBlock.parse(text) }.value
+      .task(id: markdown) {
+        let text = markdown
+        blocks = await Task.detached(priority: .userInitiated) { DocumentBlock.parse(text) }.value
+      }
     }
   }
 
@@ -310,35 +318,37 @@ private struct TaskCommentCard: View {
   let number: Int
   let thread: CommentThread
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    VStack(alignment: .leading, spacing: 8) {
-      ForEach(Array(thread.comments.enumerated()), id: \.offset) { _, comment in
-        VStack(alignment: .leading, spacing: 4) {
-          HStack(spacing: 7) {
-            author(comment)
-            Text(Date(timeIntervalSince1970: comment.createdAt / 1000), format: .relative(presentation: .named))
-              .foregroundStyle(Palette.threadMuted)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      VStack(alignment: .leading, spacing: 8) {
+        ForEach(Array(thread.comments.enumerated()), id: \.offset) { _, comment in
+          VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 7) {
+              author(comment)
+              Text(Date(timeIntervalSince1970: comment.createdAt / 1000), format: .relative(presentation: .named))
+                .foregroundStyle(Palette.threadMuted)
+            }
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            Text(comment.body)
+              .font(Typography.scaled(14.5, relativeTo: .callout))
+              .lineSpacing(2)
+              .foregroundStyle(Palette.prose)
           }
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          Text(comment.body)
-            .font(Typography.scaled(14.5, relativeTo: .callout))
-            .lineSpacing(2)
-            .foregroundStyle(Palette.prose)
         }
       }
+      .padding(.horizontal, 12)
+      .padding(.top, 10)
+      .padding(.bottom, 11)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Palette.card, in: shape)
+      .overlay(shape.strokeBorder(Palette.control.opacity(0.3), lineWidth: 1))
+      .shadow(color: .black.opacity(0.06), radius: 6, y: 4)
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(Text("Comment \(number)"))
     }
-    .padding(.horizontal, 12)
-    .padding(.top, 10)
-    .padding(.bottom, 11)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.card, in: shape)
-    .overlay(shape.strokeBorder(Palette.control.opacity(0.3), lineWidth: 1))
-    .shadow(color: .black.opacity(0.06), radius: 6, y: 4)
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(Text("Comment \(number)"))
   }
 
   @ViewBuilder private func author(_ comment: ArtifactComment) -> some View {
@@ -369,69 +379,71 @@ private struct TaskReviewBar: View {
   private var agent: String { round.by.map { model.host.agentName($0.agentId) } ?? String(localized: "the agent") }
 
   var body: some View {
-    let outer = RoundedRectangle(cornerRadius: 28, style: .continuous)
-    VStack(spacing: 10) {
-      ViewThatFits(in: .horizontal) {
-        HStack(spacing: 8) {
-          goesBack
-          addNote
-        }
-        VStack(spacing: 4) {
-          goesBack
-          addNote
-        }
-      }
-      .font(Typography.scaled(12.5, relativeTo: .caption))
-      .foregroundStyle(Palette.ink3)
-      .padding(.horizontal, 16)
-      VStack(spacing: 8) {
-        if noting {
-          TaskNoteField(placeholder: String(localized: "A note for \(agent) (optional)"), text: $note)
-            .focused($focused)
-        }
-        HStack(spacing: 8) {
-          Button {
-            Task { if await model.review(round.id, approve: false, note: note.noteValue) { done() } }
-          } label: {
-            Label {
-              Text("Send back")
-            } icon: {
-              Image(icon: .reply)
-            }
+    WithPerceptionTracking {
+      let outer = RoundedRectangle(cornerRadius: 28, style: .continuous)
+      VStack(spacing: 10) {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: 8) {
+            goesBack
+            addNote
           }
-          .buttonStyle(KettuButtonStyle(kind: .secondary, size: .large))
-          .fixedSize()
-          Button {
-            Task { if await model.review(round.id, approve: true, note: note.noteValue) { done() } }
-          } label: {
-            Label {
-              if let next = TaskWords.nextAfter(view, round) {
-                Text("Approve, go to \(next)")
-              } else {
-                Text("Approve")
+          VStack(spacing: 4) {
+            goesBack
+            addNote
+          }
+        }
+        .font(Typography.scaled(12.5, relativeTo: .caption))
+        .foregroundStyle(Palette.ink3)
+        .padding(.horizontal, 16)
+        VStack(spacing: 8) {
+          if noting {
+            TaskNoteField(placeholder: String(localized: "A note for \(agent) (optional)"), text: $note)
+              .focused($focused)
+          }
+          HStack(spacing: 8) {
+            Button {
+              Task { if await model.review(round.id, approve: false, note: note.noteValue) { done() } }
+            } label: {
+              Label {
+                Text("Send back")
+              } icon: {
+                Image(icon: .reply)
               }
-            } icon: {
-              Image(icon: .check)
             }
+            .buttonStyle(KettuButtonStyle(kind: .secondary, size: .large))
+            .fixedSize()
+            Button {
+              Task { if await model.review(round.id, approve: true, note: note.noteValue) { done() } }
+            } label: {
+              Label {
+                if let next = TaskWords.nextAfter(view, round) {
+                  Text("Approve, go to \(next)")
+                } else {
+                  Text("Approve")
+                }
+              } icon: {
+                Image(icon: .check)
+              }
+            }
+            .buttonStyle(KettuButtonStyle(kind: .primary, size: .large, fill: true))
           }
-          .buttonStyle(KettuButtonStyle(kind: .primary, size: .large, fill: true))
+          .disabled(model.busy)
         }
-        .disabled(model.busy)
+        .padding(8)
+        .kettuGlass(in: outer, fallback: .tray)
+        .padding(.horizontal, 16)
       }
-      .padding(8)
-      .kettuGlass(in: outer, fallback: .tray)
-      .padding(.horizontal, 16)
-    }
-    .padding(.top, 14)
-    .padding(.bottom, 2)
-    .background {
-      LinearGradient(
-        stops: [.init(color: Palette.app.opacity(0), location: 0), .init(color: Palette.app, location: 0.26)],
-        startPoint: .top, endPoint: .bottom
-      )
-      .padding(.top, -48)
-      .ignoresSafeArea(edges: .bottom)
-      .allowsHitTesting(false)
+      .padding(.top, 14)
+      .padding(.bottom, 2)
+      .background {
+        LinearGradient(
+          stops: [.init(color: Palette.app.opacity(0), location: 0), .init(color: Palette.app, location: 0.26)],
+          startPoint: .top, endPoint: .bottom
+        )
+        .padding(.top, -48)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+      }
     }
   }
 

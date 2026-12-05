@@ -35,32 +35,34 @@ struct ViewersMenu: View {
   }
 
   var body: some View {
-    MenuCard(maxHeight: maxHeight) {
-      row(icon: .phone, name: String(localized: "This iPhone"), note: nil)
-      ForEach(Array(viewers.enumerated()), id: \.offset) { _, viewer in
-        row(icon: icon(viewer), name: name(viewer), note: note(viewer))
-      }
-      if let worktree {
-        MenuRule()
-        Button(action: openChanges) {
-          HStack(spacing: 0) {
-            row(icon: .branch, name: worktree.branch, note: worktreeNote(worktree.files))
-            Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.ink3).padding(.trailing, 12)
-          }
-          .contentShape(Rectangle())
+    WithPerceptionTracking {
+      MenuCard(maxHeight: maxHeight) {
+        row(icon: .phone, name: String(localized: "This iPhone"), note: nil)
+        ForEach(Array(viewers.enumerated()), id: \.offset) { _, viewer in
+          row(icon: icon(viewer), name: name(viewer), note: note(viewer))
         }
-        .buttonStyle(MenuCardRowStyle())
+        if let worktree {
+          MenuRule()
+          Button(action: openChanges) {
+            HStack(spacing: 0) {
+              row(icon: .branch, name: worktree.branch, note: worktreeNote(worktree.files))
+              Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.ink3).padding(.trailing, 12)
+            }
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(MenuCardRowStyle())
+        }
+      } header: {
+        Text("Open on \(viewers.count + 1) devices")
+          .font(.system(size: 13, weight: .medium))
+          .foregroundStyle(Palette.ink3)
+          .padding(.horizontal, 12)
+          .padding(.top, 6)
+          .padding(.bottom, 4)
       }
-    } header: {
-      Text("Open on \(viewers.count + 1) devices")
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(Palette.ink3)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 4)
+      .frame(width: width)
+      .task { await readKinds() }
     }
-    .frame(width: width)
-    .task { await readKinds() }
   }
 
   private func worktreeNote(_ files: Int?) -> Text {
@@ -124,7 +126,7 @@ struct OutlineRow: Identifiable, Hashable {
 
 /// The session's own messages for the outline: the host's list, which reaches pages not read yet,
 /// or the messages read so far from a host without it.
-@Observable
+@Perceptible
 final class SessionOutline {
   private(set) var rows: [OutlineRow] = []
 
@@ -153,22 +155,22 @@ final class SessionOutline {
 
 /// Where the thread is scrolled and where the user's messages sit in it, for the outline's bar. An
 /// object of its own, so scrolling redraws the bar and not the session screen.
-@Observable
+@Perceptible
 final class OutlineTrack {
   /// High-frequency scroll and row geometry stay un-observed; visible bars read them through the
   /// throttled `tick` counter so scrolling never triggers 120 Hz observation churn when hidden.
-  @ObservationIgnored private var tracker = ThreadOutlineTracker()
+  @PerceptionIgnored private var tracker = ThreadOutlineTracker()
   /// The user is moving the thread: dragging it or letting it coast, not a jump the app makes.
   private(set) var scrolling = false
   /// Bumped when the outline bar is visible and the reading position or scroll offset changed.
   private(set) var tick: UInt64 = 0
   /// Whether the outline bar is currently visible on screen.
-  @ObservationIgnored private var barVisible = false
+  @PerceptionIgnored private var barVisible = false
   /// Deferred tick dropped by throttling while scrolling, flushed when scrolling settles or the bar appears.
-  @ObservationIgnored private var hasPendingTick = false
-  @ObservationIgnored private var lastNotifiedOffset: Double = -.greatestFiniteMagnitude
-  @ObservationIgnored private var lastNotifiedIndex: Int?
-  @ObservationIgnored private var lastNotifyTime: CFTimeInterval = 0
+  @PerceptionIgnored private var hasPendingTick = false
+  @PerceptionIgnored private var lastNotifiedOffset: Double = -.greatestFiniteMagnitude
+  @PerceptionIgnored private var lastNotifiedIndex: Int?
+  @PerceptionIgnored private var lastNotifyTime: CFTimeInterval = 0
 
   /// Resets all tracked state when switching sessions.
   func reset() {
@@ -347,102 +349,104 @@ struct OutlineScrubber: View {
   private var visible: Bool { shown || pinned || finger != nil }
 
   var body: some View {
-    GeometryReader { geometry in
-      let width = GeometrySafety.nonNegativeFinite(geometry.size.width)
-      let height = GeometrySafety.nonNegativeFinite(geometry.size.height)
-      let bar = ThreadOutlineBarLayout(height: Double(height), count: rows.count)
-      // Read only while shown, so a scroll redraws nothing while the bar is away.
-      let resolved = visible ? track.position() : nil
-      let fallbackY = bar.y(forIndex: max(0, rows.count - 1))
-      let thumb =
-        finger.map { CGFloat(bar.clamp(Double($0))) }
-        ?? resolved.map { CGFloat(bar.y(forPosition: $0.progress)) }
-        ?? CGFloat(fallbackY)
-      ZStack(alignment: .topLeading) {
-        if visible {
-          // Apart from the thumb, which moves with scroll ticks while the static ticks do not.
-          OutlineTicks(
-            rows: rows, hits: hits, bar: bar, width: width, trailingClearance: trailingClearance,
-            read: resolved?.index, grabbed: finger != nil, picked: picked
-          )
-          .equatable()
-          thumbMark(bar, at: thumb, width: width)
+    WithPerceptionTracking {
+      GeometryReader { geometry in
+        let width = GeometrySafety.nonNegativeFinite(geometry.size.width)
+        let height = GeometrySafety.nonNegativeFinite(geometry.size.height)
+        let bar = ThreadOutlineBarLayout(height: Double(height), count: rows.count)
+        // Read only while shown, so a scroll redraws nothing while the bar is away.
+        let resolved = visible ? track.position() : nil
+        let fallbackY = bar.y(forIndex: max(0, rows.count - 1))
+        let thumb =
+          finger.map { CGFloat(bar.clamp(Double($0))) }
+          ?? resolved.map { CGFloat(bar.y(forPosition: $0.progress)) }
+          ?? CGFloat(fallbackY)
+        ZStack(alignment: .topLeading) {
+          if visible {
+            // Apart from the thumb, which moves with scroll ticks while the static ticks do not.
+            OutlineTicks(
+              rows: rows, hits: hits, bar: bar, width: width, trailingClearance: trailingClearance,
+              read: resolved?.index, grabbed: finger != nil, picked: picked
+            )
+            .equatable()
+            thumbMark(bar, at: thumb, width: width)
+          }
+          if let picked, let finger, rows.indices.contains(picked) {
+            card(picked, width: width, y: finger, height: height)
+              .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
+          }
+          // Full-track touch strip pinned to the bar's fixed geometry so tapping or grabbing
+          // any tick or the thumb stays reliable even while the list is still decelerating.
+          let hitWidth: CGFloat = sizeClass == .regular ? 44 : 36
+          Color.clear
+            .frame(width: hitWidth, height: CGFloat(bar.hitFrameHeight))
+            .contentShape(Rectangle())
+            .position(
+              x: max(hitWidth / 2, width - trailingClearance - hitWidth / 2),
+              y: CGFloat(bar.hitFrameTop + bar.hitFrameHeight / 2)
+            )
+            .highPriorityGesture(drag(bar, thumb: thumb))
+            .allowsHitTesting(interactive)
+            .accessibilityHidden(true)
+          Color.clear
+            .frame(width: 30, height: max(1, CGFloat(bar.span)))
+            .position(x: max(15, width - trailingClearance - 15), y: CGFloat(bar.top + bar.span / 2))
+            .allowsHitTesting(false)
+            .accessibilityElement()
+            .accessibilityLabel("Your messages")
+            .accessibilityValue(readingValue(resolved))
+            .accessibilityAdjustableAction { direction in step(direction, current: resolved?.index) }
+            .accessibilityAction(named: Text("Show the list")) { openList(thumb) }
         }
-        if let picked, let finger, rows.indices.contains(picked) {
-          card(picked, width: width, y: finger, height: height)
-            .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
-        }
-        // Full-track touch strip pinned to the bar's fixed geometry so tapping or grabbing
-        // any tick or the thumb stays reliable even while the list is still decelerating.
-        let hitWidth: CGFloat = sizeClass == .regular ? 44 : 36
-        Color.clear
-          .frame(width: hitWidth, height: CGFloat(bar.hitFrameHeight))
-          .contentShape(Rectangle())
-          .position(
-            x: max(hitWidth / 2, width - trailingClearance - hitWidth / 2),
-            y: CGFloat(bar.hitFrameTop + bar.hitFrameHeight / 2)
-          )
-          .highPriorityGesture(drag(bar, thumb: thumb))
-          .allowsHitTesting(interactive)
-          .accessibilityHidden(true)
-        Color.clear
-          .frame(width: 30, height: max(1, CGFloat(bar.span)))
-          .position(x: max(15, width - trailingClearance - 15), y: CGFloat(bar.top + bar.span / 2))
-          .allowsHitTesting(false)
-          .accessibilityElement()
-          .accessibilityLabel("Your messages")
-          .accessibilityValue(readingValue(resolved))
-          .accessibilityAdjustableAction { direction in step(direction, current: resolved?.index) }
-          .accessibilityAction(named: Text("Show the list")) { openList(thumb) }
+        .opacity(visible ? 1 : 0)
+        .animation(.easeOut(duration: visible ? 0.12 : 0.45), value: visible)
       }
-      .opacity(visible ? 1 : 0)
-      .animation(.easeOut(duration: visible ? 0.12 : 0.45), value: visible)
-    }
-    .coordinateSpace(name: Self.space)
-    .onGeometryChange(for: CGFloat?.self) {
-      let frame = $0.frame(in: .global)
-      return GeometrySafety.isValidRect(frame) ? frame.minY : nil
-    } action: {
-      if let top = $0 { track.setViewTop(top) }
-    }
-    .kettuSensoryFeedback(.selection, trigger: picked) { old, new in old != nil && new != nil }
-    .kettuSensoryFeedback(.impact(weight: .light), trigger: finger != nil) { _, now in now }
-    .kettuOnChange(of: visible, initial: true) { _, now in
-      track.setBarVisible(now)
-      interactiveOff?.cancel()
-      if now {
-        interactive = true
-      } else {
-        // Keep the touch strip active through most of the fade-out so tapping a visible bar never drops.
-        interactiveOff = Task {
-          try? await Task.sleep(for: .milliseconds(350))
-          guard !Task.isCancelled, !visible else { return }
-          interactive = false
+      .coordinateSpace(name: Self.space)
+      .onGeometryChange(for: CGFloat?.self) {
+        let frame = $0.frame(in: .global)
+        return GeometrySafety.isValidRect(frame) ? frame.minY : nil
+      } action: {
+        if let top = $0 { track.setViewTop(top) }
+      }
+      .kettuSensoryFeedback(.selection, trigger: picked) { old, new in old != nil && new != nil }
+      .kettuSensoryFeedback(.impact(weight: .light), trigger: finger != nil) { _, now in now }
+      .kettuOnChange(of: visible, initial: true) { _, now in
+        track.setBarVisible(now)
+        interactiveOff?.cancel()
+        if now {
+          interactive = true
+        } else {
+          // Keep the touch strip active through most of the fade-out so tapping a visible bar never drops.
+          interactiveOff = Task {
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled, !visible else { return }
+            interactive = false
+          }
         }
       }
-    }
-    .kettuOnChange(of: track.scrolling) { _, now in
-      if now {
+      .kettuOnChange(of: track.scrolling) { _, now in
+        if now {
+          hide?.cancel()
+          shown = true
+        } else {
+          scheduleHide()
+        }
+      }
+      .kettuOnChange(of: gestureActive) { was, now in
+        guard was, !now else { return }
+        // Defer one turn so normal `onEnded` runs first; if the system cancelled the gesture without
+        // calling `onEnded`, clean up so `pressing` and `held` never get stuck.
+        Task { @MainActor in
+          guard !gestureActive, pressing || finger != nil else { return }
+          cancelGesture()
+        }
+      }
+      .onDisappear {
         hide?.cancel()
-        shown = true
-      } else {
-        scheduleHide()
-      }
-    }
-    .kettuOnChange(of: gestureActive) { was, now in
-      guard was, !now else { return }
-      // Defer one turn so normal `onEnded` runs first; if the system cancelled the gesture without
-      // calling `onEnded`, clean up so `pressing` and `held` never get stuck.
-      Task { @MainActor in
-        guard !gestureActive, pressing || finger != nil else { return }
+        interactiveOff?.cancel()
         cancelGesture()
+        track.setBarVisible(false)
       }
-    }
-    .onDisappear {
-      hide?.cancel()
-      interactiveOff?.cancel()
-      cancelGesture()
-      track.setBarVisible(false)
     }
   }
 
@@ -710,21 +714,23 @@ struct ReadingMark: ViewModifier {
   let track: OutlineTrack
 
   func body(content: Content) -> some View {
-    if case .user = item {
-      content
-        .kettuOnScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
-        // In the window: the scroll view's own space does not follow a List's rows as they scroll.
-        // Quantize to an 8 pt grid (only on user rows, written un-observed) for crisp tracking without churn.
-        .onGeometryChange(for: Int?.self) {
-          let frame = $0.frame(in: .global)
-          guard GeometrySafety.isValidRect(frame) else { return nil }
-          return GeometrySafety.quantizedBucket(frame.minY, step: 8)
-        } action: { bucket in
-          guard let bucket else { return }
-          track.saw(item.id, at: CGFloat(bucket * 8))
-        }
-    } else {
-      content
+    WithPerceptionTracking {
+      if case .user = item {
+        content
+          .kettuOnScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
+          // In the window: the scroll view's own space does not follow a List's rows as they scroll.
+          // Quantize to an 8 pt grid (only on user rows, written un-observed) for crisp tracking without churn.
+          .onGeometryChange(for: Int?.self) {
+            let frame = $0.frame(in: .global)
+            guard GeometrySafety.isValidRect(frame) else { return nil }
+            return GeometrySafety.quantizedBucket(frame.minY, step: 8)
+          } action: { bucket in
+            guard let bucket else { return }
+            track.saw(item.id, at: CGFloat(bucket * 8))
+          }
+      } else {
+        content
+      }
     }
   }
 }

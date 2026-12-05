@@ -13,7 +13,7 @@ struct BotsListView: View {
   /// 为 true 时作为 iPhone/iPad 顶层 Bots 标签页根视图渲染。
   var root = false
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   @State private var asks = PendingAsks()
@@ -152,105 +152,109 @@ struct BotsListView: View {
   private var regularRoot: Bool { root && inSplitLayout }
 
   var body: some View {
-    List {
-      Group {
-        if regularRoot {
-          HostFilterChips()
-            .padding(.horizontal, 20)
-            .padding(.top, 8)
-            .plainRow()
-        }
-
-        if orderedBots.isEmpty {
-          emptyOnboardingContent
-        } else {
-          if root {
-            hello
-              .padding(.bottom, 6)
+    WithPerceptionTracking {
+      List {
+        Group {
+          if regularRoot {
+            HostFilterChips()
+              .padding(.horizontal, 20)
+              .padding(.top, 8)
               .plainRow()
           }
 
-          if !waitingItems.isEmpty {
-            BotNeedsApprovalCard(
-              items: waitingItems,
-              selectedId: $selectedWaitingId,
-              asks: asks,
-              onOpenSession: { targetHost, sessionId in
-                app.open(SessionRef(hostId: targetHost.id, sessionId: sessionId), regular: inSplitLayout)
-              }
-            )
-            .padding(.horizontal, 16)
-            .padding(.top, 6)
-            .padding(.bottom, 4)
-            .plainRow()
-          }
-
-          if !activeBots.isEmpty {
-            let liveHostsCount = Set(activeBots.map(\.host.id)).count
-            SectionTitle(text: Text("Active now"), count: activeBots.count) {
-              Text("Live across ^[\(liveHostsCount) computer](inflect: true)")
-                .font(Typography.scaled(12, relativeTo: .caption))
-                .foregroundStyle(Palette.faint)
-            }
-            .plainRow()
-
-            botRows(activeBots)
-
-            if !quietBots.isEmpty {
-              SectionTitle("Quiet", count: quietBots.count)
-                .plainRow()
-              botRows(quietBots)
-            }
+          if orderedBots.isEmpty {
+            emptyOnboardingContent
           } else {
-            SectionTitle(text: Text("Your Bots"), count: orderedBots.count) {
-              Text("Swipe to pause")
-                .font(Typography.scaled(12, relativeTo: .caption))
-                .foregroundStyle(Palette.faint)
+            if root {
+              hello
+                .padding(.bottom, 6)
+                .plainRow()
             }
-            .plainRow()
 
-            botRows(orderedBots)
-          }
+            if !waitingItems.isEmpty {
+              BotNeedsApprovalCard(
+                items: waitingItems,
+                selectedId: $selectedWaitingId,
+                asks: asks,
+                onOpenSession: { targetHost, sessionId in
+                  app.open(SessionRef(hostId: targetHost.id, sessionId: sessionId), regular: inSplitLayout)
+                }
+              )
+              .padding(.horizontal, 16)
+              .padding(.top, 6)
+              .padding(.bottom, 4)
+              .plainRow()
+            }
 
-          if !targetHosts.isEmpty {
-            channelsSection(setupOnly: false)
+            if !activeBots.isEmpty {
+              let liveHostsCount = Set(activeBots.map(\.host.id)).count
+              SectionTitle(text: Text("Active now"), count: activeBots.count) {
+                Text("Live across ^[\(liveHostsCount) computer](inflect: true)")
+                  .font(Typography.scaled(12, relativeTo: .caption))
+                  .foregroundStyle(Palette.faint)
+              }
+              .plainRow()
+
+              botRows(activeBots)
+
+              if !quietBots.isEmpty {
+                SectionTitle("Quiet", count: quietBots.count)
+                  .plainRow()
+                botRows(quietBots)
+              }
+            } else {
+              SectionTitle(text: Text("Your Bots"), count: orderedBots.count) {
+                Text("Swipe to pause")
+                  .font(Typography.scaled(12, relativeTo: .caption))
+                  .foregroundStyle(Palette.faint)
+              }
+              .plainRow()
+
+              botRows(orderedBots)
+            }
+
+            if !targetHosts.isEmpty {
+              channelsSection(setupOnly: false)
+            }
           }
         }
       }
-    }
-    .plainList()
-    .kettuContentMargins(.bottom, 28, for: .scrollContent)
-    .modifier(
-      BotsBars(
-        tabRoot: tabRoot,
-        regularRoot: regularRoot,
-        canCreate: primaryConnectedHost != nil,
-        onCreate: { openNewBot(template: nil) }
+      .plainList()
+      .kettuContentMargins(.bottom, 28, for: .scrollContent)
+      .modifier(
+        BotsBars(
+          tabRoot: tabRoot,
+          regularRoot: regularRoot,
+          canCreate: primaryConnectedHost != nil,
+          onCreate: { openNewBot(template: nil) }
+        )
       )
-    )
-    .refreshable {
-      await refreshAll()
-    }
-    .task(id: asks.key(askSources)) {
-      await asks.refresh(askSources)
-    }
-    .sheet(item: $editorTarget) { target in
-      BotEditorSheet(
-        host: target.host,
-        editingBot: target.editingBot,
-        template: target.template,
-        onSaved: { savedHost, savedBot in
-          if target.editingBot == nil {
-            app.open(BotRef(hostId: savedHost.id, botId: savedBot.id))
-          }
+      .refreshable {
+        await refreshAll()
+      }
+      .task(id: asks.key(askSources)) {
+        await asks.refresh(askSources)
+      }
+      .sheet(item: $editorTarget) { target in
+        WithPerceptionTracking {
+          BotEditorSheet(
+            host: target.host,
+            editingBot: target.editingBot,
+            template: target.template,
+            onSaved: { savedHost, savedBot in
+              if target.editingBot == nil {
+                app.open(BotRef(hostId: savedHost.id, botId: savedBot.id))
+              }
+            }
+          )
         }
-      )
-    }
-    .sheet(item: $projectsTarget) { item in
-      BotProjectsSheet(host: item.host, bot: item.bot)
-    }
-    .sheet(item: $channelTarget) { target in
-      BotChannelConfigSheet(host: target.host, channel: target.channel)
+      }
+      .sheet(item: $projectsTarget) { item in
+        BotProjectsSheet(host: item.host, bot: item.bot)
+      }
+      .sheet(item: $channelTarget) { target in
+        BotChannelConfigSheet(host: target.host, channel: target.channel)
+      }
     }
   }
 
@@ -527,98 +531,100 @@ private struct BotNeedsApprovalCard: View {
   }
 
   var body: some View {
-    if let item = current {
-      let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
-      let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
-      let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
-      let approve = answers.first { $0.role == .main }
-      let deny = answers.first { $0.role == .decline }
-      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+    WithPerceptionTracking {
+      if let item = current {
+        let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
+        let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
+        let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
+        let approve = answers.first { $0.role == .main }
+        let deny = answers.first { $0.role == .decline }
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 7) {
-          WaitDot(size: 7, still: false).frame(width: 14, height: 14)
-          Text(verbatim: headerLine(item))
-            .font(Typography.scaled(12.5, .semibold, relativeTo: .footnote))
-            .foregroundStyle(Palette.att)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          if item.sourceKind.isExternal {
-            BotSourceBadge(kind: item.sourceKind, label: item.sourceLabel, compact: true)
-          }
-          if items.count > 1 {
-            DockPager(index: currentIndex, count: items.count) { delta in
-              let next = (currentIndex + delta + items.count) % items.count
-              selectedId = items[next].id
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(spacing: 7) {
+            WaitDot(size: 7, still: false).frame(width: 14, height: 14)
+            Text(verbatim: headerLine(item))
+              .font(Typography.scaled(12.5, .semibold, relativeTo: .footnote))
+              .foregroundStyle(Palette.att)
+              .lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            if item.sourceKind.isExternal {
+              BotSourceBadge(kind: item.sourceKind, label: item.sourceLabel, compact: true)
+            }
+            if items.count > 1 {
+              DockPager(index: currentIndex, count: items.count) { delta in
+                let next = (currentIndex + delta + items.count) % items.count
+                selectedId = items[next].id
+              }
             }
           }
-        }
 
-        VStack(alignment: .leading, spacing: 3) {
-          if let ask {
-            ask.headline(computer: item.hostName, folder: item.summary?.projectPath, mono: 12.5)
-              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2)
-            if !item.title.isEmpty {
+          VStack(alignment: .leading, spacing: 3) {
+            if let ask {
+              ask.headline(computer: item.hostName, folder: item.summary?.projectPath, mono: 12.5)
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+              if !item.title.isEmpty {
+                Text(verbatim: item.title)
+                  .font(Typography.scaled(11.5, relativeTo: .caption2))
+                  .foregroundStyle(Palette.ink3)
+                  .lineLimit(1)
+              }
+            } else {
               Text(verbatim: item.title)
-                .font(Typography.scaled(11.5, relativeTo: .caption2))
-                .foregroundStyle(Palette.ink3)
-                .lineLimit(1)
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
             }
-          } else {
-            Text(verbatim: item.title)
-              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2)
+          }
+          .padding(.horizontal, 11)
+          .padding(.vertical, 9)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+
+          HStack(spacing: 8) {
+            if let approve {
+              Button(action: approve.action) {
+                Label("Approve", icon: .check)
+              }
+              .buttonStyle(.primary(.regular, fill: true))
+              .disabled(item.targetHost?.state.isConnected != true)
+            } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
+              Button {
+                onOpenSession(targetHost, sessionId)
+              } label: {
+                Label("Review & approve", icon: .external)
+              }
+              .buttonStyle(.primary(.regular, fill: true))
+            }
+
+            if let deny {
+              Button(action: deny.action) {
+                Label("Deny", icon: .close)
+              }
+              .buttonStyle(.secondary(.regular))
+              .disabled(item.targetHost?.state.isConnected != true)
+            }
+
+            if let targetHost = item.targetHost, let sessionId = item.sessionId {
+              Button {
+                onOpenSession(targetHost, sessionId)
+              } label: {
+                Image(icon: .external)
+                  .font(Typography.icon(15))
+              }
+              .buttonStyle(.quiet(.regular))
+              .accessibilityLabel(Text("Open session"))
+            }
           }
         }
-        .padding(.horizontal, 11)
-        .padding(.vertical, 9)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-
-        HStack(spacing: 8) {
-          if let approve {
-            Button(action: approve.action) {
-              Label("Approve", icon: .check)
-            }
-            .buttonStyle(.primary(.regular, fill: true))
-            .disabled(item.targetHost?.state.isConnected != true)
-          } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
-            Button {
-              onOpenSession(targetHost, sessionId)
-            } label: {
-              Label("Review & approve", icon: .external)
-            }
-            .buttonStyle(.primary(.regular, fill: true))
-          }
-
-          if let deny {
-            Button(action: deny.action) {
-              Label("Deny", icon: .close)
-            }
-            .buttonStyle(.secondary(.regular))
-            .disabled(item.targetHost?.state.isConnected != true)
-          }
-
-          if let targetHost = item.targetHost, let sessionId = item.sessionId {
-            Button {
-              onOpenSession(targetHost, sessionId)
-            } label: {
-              Image(icon: .external)
-                .font(Typography.icon(15))
-            }
-            .buttonStyle(.quiet(.regular))
-            .accessibilityLabel(Text("Open session"))
-          }
-        }
+        .padding(14)
+        .background(Palette.card, in: shape)
+        .shadow(color: .black.opacity(0.05), radius: 12, y: 3)
+        .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       }
-      .padding(14)
-      .background(Palette.card, in: shape)
-      .shadow(color: .black.opacity(0.05), radius: 12, y: 3)
-      .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
     }
   }
 

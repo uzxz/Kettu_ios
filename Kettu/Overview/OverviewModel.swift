@@ -147,7 +147,7 @@ struct OverviewFacts {
 
 /// What the Overview reads beyond the summaries: each listed session's outputs, again whenever it
 /// changes, and each listed task's full view, for its documents and its workflow's names.
-@Observable
+@Perceptible
 final class OverviewReads {
   private var outputs: [String: (updatedAt: Double, value: SessionOutputs)] = [:]
   let views = TaskViews()

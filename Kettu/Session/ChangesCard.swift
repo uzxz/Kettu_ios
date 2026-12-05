@@ -11,52 +11,54 @@ struct ChangesCard: View {
   @State private var all = false
 
   var body: some View {
-    let ranked = files.sorted { $0.added + $0.removed > $1.added + $1.removed }
-    let shown = all ? ranked : Array(ranked.prefix(3))
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 8) {
-        Image(icon: .fileEdit).font(Typography.icon(16)).foregroundStyle(Palette.iconInk).accessibilityHidden(true)
-        Text("^[\(files.count) file](inflect: true) changed")
-          .threadFont(14, .medium, relativeTo: .subheadline)
-          .foregroundStyle(Palette.threadInk)
-        Spacer(minLength: 0)
-        LineCounts(added: files.reduce(0) { $0 + $1.added }, removed: files.reduce(0) { $0 + $1.removed })
-      }
-      .padding(.horizontal, 12)
-      .frame(minHeight: 40)
-      ForEach(shown) { file in
-        fileRow(file)
-        if opened.contains(file.path) {
-          VStack(spacing: 0) {
-            ForEach(Array(file.edits.enumerated()), id: \.offset) { _, edit in
-              CompactDiff(oldText: edit.oldText, newText: edit.newText, inset: 14)
+    WithPerceptionTracking {
+      let ranked = files.sorted { $0.added + $0.removed > $1.added + $1.removed }
+      let shown = all ? ranked : Array(ranked.prefix(3))
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 8) {
+          Image(icon: .fileEdit).font(Typography.icon(16)).foregroundStyle(Palette.iconInk).accessibilityHidden(true)
+          Text("^[\(files.count) file](inflect: true) changed")
+            .threadFont(14, .medium, relativeTo: .subheadline)
+            .foregroundStyle(Palette.threadInk)
+          Spacer(minLength: 0)
+          LineCounts(added: files.reduce(0) { $0 + $1.added }, removed: files.reduce(0) { $0 + $1.removed })
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 40)
+        ForEach(shown) { file in
+          fileRow(file)
+          if opened.contains(file.path) {
+            VStack(spacing: 0) {
+              ForEach(Array(file.edits.enumerated()), id: \.offset) { _, edit in
+                CompactDiff(oldText: edit.oldText, newText: edit.newText, inset: 14)
+              }
+              if !file.digested.isEmpty { digested(file) }
             }
-            if !file.digested.isEmpty { digested(file) }
+            .transition(.opacity)
           }
-          .transition(.opacity)
+        }
+        if ranked.count > 3 {
+          Button {
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { all.toggle() }
+          } label: {
+            HStack(spacing: 4) {
+              if all { Text("Show less") } else { Text("Show ^[\(ranked.count - 3) more file](inflect: true)") }
+              Image(icon: all ? .chevronUp : .chevronDown).font(Typography.icon(12))
+            }
+            .threadFont(13, relativeTo: .footnote)
+            .foregroundStyle(Palette.threadMuted)
+            .frame(maxWidth: .infinity, minHeight: 34)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
         }
       }
-      if ranked.count > 3 {
-        Button {
-          withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { all.toggle() }
-        } label: {
-          HStack(spacing: 4) {
-            if all { Text("Show less") } else { Text("Show ^[\(ranked.count - 3) more file](inflect: true)") }
-            Image(icon: all ? .chevronUp : .chevronDown).font(Typography.icon(12))
-          }
-          .threadFont(13, relativeTo: .footnote)
-          .foregroundStyle(Palette.threadMuted)
-          .frame(maxWidth: .infinity, minHeight: 34)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
-      }
+      .clipShape(shape)
+      .background(Palette.codeBlock, in: shape)
+      .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
     }
-    .clipShape(shape)
-    .background(Palette.codeBlock, in: shape)
-    .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
   }
 
   /// The file's diffs the host sent as digests, read whole once the file opens.

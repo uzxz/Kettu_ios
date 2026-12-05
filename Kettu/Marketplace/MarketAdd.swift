@@ -25,49 +25,51 @@ struct AddedServerSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarketSheetHead(title: String(localized: "Connect \(server.name)"))
-      MarketSheetCard {
-        HStack(spacing: 12) {
-          MarketTile(art: .glyph(MarketTileArt.server))
-          VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: server.name).font(Typography.mono(15, relativeTo: .body).weight(.medium))
-            Text(verbatim: shortURL).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-          }
-          Spacer(minLength: 6)
-          Text("Added").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ok)
-        }
-        .frame(minHeight: 60)
-      }
-      if let unchecked = added.unchecked {
-        note(
-          Text(
-            "Couldn't check whether \(server.name) needs a sign-in: \(unchecked). Agents get it as you entered it."))
-        done
-      } else if added.flow == "device" {
-        note(Text("It answered that it needs a sign-in with \(service), so Kettu connects it now."))
-        device
-      } else {
-        note(Text("It answered that it needs a sign-in with \(service), which finishes in a browser."))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        MarketSheetHead(title: String(localized: "Connect \(server.name)"))
         MarketSheetCard {
-          HStack(alignment: .top, spacing: 12) {
-            Image(icon: .laptop).font(Typography.icon(22)).foregroundStyle(Palette.iconInk).frame(width: 30)
-            VStack(alignment: .leading, spacing: 3) {
-              Text("Finish connecting on \(host.displayName)").font(.headline)
-              Text("Signing in to \(server.name) opens a browser on \(host.displayName). Connect it from Kettu there.")
-                .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+          HStack(spacing: 12) {
+            MarketTile(art: .glyph(MarketTileArt.server))
+            VStack(alignment: .leading, spacing: 1) {
+              Text(verbatim: server.name).font(Typography.mono(15, relativeTo: .body).weight(.medium))
+              Text(verbatim: shortURL).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             }
+            Spacer(minLength: 6)
+            Text("Added").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ok)
           }
-          .padding(.vertical, 12)
+          .frame(minHeight: 60)
         }
-        .padding(.top, 4)
-        note(Text("It stays in Installed as Not connected until then, since you typed it in."))
-        done
+        if let unchecked = added.unchecked {
+          note(
+            Text(
+              "Couldn't check whether \(server.name) needs a sign-in: \(unchecked). Agents get it as you entered it."))
+          done
+        } else if added.flow == "device" {
+          note(Text("It answered that it needs a sign-in with \(service), so Kettu connects it now."))
+          device
+        } else {
+          note(Text("It answered that it needs a sign-in with \(service), which finishes in a browser."))
+          MarketSheetCard {
+            HStack(alignment: .top, spacing: 12) {
+              Image(icon: .laptop).font(Typography.icon(22)).foregroundStyle(Palette.iconInk).frame(width: 30)
+              VStack(alignment: .leading, spacing: 3) {
+                Text("Finish connecting on \(host.displayName)").font(.headline)
+                Text("Signing in to \(server.name) opens a browser on \(host.displayName). Connect it from Kettu there.")
+                  .font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+              }
+            }
+            .padding(.vertical, 12)
+          }
+          .padding(.top, 4)
+          note(Text("It stays in Installed as Not connected until then, since you typed it in."))
+          done
+        }
       }
-    }
-    .kettuOnChange(of: model.connecting) { _, now in
-      // Connected: the sheet closes and the page's toast says who can use it.
-      if now == nil, added.flow == "device", model.toast != nil { dismiss() }
+      .kettuOnChange(of: model.connecting) { _, now in
+        // Connected: the sheet closes and the page's toast says who can use it.
+        if now == nil, added.flow == "device", model.toast != nil { dismiss() }
+      }
     }
   }
 
@@ -152,16 +154,18 @@ struct SkillFolderSheet: View {
   let model: MarketplaceModel
 
   var body: some View {
-    HostFolderBrowser(
-      host: model.host, action: "Choose", verb: "Adds",
-      note: Text(
-        "Kettu copies the folder into its data on \(model.host.displayName) and hands it to the agents you choose. When the folder changes, update it from the skill's page."
-      ),
-      mark: { listing in
-        listing.entries.contains { $0.kind == "file" && $0.name == "SKILL.md" } ? "SKILL.md" : nil
-      },
-      next: { path, close in AnyView(FolderSkillPage(model: model, path: path, close: close)) },
-      choose: { _ in })
+    WithPerceptionTracking {
+      HostFolderBrowser(
+        host: model.host, action: "Choose", verb: "Adds",
+        note: Text(
+          "Kettu copies the folder into its data on \(model.host.displayName) and hands it to the agents you choose. When the folder changes, update it from the skill's page."
+        ),
+        mark: { listing in
+          listing.entries.contains { $0.kind == "file" && $0.name == "SKILL.md" } ? "SKILL.md" : nil
+        },
+        next: { path, close in AnyView(FolderSkillPage(model: model, path: path, close: close)) },
+        choose: { _ in })
+    }
   }
 }
 
@@ -176,86 +180,88 @@ private struct FolderSkillPage: View {
   @State private var busy = false
 
   var body: some View {
-    Form {
-      Section {
-        if let skill {
-          HStack(spacing: 12) {
-            MarketTile(art: .glyph(.sparkles))
-            VStack(alignment: .leading, spacing: 2) {
-              Text(verbatim: skill.name).font(Typography.mono(16, relativeTo: .body).weight(.medium))
-              if !skill.description.isEmpty {
-                Text(verbatim: skill.description).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
-              }
-            }
-          }
-          .padding(.vertical, 4)
-        } else if let failure {
-          Label {
-            Text(verbatim: failure).fixedSize(horizontal: false, vertical: true)
-          } icon: {
-            Image(icon: .alert).foregroundStyle(Palette.warning)
-          }
-        } else {
-          FormLoadingRow()
-        }
-        LabeledContent {
-          Text(verbatim: InstalledList.homeShort(path)).font(Typography.mono(13.5, relativeTo: .footnote))
-            .lineLimit(1).truncationMode(.head)
-        } label: {
-          Label("Folder", icon: .folder)
-        }
-      }
-      Section {
-        ForEach(model.agents, id: \.id) { agent in
-          let takes = MarketplaceModel.takesSkills(agent.id)
-          Button {
-            if chosen.contains(agent.id) { chosen.remove(agent.id) } else { chosen.insert(agent.id) }
-          } label: {
+    WithPerceptionTracking {
+      Form {
+        Section {
+          if let skill {
             HStack(spacing: 12) {
-              Bubble(size: 32) { AgentMark(agent.id, size: 19) }
-              VStack(alignment: .leading, spacing: 1) {
-                Text(agent.name).foregroundStyle(.primary)
-                if !takes {
-                  Text("Takes no Skills folder yet").font(.subheadline).foregroundStyle(.secondary)
+              MarketTile(art: .glyph(.sparkles))
+              VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: skill.name).font(Typography.mono(16, relativeTo: .body).weight(.medium))
+                if !skill.description.isEmpty {
+                  Text(verbatim: skill.description).font(.subheadline).foregroundStyle(.secondary).lineLimit(3)
                 }
               }
-              Spacer(minLength: 8)
-              MarketCheck(on: takes && chosen.contains(agent.id))
             }
-            .contentShape(Rectangle())
+            .padding(.vertical, 4)
+          } else if let failure {
+            Label {
+              Text(verbatim: failure).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+              Image(icon: .alert).foregroundStyle(Palette.warning)
+            }
+          } else {
+            FormLoadingRow()
           }
-          .buttonStyle(.plain)
-          .disabled(!takes)
-          .opacity(takes ? 1 : 0.5)
+          LabeledContent {
+            Text(verbatim: InstalledList.homeShort(path)).font(Typography.mono(13.5, relativeTo: .footnote))
+              .lineLimit(1).truncationMode(.head)
+          } label: {
+            Label("Folder", icon: .folder)
+          }
         }
-      } header: {
-        Text("Agents")
-      } footer: {
-        FormFootnoteMark {
-          if let skill {
-            Text(
-              "As kettu:\(skill.name). Kettu keeps a copy, so a change in the folder needs Update on the skill's page.")
+        Section {
+          ForEach(model.agents, id: \.id) { agent in
+            let takes = MarketplaceModel.takesSkills(agent.id)
+            Button {
+              if chosen.contains(agent.id) { chosen.remove(agent.id) } else { chosen.insert(agent.id) }
+            } label: {
+              HStack(spacing: 12) {
+                Bubble(size: 32) { AgentMark(agent.id, size: 19) }
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(agent.name).foregroundStyle(.primary)
+                  if !takes {
+                    Text("Takes no Skills folder yet").font(.subheadline).foregroundStyle(.secondary)
+                  }
+                }
+                Spacer(minLength: 8)
+                MarketCheck(on: takes && chosen.contains(agent.id))
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!takes)
+            .opacity(takes ? 1 : 0.5)
+          }
+        } header: {
+          Text("Agents")
+        } footer: {
+          FormFootnoteMark {
+            if let skill {
+              Text(
+                "As kettu:\(skill.name). Kettu keeps a copy, so a change in the folder needs Update on the skill's page.")
+            }
           }
         }
       }
-    }
-    .formPage(Text("Add a skill"))
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        if busy {
-          ProgressView()
-        } else {
-          Button("Add", icon: .check, action: add)
-            .disabled(skill == nil || chosen.isEmpty)
+      .formPage(Text("Add a skill"))
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          if busy {
+            ProgressView()
+          } else {
+            Button("Add", icon: .check, action: add)
+              .disabled(skill == nil || chosen.isEmpty)
+          }
         }
       }
-    }
-    .task {
-      chosen = Set(model.agents.filter { MarketplaceModel.takesSkills($0.id) }.map(\.id))
-      do {
-        skill = try await model.host.client.addSkill(.local(path: path))
-      } catch {
-        failure = error.localizedDescription
+      .task {
+        chosen = Set(model.agents.filter { MarketplaceModel.takesSkills($0.id) }.map(\.id))
+        do {
+          skill = try await model.host.client.addSkill(.local(path: path))
+        } catch {
+          failure = error.localizedDescription
+        }
       }
     }
   }

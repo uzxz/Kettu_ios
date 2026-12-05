@@ -141,25 +141,29 @@ struct WorktreeSheet: View {
   }
 
   var body: some View {
-    NavigationStack(path: $path) {
-      main
-        .kettuToolbarVisibility(.hidden, for: .navigationBar)
-        .navigationDestination(for: Page.self) { page in
-          switch page {
-          case .base:
-            WorktreeBasePage(host: host, place: place, read: $branches) { path = [] }
-          case .branch:
-            WorktreeBranchPage(place: place) { path = [] }
+    WithPerceptionTracking {
+      NavigationStack(path: $path) {
+        main
+          .kettuToolbarVisibility(.hidden, for: .navigationBar)
+          .navigationDestination(for: Page.self) { page in
+            WithPerceptionTracking {
+              switch page {
+              case .base:
+                WorktreeBasePage(host: host, place: place, read: $branches) { path = [] }
+              case .branch:
+                WorktreeBranchPage(place: place) { path = [] }
+              }
+            }
           }
-        }
-    }
-    .presentationDetents([fit, .large], selection: $detent)
-    .kettuSheet()
-    .kettuOnChange(of: path) { detent = path.isEmpty ? fit : .large }
-    .kettuOnChange(of: fit) { if path.isEmpty { detent = fit } }
-    .task(id: worktree) {
-      // The branch named here goes into the project's template, which may have changed.
-      if worktree { await choice.readTemplate(host.client, host: place.host, project: place.project) }
+      }
+      .presentationDetents([fit, .large], selection: $detent)
+      .kettuSheet()
+      .kettuOnChange(of: path) { detent = path.isEmpty ? fit : .large }
+      .kettuOnChange(of: fit) { if path.isEmpty { detent = fit } }
+      .task(id: worktree) {
+        // The branch named here goes into the project's template, which may have changed.
+        if worktree { await choice.readTemplate(host.client, host: place.host, project: place.project) }
+      }
     }
   }
 
@@ -318,55 +322,57 @@ private struct WorktreeBasePage: View {
   }
 
   var body: some View {
-    Form {
-      if let error = read?.error {
-        Section {
-          VStack(alignment: .leading, spacing: 10) {
-            Text("Couldn't list the branches: \(error.components(separatedBy: "\n").first ?? error)")
-              .foregroundStyle(Palette.dangerStrong)
-            Button("Retry") {
-              read = nil
-              attempt += 1
+    WithPerceptionTracking {
+      Form {
+        if let error = read?.error {
+          Section {
+            VStack(alignment: .leading, spacing: 10) {
+              Text("Couldn't list the branches: \(error.components(separatedBy: "\n").first ?? error)")
+                .foregroundStyle(Palette.dangerStrong)
+              Button("Retry") {
+                read = nil
+                attempt += 1
+              }
+              .buttonStyle(.secondary(.small, pill: true))
             }
-            .buttonStyle(.secondary(.small, pill: true))
+            .padding(.vertical, 4)
           }
-          .padding(.vertical, 4)
-        }
-      } else if let list = read?.list {
-        let groups = groups(list)
-        let local = filtered(groups.local)
-        let remote = filtered(groups.remote)
-        if local.isEmpty && remote.isEmpty {
-          KettuContentUnavailableView.search(text: query)
-        }
-        if !local.isEmpty {
-          Section("Local") { ForEach(local) { row($0) } }
-        }
-        if !remote.isEmpty {
-          Section("Remote") { ForEach(remote) { row($0) } }
-        }
-      } else {
-        Section {
-          ForEach(0..<4, id: \.self) { _ in
-            Text(verbatim: "feat/report-json").redacted(reason: .placeholder)
+        } else if let list = read?.list {
+          let groups = groups(list)
+          let local = filtered(groups.local)
+          let remote = filtered(groups.remote)
+          if local.isEmpty && remote.isEmpty {
+            KettuContentUnavailableView.search(text: query)
           }
+          if !local.isEmpty {
+            Section("Local") { ForEach(local) { row($0) } }
+          }
+          if !remote.isEmpty {
+            Section("Remote") { ForEach(remote) { row($0) } }
+          }
+        } else {
+          Section {
+            ForEach(0..<4, id: \.self) { _ in
+              Text(verbatim: "feat/report-json").redacted(reason: .placeholder)
+            }
+          }
+          .accessibilityLabel("Loading")
         }
-        .accessibilityLabel("Loading")
       }
-    }
-    .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a branch")
-    .textInputAutocapitalization(.never)
-    .autocorrectionDisabled()
-    .deskForm()
-    .navigationTitle("Based on")
-    .navigationBarTitleDisplayMode(.inline)
-    .task(id: attempt) {
-      do {
-        let list = try await host.client.gitBranches(place.project)
-        read = BranchRead(list: list)
-      } catch {
-        // The last list read stays while it is read again.
-        if read?.list == nil { read = BranchRead(error: error.localizedDescription) }
+      .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a branch")
+      .textInputAutocapitalization(.never)
+      .autocorrectionDisabled()
+      .deskForm()
+      .navigationTitle("Based on")
+      .navigationBarTitleDisplayMode(.inline)
+      .task(id: attempt) {
+        do {
+          let list = try await host.client.gitBranches(place.project)
+          read = BranchRead(list: list)
+        } catch {
+          // The last list read stays while it is read again.
+          if read?.list == nil { read = BranchRead(error: error.localizedDescription) }
+        }
       }
     }
   }

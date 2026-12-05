@@ -152,38 +152,40 @@ struct PluginLinkSheet: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      switch result {
-      case .card(let card): self.card(card)
-      case .failed(let error): unreadable(PluginLinkSheet.reason(error.code))
-      case nil:
-        if unreachable {
-          unreadable(String(localized: "The computer didn't answer."))
-        } else {
-          ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        switch result {
+        case .card(let card): self.card(card)
+        case .failed(let error): unreadable(PluginLinkSheet.reason(error.code))
+        case nil:
+          if unreachable {
+            unreadable(String(localized: "The computer didn't answer."))
+          } else {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 160)
+          }
         }
       }
-    }
-    .padding(.horizontal, 20)
-    .padding(.top, 24)
-    .padding(.bottom, 12)
-    .frame(maxWidth: .infinity, alignment: .top)
-    .onGeometryChange(for: CGFloat.self) {
-      GeometrySafety.nonNegativeFinite($0.size.height)
-    } action: { measured in
-      guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
-      height = measured
-    }
-    .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 320))])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
-    .presentationCornerRadius(26)
-    .task { await load() }
-    .alert("Open this link?", isPresented: $confirming) {
-      Button("Open") { if let url = URL(string: target.url) { openURL(url) } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text(verbatim: target.url)
+      .padding(.horizontal, 20)
+      .padding(.top, 24)
+      .padding(.bottom, 12)
+      .frame(maxWidth: .infinity, alignment: .top)
+      .onGeometryChange(for: CGFloat.self) {
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
+      }
+      .presentationDetents([.height(GeometrySafety.detentHeight(height, fallback: 320))])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
+      .presentationCornerRadius(26)
+      .task { await load() }
+      .alert("Open this link?", isPresented: $confirming) {
+        Button("Open") { if let url = URL(string: target.url) { openURL(url) } }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text(verbatim: target.url)
+      }
     }
   }
 

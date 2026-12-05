@@ -7,7 +7,7 @@ import WebKit
 /// Mermaid, bundled with the app, in one web view nobody sees. It loads with the first reply that
 /// has such a block, draws one at a time, keeps up to 64 off-screen results within 64 MB, and
 /// protects on-screen views from cache eviction.
-@Observable
+@Perceptible
 final class BlockRenderer: NSObject, WKNavigationDelegate {
   static let shared = BlockRenderer()
 
@@ -57,22 +57,22 @@ final class BlockRenderer: NSObject, WKNavigationDelegate {
   }
 
   /// By key, so a picture drawn draws again only the views that show it.
-  @ObservationIgnored let drawn = ObservedByKey<Key, Drawn>()
-  @ObservationIgnored private var cache = BlockRenderCacheIndex<Key>(
+  @PerceptionIgnored let drawn = ObservedByKey<Key, Drawn>()
+  @PerceptionIgnored private var cache = BlockRenderCacheIndex<Key>(
     maxKept: 64,
     maxBytes: 64 * 1024 * 1024
   )
-  @ObservationIgnored private var webView: WKWebView?
-  @ObservationIgnored private var loaded: CheckedContinuation<Bool, Never>?
-  @ObservationIgnored private var loadTimeoutTask: Task<Void, Never>?
-  @ObservationIgnored private var ready = false
-  @ObservationIgnored private var queue: [Key] = []
-  @ObservationIgnored private var inFlightKey: Key?
-  @ObservationIgnored private var waiters: [Key: [CheckedContinuation<Drawn?, Never>]] = [:]
-  @ObservationIgnored private var deferred: [Key] = []
-  @ObservationIgnored private var working = false
-  @ObservationIgnored private var retryTask: Task<Void, Never>?
-  @ObservationIgnored private var becomeActiveObserver: NSObjectProtocol?
+  @PerceptionIgnored private var webView: WKWebView?
+  @PerceptionIgnored private var loaded: CheckedContinuation<Bool, Never>?
+  @PerceptionIgnored private var loadTimeoutTask: Task<Void, Never>?
+  @PerceptionIgnored private var ready = false
+  @PerceptionIgnored private var queue: [Key] = []
+  @PerceptionIgnored private var inFlightKey: Key?
+  @PerceptionIgnored private var waiters: [Key: [CheckedContinuation<Drawn?, Never>]] = [:]
+  @PerceptionIgnored private var deferred: [Key] = []
+  @PerceptionIgnored private var working = false
+  @PerceptionIgnored private var retryTask: Task<Void, Never>?
+  @PerceptionIgnored private var becomeActiveObserver: NSObjectProtocol?
 
   /// The largest side a picture is drawn at, in points.
   private static let largest = CGFloat(BlockSnapshotSizing.largestPointSide)

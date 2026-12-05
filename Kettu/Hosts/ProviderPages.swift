@@ -34,36 +34,38 @@ struct ProvidersSection: View {
   @State private var pending: String?
 
   var body: some View {
-    let connected = (agent.providers ?? []).filter { !($0.accounts ?? []).isEmpty }
-    Section {
-      if let error = agent.providersError {
-        VStack(alignment: .leading, spacing: 4) {
-          Text("Couldn’t read providers.").foregroundStyle(Palette.dangerStrong)
-          Text(verbatim: error).font(Typography.facts).foregroundStyle(Palette.ink3)
+    WithPerceptionTracking {
+      let connected = (agent.providers ?? []).filter { !($0.accounts ?? []).isEmpty }
+      Section {
+        if let error = agent.providersError {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Couldn’t read providers.").foregroundStyle(Palette.dangerStrong)
+            Text(verbatim: error).font(Typography.facts).foregroundStyle(Palette.ink3)
+          }
+          Button("Try again") { act("refresh") { try await host.client.refreshAccount(agent.id) } }
+        } else if connected.isEmpty {
+          Text((agent.providers ?? []).isEmpty ? "OpenCode reported no providers." : "No provider is connected yet.")
+            .font(Typography.facts).foregroundStyle(Palette.ink3)
         }
-        Button("Try again") { act("refresh") { try await host.client.refreshAccount(agent.id) } }
-      } else if connected.isEmpty {
-        Text((agent.providers ?? []).isEmpty ? "OpenCode reported no providers." : "No provider is connected yet.")
-          .font(Typography.facts).foregroundStyle(Palette.ink3)
-      }
-      ForEach(connected) { provider in row(provider) }
-      Button {
-        adding = true
-      } label: {
-        Label("Add provider", icon: .plus)
-      }
-      .disabled((agent.providers ?? []).isEmpty)
-    } header: {
-      if connected.isEmpty {
-        Text("Providers")
-      } else {
-        CountedHeader(title: Text("Providers"), count: connected.count)
-      }
-    } footer: {
-      FormFootnoteMark {
-        Text(
-          "Hold a provider for Use and Log out. An API key goes to \(host.displayName), where OpenCode stores it. Signing in with a plan opens a browser, so it is done on the computer."
-        )
+        ForEach(connected) { provider in row(provider) }
+        Button {
+          adding = true
+        } label: {
+          Label("Add provider", icon: .plus)
+        }
+        .disabled((agent.providers ?? []).isEmpty)
+      } header: {
+        if connected.isEmpty {
+          Text("Providers")
+        } else {
+          CountedHeader(title: Text("Providers"), count: connected.count)
+        }
+      } footer: {
+        FormFootnoteMark {
+          Text(
+            "Hold a provider for Use and Log out. An API key goes to \(host.displayName), where OpenCode stores it. Signing in with a plan opens a browser, so it is done on the computer."
+          )
+        }
       }
     }
   }
@@ -172,36 +174,38 @@ struct AddProviderSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      List {
-        Section {
-          if shown.isEmpty {
-            Text("No provider matches.").foregroundStyle(.secondary)
-          }
-          ForEach(shown) { provider in
-            if provider.takesKey {
-              NavigationLink {
-                ProviderKeyPage(host: host, agent: agent, provider: provider) { dismiss() }
-              } label: {
-                label(provider)
+    WithPerceptionTracking {
+      NavigationStack {
+        List {
+          Section {
+            if shown.isEmpty {
+              Text("No provider matches.").foregroundStyle(.secondary)
+            }
+            ForEach(shown) { provider in
+              if provider.takesKey {
+                NavigationLink {
+                  ProviderKeyPage(host: host, agent: agent, provider: provider) { dismiss() }
+                } label: {
+                  label(provider)
+                }
+              } else {
+                label(provider).opacity(0.55)
               }
-            } else {
-              label(provider).opacity(0.55)
+            }
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "Search the providers OpenCode knows, then add an API key. OpenCode stores it on \(host.displayName); Kettu uses it only to read usage from that provider."
+              )
             }
           }
-        } footer: {
-          FormFootnoteMark {
-            Text(
-              "Search the providers OpenCode knows, then add an API key. OpenCode stores it on \(host.displayName); Kettu uses it only to read usage from that provider."
-            )
-          }
         }
-      }
-      .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search providers"))
-      .formPage(Text("Add a provider"))
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close) { dismiss() }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Search providers"))
+        .formPage(Text("Add a provider"))
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close) { dismiss() }
+          }
         }
       }
     }
@@ -241,36 +245,38 @@ struct ProviderKeyPage: View {
   private var trimmed: String { key.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
-    Form {
-      Section {
-        SecureField("API key", text: $key)
-          .font(Typography.mono(15, relativeTo: .body))
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .privacySensitive()
-      } footer: {
-        FormFootnoteMark {
-          Text(
-            "OpenCode stores the key on \(host.displayName). Kettu uses it only to read usage from this provider, and this \(UIDevice.current.model) keeps no copy."
-          )
+    WithPerceptionTracking {
+      Form {
+        Section {
+          SecureField("API key", text: $key)
+            .font(Typography.mono(15, relativeTo: .body))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .privacySensitive()
+        } footer: {
+          FormFootnoteMark {
+            Text(
+              "OpenCode stores the key on \(host.displayName). Kettu uses it only to read usage from this provider, and this \(UIDevice.current.model) keeps no copy."
+            )
+          }
         }
       }
-    }
-    .formPage(Text("API key for \(provider.name)"))
-    .toolbar {
-      if saved == nil {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close) { dismiss() }
+      .formPage(Text("API key for \(provider.name)"))
+      .toolbar {
+        if saved == nil {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close) { dismiss() }
+          }
+        }
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save", icon: .check, action: save)
+            .disabled(trimmed.isEmpty || saving)
         }
       }
-      ToolbarItem(placement: .confirmationAction) {
-        Button("Save", icon: .check, action: save)
-          .disabled(trimmed.isEmpty || saving)
-      }
+      .failureAlert($failure)
+      .interactiveDismissDisabled(saving)
+      .onDisappear { key = "" }
     }
-    .failureAlert($failure)
-    .interactiveDismissDisabled(saving)
-    .onDisappear { key = "" }
   }
 
   private func save() {

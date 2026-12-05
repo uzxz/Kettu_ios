@@ -146,7 +146,7 @@ extension TimelineBar {
 struct OverviewTimelineRow: View {
   let row: OverviewRow
   let ticks: TimelineTicks
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var named: TimelineBar.ID?
 
@@ -154,58 +154,60 @@ struct OverviewTimelineRow: View {
   static let inset: CGFloat = 20
 
   var body: some View {
-    let facts = app.overview.facts(row, hostCount: app.hosts.count)
-    let bars =
-      (row.node.isTask
-      ? TimelineBar.task(facts.steps ?? [], changedAt: row.updatedAt, now: ticks.now)
-      : TimelineBar.session(row, facts, now: ticks.now))
-      .filter { $0.to > ticks.start }
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 8) {
-        OverviewMark(row: row, size: 20)
-        Text(verbatim: facts.title).font(Typography.scaled(15, .medium, relativeTo: .subheadline)).tracking(-0.225)
-          .lineLimit(1)
-        Spacer(minLength: 8)
-        tag(facts).font(Typography.scaled(12.5, relativeTo: .footnote)).lineLimit(1).fixedSize()
-      }
-      .padding(.trailing, 7)
-      GeometryReader { geo in
-        let width = GeometrySafety.nonNegativeFinite(geo.size.width)
-        let track = RoundedRectangle(cornerRadius: 6, style: .continuous)
-        ZStack(alignment: .leading) {
-          track.fill(Palette.subtle)
-          if bars.isEmpty {
-            Text("Earlier than this").font(.system(size: 10.5)).foregroundStyle(.tertiary).padding(.leading, 8)
-          }
-          ForEach(bars) { bar in
-            let left = width * CGFloat(GeometrySafety.clamped(Double(ticks.share(bar.from)), min: 0, max: 1))
-            let right = width * CGFloat(GeometrySafety.clamped(Double(ticks.share(bar.to)), min: 0, max: 1))
-            let barWidth = width > 0 ? min(width, max(right - left, 4)) : 0
-            TimelineSpan(look: bar.look, name: barWidth > 56 ? bar.name : "", faded: bar.from < ticks.start)
-              .frame(width: barWidth, height: 18)
-              .offset(x: GeometrySafety.clamped(left, min: 0, max: max(0, width - barWidth)))
-              .onLongPressGesture { named = bar.id }
-              .popover(
-                isPresented: Binding(get: { named == bar.id }, set: { if !$0 { named = nil } }),
-                attachmentAnchor: .rect(.bounds), arrowEdge: .bottom
-              ) {
-                Text(verbatim: bar.name.isEmpty ? facts.title : bar.name).font(.subheadline).padding(.horizontal, 12)
-                  .presentationCompactAdaptation(.popover)
-              }
-          }
+    WithPerceptionTracking {
+      let facts = app.overview.facts(row, hostCount: app.hosts.count)
+      let bars =
+        (row.node.isTask
+        ? TimelineBar.task(facts.steps ?? [], changedAt: row.updatedAt, now: ticks.now)
+        : TimelineBar.session(row, facts, now: ticks.now))
+        .filter { $0.to > ticks.start }
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 8) {
+          OverviewMark(row: row, size: 20)
+          Text(verbatim: facts.title).font(Typography.scaled(15, .medium, relativeTo: .subheadline)).tracking(-0.225)
+            .lineLimit(1)
+          Spacer(minLength: 8)
+          tag(facts).font(Typography.scaled(12.5, relativeTo: .footnote)).lineLimit(1).fixedSize()
         }
-        .clipShape(track)
+        .padding(.trailing, 7)
+        GeometryReader { geo in
+          let width = GeometrySafety.nonNegativeFinite(geo.size.width)
+          let track = RoundedRectangle(cornerRadius: 6, style: .continuous)
+          ZStack(alignment: .leading) {
+            track.fill(Palette.subtle)
+            if bars.isEmpty {
+              Text("Earlier than this").font(.system(size: 10.5)).foregroundStyle(.tertiary).padding(.leading, 8)
+            }
+            ForEach(bars) { bar in
+              let left = width * CGFloat(GeometrySafety.clamped(Double(ticks.share(bar.from)), min: 0, max: 1))
+              let right = width * CGFloat(GeometrySafety.clamped(Double(ticks.share(bar.to)), min: 0, max: 1))
+              let barWidth = width > 0 ? min(width, max(right - left, 4)) : 0
+              TimelineSpan(look: bar.look, name: barWidth > 56 ? bar.name : "", faded: bar.from < ticks.start)
+                .frame(width: barWidth, height: 18)
+                .offset(x: GeometrySafety.clamped(left, min: 0, max: max(0, width - barWidth)))
+                .onLongPressGesture { named = bar.id }
+                .popover(
+                  isPresented: Binding(get: { named == bar.id }, set: { if !$0 { named = nil } }),
+                  attachmentAnchor: .rect(.bounds), arrowEdge: .bottom
+                ) {
+                  Text(verbatim: bar.name.isEmpty ? facts.title : bar.name).font(.subheadline).padding(.horizontal, 12)
+                    .presentationCompactAdaptation(.popover)
+                }
+            }
+          }
+          .clipShape(track)
+        }
+        .frame(height: 18)
       }
-      .frame(height: 18)
+      .padding(.horizontal, Self.inset)
+      .padding(.top, 6)
+      .padding(.bottom, 7)
+      .contentShape(Rectangle())
+      .onTapGesture { OverviewOpen.row(row, app: app, regular: sizeClass == .regular) }
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isButton)
+      .opacity(row.host.isOffline ? 0.45 : 1)
     }
-    .padding(.horizontal, Self.inset)
-    .padding(.top, 6)
-    .padding(.bottom, 7)
-    .contentShape(Rectangle())
-    .onTapGesture { OverviewOpen.row(row, app: app, regular: sizeClass == .regular) }
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isButton)
-    .opacity(row.host.isOffline ? 0.45 : 1)
   }
 
   /// What it is at, in its state's color: how long ago it finished or failed, what it waits on, or

@@ -19,30 +19,32 @@ struct TabTopBar<Actions: View>: View {
   var search = Search.app
   /// Actions before search, such as Home's Overview.
   @ViewBuilder var actions: Actions
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    HStack(spacing: 10) {
-      Button {
-        app.open(.settings)
-      } label: {
-        let profile = app.account.account?.profile
-        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 36)
+    WithPerceptionTracking {
+      HStack(spacing: 10) {
+        Button {
+          app.open(.settings)
+        } label: {
+          let profile = app.account.account?.profile
+          AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 36)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("You")
+        ComputerScope()
+        Spacer(minLength: 0)
+        actions
+        switch search {
+        case .hidden: EmptyView()
+        case .app: GlassButton(.search, label: "Search") { app.open(.search) }
+        case .own(let action): GlassButton(.search, label: "Search", action: action)
+        case .action(let icon, let label, let action): GlassButton(icon, label: label, action: action)
+        }
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("You")
-      ComputerScope()
-      Spacer(minLength: 0)
-      actions
-      switch search {
-      case .hidden: EmptyView()
-      case .app: GlassButton(.search, label: "Search") { app.open(.search) }
-      case .own(let action): GlassButton(.search, label: "Search", action: action)
-      case .action(let icon, let label, let action): GlassButton(icon, label: label, action: action)
-      }
+      .padding(.horizontal, 16)
+      .frame(height: 52)
     }
-    .padding(.horizontal, 16)
-    .frame(height: 52)
   }
 }
 
@@ -121,15 +123,17 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
 
 /// The Overview's glass button, its number the rows ready to deliver or waiting for an answer.
 private struct OverviewButton: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let count = OverviewRow.badge(app.hosts)
-    GlassButton(.overview, label: "Overview") { app.open(.overview) }
-      .overlay(alignment: .topTrailing) {
-        if count > 0 { CountBadge(count: count).offset(x: 3, y: -3).allowsHitTesting(false) }
-      }
-      .accessibilityValue(count > 0 ? Text(count, format: .number) : Text(verbatim: ""))
+    WithPerceptionTracking {
+      let count = OverviewRow.badge(app.hosts)
+      GlassButton(.overview, label: "Overview") { app.open(.overview) }
+        .overlay(alignment: .topTrailing) {
+          if count > 0 { CountBadge(count: count).offset(x: 3, y: -3).allowsHitTesting(false) }
+        }
+        .accessibilityValue(count > 0 ? Text(count, format: .number) : Text(verbatim: ""))
+    }
   }
 }
 
@@ -137,7 +141,7 @@ private struct OverviewButton: View {
 /// system's logo and state, which opens the menu of computers. It filters every tab. A tap opens
 /// the menu; a press that slides onto a row chooses that row when the finger lifts.
 struct ComputerScope: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var touching = false
   /// Whether the menu was open when the touch began, so a tap closes what it found open.
   @State private var wasOpen = false
@@ -147,56 +151,58 @@ struct ComputerScope: View {
   @GestureState private var pillGestureActive = false
 
   var body: some View {
-    let menu = app.computerMenu
-    HStack(spacing: 7) {
-      if let host = chosen {
-        HostIcon(host.info, size: 15, relativeTo: .subheadline)
-          .opacity(host.signal == .offline ? 0.45 : 1)
-        // A flexible frame alone would stretch to its maximum; fixed, the name keeps its own width
-        // and truncates only past it, so the capsule hugs a short name.
-        Text(verbatim: host.displayName).lineLimit(1).frame(maxWidth: 110, alignment: .leading)
-          .fixedSize(horizontal: true, vertical: false)
-        ConnectionMark(signal: host.signal, size: 8).padding(.horizontal, 3)
-      } else {
-        Image(icon: .layers).font(Typography.icon(17))
-        Text("All computers").lineLimit(1)
+    WithPerceptionTracking {
+      let menu = app.computerMenu
+      HStack(spacing: 7) {
+        if let host = chosen {
+          HostIcon(host.info, size: 15, relativeTo: .subheadline)
+            .opacity(host.signal == .offline ? 0.45 : 1)
+          // A flexible frame alone would stretch to its maximum; fixed, the name keeps its own width
+          // and truncates only past it, so the capsule hugs a short name.
+          Text(verbatim: host.displayName).lineLimit(1).frame(maxWidth: 110, alignment: .leading)
+            .fixedSize(horizontal: true, vertical: false)
+          ConnectionMark(signal: host.signal, size: 8).padding(.horizontal, 3)
+        } else {
+          Image(icon: .layers).font(Typography.icon(17))
+          Text("All computers").lineLimit(1)
+        }
+        Image(icon: menu.open ? .chevronUp : .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
       }
-      Image(icon: menu.open ? .chevronUp : .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
-    }
-    .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
-    .foregroundStyle(Palette.ink)
-    .padding(.leading, 10)
-    .padding(.trailing, 12)
-    .frame(height: 38)
-    .contentShape(Capsule())
-    .kettuGlass(in: Capsule(), interactive: true)
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.rectChangedMeaningfully(from: menu.anchor, to: frame) {
-        menu.anchor = frame
+      .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
+      .foregroundStyle(Palette.ink)
+      .padding(.leading, 10)
+      .padding(.trailing, 12)
+      .frame(height: 38)
+      .contentShape(Capsule())
+      .kettuGlass(in: Capsule(), interactive: true)
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: { frame in
+        if GeometrySafety.rectChangedMeaningfully(from: menu.anchor, to: frame) {
+          menu.anchor = frame
+        }
       }
-    }
-    .gesture(press)
-    .kettuOnChange(of: pillGestureActive) { _, active in
-      if !active && touching {
+      .gesture(press)
+      .kettuOnChange(of: pillGestureActive) { _, active in
+        if !active && touching {
+          touching = false
+          sliding = false
+          app.computerMenu.cancelPillPress()
+        }
+      }
+      .onDisappear {
         touching = false
         sliding = false
-        app.computerMenu.cancelPillPress()
+        app.computerMenu.close()
       }
+      .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
+      .kettuSensoryFeedback(.selection, trigger: menu.pressed) { _, now in now != nil }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text("Computers"))
+      .accessibilityValue(chosen.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { toggle() }
     }
-    .onDisappear {
-      touching = false
-      sliding = false
-      app.computerMenu.close()
-    }
-    .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
-    .kettuSensoryFeedback(.selection, trigger: menu.pressed) { _, now in now != nil }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text("Computers"))
-    .accessibilityValue(chosen.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
-    .accessibilityAddTraits(.isButton)
-    .accessibilityAction { toggle() }
   }
 
   private var chosen: HostModel? { app.hostFilter.flatMap(app.host) }
@@ -234,7 +240,7 @@ struct ComputerScope: View {
 }
 
 struct HostFilterChips: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Namespace private var chips
   /// Non-observed storage for chip frames read only during scrub gestures, avoiding layout feedback loops.
   @State private var chipFrames = ChipFramesBox()
@@ -252,16 +258,18 @@ struct HostFilterChips: View {
   private var order: [String?] { [nil] + app.hosts.map(\.id) }
 
   var body: some View {
-    Group {
-      if app.hosts.count > Self.fitting {
-        ScrollView(.horizontal) { row }
-          .scrollIndicators(.hidden)
-          .kettuScrollClipDisabled()
-      } else {
-        row.simultaneousGesture(scrub)
+    WithPerceptionTracking {
+      Group {
+        if app.hosts.count > Self.fitting {
+          ScrollView(.horizontal) { row }
+            .scrollIndicators(.hidden)
+            .kettuScrollClipDisabled()
+        } else {
+          row.simultaneousGesture(scrub)
+        }
       }
+      .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
     }
-    .kettuSensoryFeedback(.selection, trigger: app.hostFilter)
   }
 
   private var row: some View {

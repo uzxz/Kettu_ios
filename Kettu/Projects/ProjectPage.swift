@@ -8,7 +8,7 @@ import SwiftUI
 struct ProjectPage: View {
   let host: HostModel
   let path: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var status: GitStatus?
   @State private var importing = false
@@ -29,16 +29,18 @@ struct ProjectPage: View {
   private var repo: Bool { status?.repo != nil }
 
   var body: some View {
-    Group {
-      if let project {
-        page(project)
-      } else {
-        KettuContentUnavailableView("This project is gone", image: .folderSearch)
+    WithPerceptionTracking {
+      Group {
+        if let project {
+          page(project)
+        } else {
+          KettuContentUnavailableView("This project is gone", image: .folderSearch)
+        }
       }
+      .heroPage(density: .compact, wideIcons: true)
+      .failureAlert($failure, title: "Couldn't remove the project")
+      .task(id: online) { await readStatus() }
     }
-    .heroPage(density: .compact, wideIcons: true)
-    .failureAlert($failure, title: "Couldn't remove the project")
-    .task(id: online) { await readStatus() }
   }
 
   private func page(_ project: Project) -> some View {

@@ -1,6 +1,5 @@
 import KettuHighlight
 import KettuKit
-import Observation
 import SwiftUI
 
 /// One file's change, compared on the device and colored on both sides, with the words a changed
@@ -78,7 +77,7 @@ nonisolated struct DiffDocument: Sendable {
 }
 
 /// The files of one change, the working tree's or a commit's, and their diffs as they are read.
-@Observable
+@Perceptible
 final class DiffSet {
   enum Diff {
     case loading
@@ -162,7 +161,7 @@ final class DiffSet {
 /// The Changes page's state: the branch and its pull request, the uncommitted files and the
 /// diffs read for them, and the fetch, pull or push under way. What it last read is kept, so the
 /// page shows it, and when it was read, while the host is away.
-@Observable
+@Perceptible
 final class ChangesModel {
   let host: HostModel
   let projectPath: String
@@ -190,7 +189,7 @@ final class ChangesModel {
     var readAt: Date
   }
 
-  @ObservationIgnored private static var saved: [String: Saved] = [:]
+  @PerceptionIgnored private static var saved: [String: Saved] = [:]
 
   /// Diffs read at once, for their counts; the rest are read when opened.
   static let eagerDiffs = 30

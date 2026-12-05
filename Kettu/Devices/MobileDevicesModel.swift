@@ -1,18 +1,17 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A host's mobile devices while the host is on the device: what the host can run, its devices
 /// and which session holds each, and the stream of the one on screen. It outlives the device
 /// view, so the channel's one stream of device events is read once.
-@Observable
+@Perceptible
 final class MobileDevicesModel {
   private struct Entry {
     weak var host: HostModel?
     let model: MobileDevicesModel
   }
 
-  @ObservationIgnored private static var models: [ObjectIdentifier: Entry] = [:]
+  @PerceptionIgnored private static var models: [ObjectIdentifier: Entry] = [:]
 
   /// The host's model, made the first time; it asks the host what it can run once connected.
   static func of(_ host: HostModel) -> MobileDevicesModel {
@@ -39,9 +38,9 @@ final class MobileDevicesModel {
   /// The stream on screen, at most one.
   private(set) var stream: DeviceStream?
 
-  @ObservationIgnored private var task: Task<Void, Never>?
-  @ObservationIgnored private var resuming = false
-  @ObservationIgnored private var loading = false
+  @PerceptionIgnored private var task: Task<Void, Never>?
+  @PerceptionIgnored private var resuming = false
+  @PerceptionIgnored private var loading = false
 
   private init(channel: any HostChannel, messages: AsyncStream<ChannelMessage>) {
     client = MobileDeviceClient(channel: channel)

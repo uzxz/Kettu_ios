@@ -1,10 +1,10 @@
 import Foundation
-import Observation
+import KettuKit
 
 /// Which parents on Home the user folded or unfolded, kept on this device alone by computer and
 /// parent. Without a choice a task is folded and a session opens while something under it runs or
 /// waits; a choice stays whatever happens under it.
-@Observable
+@Perceptible
 final class HomeFolds {
   private static let key = "homeFolds"
   /// Enough for every parent a person folds by hand; the oldest choices go first.
@@ -15,7 +15,7 @@ final class HomeFolds {
     didSet { index = Self.index(choices) }
   }
   /// Each parent's choice by its key, which Home asks for every node on every draw.
-  @ObservationIgnored private var index: [String: Bool] = [:]
+  @PerceptionIgnored private var index: [String: Bool] = [:]
 
   private struct Choice: Codable {
     var key: String

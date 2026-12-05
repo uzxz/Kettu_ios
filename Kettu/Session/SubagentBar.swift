@@ -27,40 +27,42 @@ struct SubagentBar: View {
   }
 
   var body: some View {
-    let connected = model.host.state.isConnected
-    NoComposerBar {
-      OnlineMark(agentId: session.agentId, size: 18, online: connected)
-    } message: {
-      VStack(alignment: .leading, spacing: 1) {
-        Group {
-          if let parentTitle {
-            Text(
-              "\(Text(verbatim: name).fontWeight(.medium).foregroundStyle(Palette.ink)) · sub-agent of \(parentTitle)")
+    WithPerceptionTracking {
+      let connected = model.host.state.isConnected
+      NoComposerBar {
+        OnlineMark(agentId: session.agentId, size: 18, online: connected)
+      } message: {
+        VStack(alignment: .leading, spacing: 1) {
+          Group {
+            if let parentTitle {
+              Text(
+                "\(Text(verbatim: name).fontWeight(.medium).foregroundStyle(Palette.ink)) · sub-agent of \(parentTitle)")
+            } else {
+              Text(verbatim: name).fontWeight(.medium).foregroundStyle(Palette.ink)
+            }
+          }
+          .lineLimit(1)
+          // Only run a periodic timeline while the sub-agent is actively running with a start time,
+          // using a stable anchor date so schedule identity does not churn on every render pass.
+          if session.status.isRunning, let startedAt = session.turnStartedAt {
+            TimelineView(.periodic(from: Date(timeIntervalSince1970: startedAt / 1000), by: 1)) { context in
+              statusText(at: context.date)
+            }
           } else {
-            Text(verbatim: name).fontWeight(.medium).foregroundStyle(Palette.ink)
+            statusText(at: .now)
           }
         }
-        .lineLimit(1)
-        // Only run a periodic timeline while the sub-agent is actively running with a start time,
-        // using a stable anchor date so schedule identity does not churn on every render pass.
-        if session.status.isRunning, let startedAt = session.turnStartedAt {
-          TimelineView(.periodic(from: Date(timeIntervalSince1970: startedAt / 1000), by: 1)) { context in
-            statusText(at: context.date)
+      } action: {
+        if session.status.isRunning && session.subagent?.canCancel != false {
+          Button(action: model.stop) {
+            Label("Stop", icon: .stop)
           }
-        } else {
-          statusText(at: .now)
+          .buttonStyle(.danger(.small, pill: true))
+          .contentShape(Capsule().inset(by: -5))
+          .disabled(!connected)
+        } else if let usage = session.usage, usage.size > 0 {
+          context(usage).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.secondary)
         }
-      }
-    } action: {
-      if session.status.isRunning && session.subagent?.canCancel != false {
-        Button(action: model.stop) {
-          Label("Stop", icon: .stop)
-        }
-        .buttonStyle(.danger(.small, pill: true))
-        .contentShape(Capsule().inset(by: -5))
-        .disabled(!connected)
-      } else if let usage = session.usage, usage.size > 0 {
-        context(usage).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.secondary)
       }
     }
   }

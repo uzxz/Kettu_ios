@@ -39,39 +39,41 @@ struct TaskTimeline: View {
   }
 
   var body: some View {
-    ScrollView {
-      if view.status == .running {
-        VStack(alignment: .leading, spacing: 10) {
-          TaskOrigin(view: view, host: model.host, openSession: actions.openSession)
-          if view.from == nil {
-            TaskRequirement(view: view)
-          }
-          ForEach(items) { item in
-            switch item {
-            case .round(let round):
-              TaskRoundCard(view: view, round: round, host: model.host, actions: actions)
-                .transition(.blurRise(reduceMotion: reduceMotion))
-              if round.state == .picking {
-                TaskPickingLine().transition(.blurRise(reduceMotion: reduceMotion))
+    WithPerceptionTracking {
+      ScrollView {
+        if view.status == .running {
+          VStack(alignment: .leading, spacing: 10) {
+            TaskOrigin(view: view, host: model.host, openSession: actions.openSession)
+            if view.from == nil {
+              TaskRequirement(view: view)
+            }
+            ForEach(items) { item in
+              switch item {
+              case .round(let round):
+                TaskRoundCard(view: view, round: round, host: model.host, actions: actions)
+                  .transition(.blurRise(reduceMotion: reduceMotion))
+                if round.state == .picking {
+                  TaskPickingLine().transition(.blurRise(reduceMotion: reduceMotion))
+                }
+              case .note(let note):
+                TaskNoteBubble(note: note).transition(.blurRise(reduceMotion: reduceMotion))
               }
-            case .note(let note):
-              TaskNoteBubble(note: note).transition(.blurRise(reduceMotion: reduceMotion))
             }
           }
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 2)
-        .padding(.bottom, 12)
-        .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: items.map(\.id))
-      } else {
-        TaskEndedSummary(view: view, model: model, actions: actions)
+          .padding(.horizontal, 16)
+          .padding(.top, 2)
           .padding(.bottom, 12)
+          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: items.map(\.id))
+        } else {
+          TaskEndedSummary(view: view, model: model, actions: actions)
+            .padding(.bottom, 12)
+        }
       }
+      .kettuContentMargins(.top, 2, for: .scrollContent)
+      .kettuDefaultScrollAnchor(view.status == .running ? .bottom : .top, for: .initialOffset)
+      .kettuDefaultScrollAnchor(.top, for: .alignment)
+      .scrollDismissesKeyboard(.interactively)
     }
-    .kettuContentMargins(.top, 2, for: .scrollContent)
-    .kettuDefaultScrollAnchor(view.status == .running ? .bottom : .top, for: .initialOffset)
-    .kettuDefaultScrollAnchor(.top, for: .alignment)
-    .scrollDismissesKeyboard(.interactively)
   }
 }
 
@@ -83,40 +85,42 @@ private struct TaskOrigin: View {
   let openSession: (String) -> Void
 
   var body: some View {
-    let from = view.from.flatMap { from in
-      host.summaries[from.sessionId].map { (from.sessionId, $0.title ?? String(localized: "New session")) }
-    }
-    let line = HStack(alignment: .center, spacing: 10) {
-      Image(icon: .message).font(Typography.icon(17)).foregroundStyle(Palette.iconInk)
-      VStack(alignment: .leading, spacing: 1) {
-        if let from {
-          Text("Started from \u{201C}\(from.1)\u{201D}").foregroundStyle(Palette.ink2).lineLimit(1)
-          Text(TaskWords.workflow(view, view.summary)).lineLimit(1)
-        } else {
-          Text("Started with \(TaskWords.workflow(view, view.summary))").foregroundStyle(Palette.ink2).lineLimit(1)
+    WithPerceptionTracking {
+      let from = view.from.flatMap { from in
+        host.summaries[from.sessionId].map { (from.sessionId, $0.title ?? String(localized: "New session")) }
+      }
+      let line = HStack(alignment: .center, spacing: 10) {
+        Image(icon: .message).font(Typography.icon(17)).foregroundStyle(Palette.iconInk)
+        VStack(alignment: .leading, spacing: 1) {
+          if let from {
+            Text("Started from \u{201C}\(from.1)\u{201D}").foregroundStyle(Palette.ink2).lineLimit(1)
+            Text(TaskWords.workflow(view, view.summary)).lineLimit(1)
+          } else {
+            Text("Started with \(TaskWords.workflow(view, view.summary))").foregroundStyle(Palette.ink2).lineLimit(1)
+          }
         }
+        Spacer(minLength: 8)
+        Text(TaskTime.clock(view.createdAt))
+          .font(.system(size: 12.5))
+          .monospacedDigit()
+          .frame(maxHeight: .infinity, alignment: .top)
       }
-      Spacer(minLength: 8)
-      Text(TaskTime.clock(view.createdAt))
-        .font(.system(size: 12.5))
-        .monospacedDigit()
-        .frame(maxHeight: .infinity, alignment: .top)
-    }
-    .font(.system(size: 13.5))
-    .foregroundStyle(Palette.ink3)
-    .fixedSize(horizontal: false, vertical: true)
-    .padding(.horizontal, 4)
-    .padding(.bottom, 2)
-    if let from {
-      Button {
-        openSession(from.0)
-      } label: {
-        line.contentShape(Rectangle())
+      .font(.system(size: 13.5))
+      .foregroundStyle(Palette.ink3)
+      .fixedSize(horizontal: false, vertical: true)
+      .padding(.horizontal, 4)
+      .padding(.bottom, 2)
+      if let from {
+        Button {
+          openSession(from.0)
+        } label: {
+          line.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Opens the conversation it started from"))
+      } else {
+        line
       }
-      .buttonStyle(.plain)
-      .accessibilityHint(Text("Opens the conversation it started from"))
-    } else {
-      line
     }
   }
 }
@@ -215,68 +219,70 @@ struct TaskRoundCard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button {
-        if let id = round.sessionId { actions.openSession(id) }
-      } label: {
-        head.contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(round.sessionId == nil)
-      Group {
-        if let reason = round.reason?.noteValue {
-          Text("Why: \u{201C}\(reason)\u{201D}")
-            .font(.system(size: 13.5))
-            .foregroundStyle(Palette.ink2)
-            .lineSpacing(2)
-            .lineLimit(4)
-            .padding(.top, 6)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        Button {
+          if let id = round.sessionId { actions.openSession(id) }
+        } label: {
+          head.contentShape(Rectangle())
         }
-        if reviewedBack == nil, let note = round.note?.noteValue {
-          Text(TaskText.inline(note))
-            .font(.system(size: 13.5))
-            .foregroundStyle(Palette.ink2)
-            .lineSpacing(2)
-            .lineLimit(3)
-            .padding(.top, 6)
-        }
-        WrapLayout(spacing: 6, lineSpacing: 6) {
-          state
-          if let document = round.document {
-            Button {
-              actions.openDocument(round.id)
-            } label: {
-              HStack(spacing: 5) {
-                Image(icon: .doc).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
-                Text("\(document.title) · Version \(document.version)").lineLimit(1)
-              }
-              .font(.system(size: 13))
+        .buttonStyle(.plain)
+        .disabled(round.sessionId == nil)
+        Group {
+          if let reason = round.reason?.noteValue {
+            Text("Why: \u{201C}\(reason)\u{201D}")
+              .font(.system(size: 13.5))
               .foregroundStyle(Palette.ink2)
-              .frame(height: 22)
-              .contentShape(Rectangle())
+              .lineSpacing(2)
+              .lineLimit(4)
+              .padding(.top, 6)
+          }
+          if reviewedBack == nil, let note = round.note?.noteValue {
+            Text(TaskText.inline(note))
+              .font(.system(size: 13.5))
+              .foregroundStyle(Palette.ink2)
+              .lineSpacing(2)
+              .lineLimit(3)
+              .padding(.top, 6)
+          }
+          WrapLayout(spacing: 6, lineSpacing: 6) {
+            state
+            if let document = round.document {
+              Button {
+                actions.openDocument(round.id)
+              } label: {
+                HStack(spacing: 5) {
+                  Image(icon: .doc).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
+                  Text("\(document.title) · Version \(document.version)").lineLimit(1)
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Palette.ink2)
+                .frame(height: 22)
+                .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
+          }
+          .padding(.top, 8)
+          if let back = reviewedBack {
+            Text("You: \u{201C}\(back.note ?? String(localized: "Sent back without a note"))\u{201D}")
+              .font(.system(size: 13.5))
+              .foregroundStyle(Palette.ink2)
+              .lineSpacing(2)
+              .lineLimit(4)
+              .padding(.leading, 10)
+              .overlay(alignment: .leading) { Rectangle().fill(Palette.limitWarn).frame(width: 2) }
+              .padding(.top, 8)
           }
         }
-        .padding(.top, 8)
-        if let back = reviewedBack {
-          Text("You: \u{201C}\(back.note ?? String(localized: "Sent back without a note"))\u{201D}")
-            .font(.system(size: 13.5))
-            .foregroundStyle(Palette.ink2)
-            .lineSpacing(2)
-            .lineLimit(4)
-            .padding(.leading, 10)
-            .overlay(alignment: .leading) { Rectangle().fill(Palette.limitWarn).frame(width: 2) }
-            .padding(.top, 8)
-        }
+        .padding(.leading, 32)
       }
-      .padding(.leading, 32)
+      .padding(.horizontal, 12)
+      .padding(.top, 11)
+      .padding(.bottom, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .hairlineCard(radius: 16)
     }
-    .padding(.horizontal, 12)
-    .padding(.top, 11)
-    .padding(.bottom, 12)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .hairlineCard(radius: 16)
   }
 
   private var head: some View {
@@ -349,25 +355,27 @@ private struct TaskEndedSummary: View {
   private var delivered: [TaskDeliveryEntry.Deliverable] { view.deliverables ?? [] }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if !delivered.isEmpty || view.branch != nil {
-        SectionTitle("Delivered").padding(.top, -16)
-        TaskDeliverableRows(deliverables: delivered, branch: view.branch, host: host) { artifactId, _ in
-          if let round = view.rounds.last(where: { $0.document?.artifactId == artifactId }) {
-            actions.openDocument(round.id)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        if !delivered.isEmpty || view.branch != nil {
+          SectionTitle("Delivered").padding(.top, -16)
+          TaskDeliverableRows(deliverables: delivered, branch: view.branch, host: host) { artifactId, _ in
+            if let round = view.rounds.last(where: { $0.document?.artifactId == artifactId }) {
+              actions.openDocument(round.id)
+            }
           }
+          .padding(.horizontal, 14)
+          .padding(.vertical, 2)
+          .hairlineCard(radius: 18)
+          .padding(.horizontal, 16)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 2)
-        .hairlineCard(radius: 18)
-        .padding(.horizontal, 16)
-      }
-      SectionTitle(text: Text("Steps"), count: view.workflow.steps.count) {
-        if let total { Text(total).fontWeight(.regular) }
-      }
-      .padding(.top, delivered.isEmpty && view.branch == nil ? -16 : 0)
-      ForEach(view.workflow.steps) { step in
-        stepRow(step)
+        SectionTitle(text: Text("Steps"), count: view.workflow.steps.count) {
+          if let total { Text(total).fontWeight(.regular) }
+        }
+        .padding(.top, delivered.isEmpty && view.branch == nil ? -16 : 0)
+        ForEach(view.workflow.steps) { step in
+          stepRow(step)
+        }
       }
     }
   }

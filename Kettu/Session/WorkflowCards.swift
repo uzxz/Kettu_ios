@@ -72,11 +72,13 @@ struct WorkflowSuggestionCard: View {
   let model: SessionModel
 
   var body: some View {
-    let cards = SuggestionCards.of(model.host, session: model.id)
-    if let id = SuggestionCards.cardId(of: tool) {
-      if let card = cards.card(id) { SuggestionCard(tool: tool, card: card, model: model, cards: cards) }
-    } else if let suggestion = SuggestedWorkflowCall(tool) {
-      LegacySuggestionCard(tool: tool, model: model, suggestion: suggestion)
+    WithPerceptionTracking {
+      let cards = SuggestionCards.of(model.host, session: model.id)
+      if let id = SuggestionCards.cardId(of: tool) {
+        if let card = cards.card(id) { SuggestionCard(tool: tool, card: card, model: model, cards: cards) }
+      } else if let suggestion = SuggestedWorkflowCall(tool) {
+        LegacySuggestionCard(tool: tool, model: model, suggestion: suggestion)
+      }
     }
   }
 }
@@ -87,17 +89,19 @@ private struct LegacySuggestionCard: View {
   let tool: ToolEntry
   let model: SessionModel
   let suggestion: SuggestedWorkflowCall
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   private var answers: WorkflowCardAnswers { .shared }
 
   var body: some View {
-    switch answers.answer(session: model.id, entry: tool.id) {
-    case .started(let taskId):
-      settled(Text("Started as a task"), icon: .checkCircle, suggestion, taskId: taskId)
-    case .declined, .later:
-      settled(Text("Doing it without a workflow"), icon: .xCircle, suggestion, taskId: nil)
-    case nil:
-      SuggestionPending(tool: tool, model: model, suggestion: suggestion)
+    WithPerceptionTracking {
+      switch answers.answer(session: model.id, entry: tool.id) {
+      case .started(let taskId):
+        settled(Text("Started as a task"), icon: .checkCircle, suggestion, taskId: taskId)
+      case .declined, .later:
+        settled(Text("Doing it without a workflow"), icon: .xCircle, suggestion, taskId: nil)
+      case nil:
+        SuggestionPending(tool: tool, model: model, suggestion: suggestion)
+      }
     }
   }
 
@@ -122,7 +126,7 @@ private struct SuggestionPending: View {
   let tool: ToolEntry
   let model: SessionModel
   let suggestion: SuggestedWorkflowCall
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var workflowId: String
   @State private var text: String
   @State private var pace: Pace
@@ -155,67 +159,71 @@ private struct SuggestionPending: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      Text("Suggested by \(model.agentName)  ·  Waiting for you")
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .padding(.leading, 2)
-      VStack(alignment: .leading, spacing: 0) {
-        VStack(alignment: .leading, spacing: 14) {
-          CardHeading(title: Text("Start a task with a Workflow?"), note: description)
-          workflowField
-          CardField(label: Text("Task"), note: Text("Written by \(model.agentName), editable")) {
-            TextField("Task", text: $text, axis: .vertical)
-              .threadFont(14.5, relativeTo: .subheadline)
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2...10)
-              .padding(.horizontal, 11)
-              .padding(.vertical, 9)
-              .background(Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-          }
-          CardField(label: Text("Pace")) {
-            PaceControl(pace: $pace)
-            if let reason = suggestion.paceReason {
-              Text(verbatim: reason).font(.footnote).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Suggested by \(model.agentName)  ·  Waiting for you")
+          .font(.footnote)
+          .foregroundStyle(.secondary)
+          .padding(.leading, 2)
+        VStack(alignment: .leading, spacing: 0) {
+          VStack(alignment: .leading, spacing: 14) {
+            CardHeading(title: Text("Start a task with a Workflow?"), note: description)
+            workflowField
+            CardField(label: Text("Task"), note: Text("Written by \(model.agentName), editable")) {
+              TextField("Task", text: $text, axis: .vertical)
+                .threadFont(14.5, relativeTo: .subheadline)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2...10)
+                .padding(.horizontal, 11)
+                .padding(.vertical, 9)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(
+                  RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
             }
-          }
-          if let workflow, let chosen { who(workflow, entry: chosen) }
-        }
-        .padding(12)
-        CardRule()
-        HStack(spacing: 7) {
-          Button(action: decline) {
-            AnswerLabel(title: Text("No, just do it"), icon: .redo, color: .secondary)
-          }
-          .buttonStyle(RequestButtonStyle(fill: true))
-          Button(action: start) {
-            if busy {
-              ProgressView().tint(Palette.onFill)
-            } else {
-              AnswerLabel(title: Text("Start"), icon: .play)
+            CardField(label: Text("Pace")) {
+              PaceControl(pace: $pace)
+              if let reason = suggestion.paceReason {
+                Text(verbatim: reason).font(.footnote).foregroundStyle(.secondary)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
             }
+            if let workflow, let chosen { who(workflow, entry: chosen) }
           }
-          .buttonStyle(RequestButtonStyle(primary: true, fill: true))
-          .disabled(workflow == nil || agentId == nil)
+          .padding(12)
+          CardRule()
+          HStack(spacing: 7) {
+            Button(action: decline) {
+              AnswerLabel(title: Text("No, just do it"), icon: .redo, color: .secondary)
+            }
+            .buttonStyle(RequestButtonStyle(fill: true))
+            Button(action: start) {
+              if busy {
+                ProgressView().tint(Palette.onFill)
+              } else {
+                AnswerLabel(title: Text("Start"), icon: .play)
+              }
+            }
+            .buttonStyle(RequestButtonStyle(primary: true, fill: true))
+            .disabled(workflow == nil || agentId == nil)
+          }
+          .disabled(busy || !connected)
+          .padding(10)
         }
-        .disabled(busy || !connected)
-        .padding(10)
+        .requestCard()
+        if let error {
+          Text(verbatim: error).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.leading, 2)
+        }
+        if model.status?.isRunning != true { WaitingLine() }
       }
-      .requestCard()
-      if let error {
-        Text(verbatim: error).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.leading, 2)
+      .task { await library.follow() }
+      .sheet(item: $picking) { choice in
+        WithPerceptionTracking {
+          if let workflow { pickSheet(choice, workflow: workflow) }
+        }
       }
-      if model.status?.isRunning != true { WaitingLine() }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Workflow suggestion")
     }
-    .task { await library.follow() }
-    .sheet(item: $picking) { choice in
-      if let workflow { pickSheet(choice, workflow: workflow) }
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Workflow suggestion")
   }
 
   /// "One session per step in a new worktree; Design and Plan wait for your review."
@@ -381,7 +389,7 @@ private struct SuggestionPending: View {
 struct WorkflowCreatedCard: View {
   let tool: ToolEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var approving = false
   @State private var notice: String?
   @State private var viewingFile = false
@@ -390,14 +398,16 @@ struct WorkflowCreatedCard: View {
   private var library: WorkflowLibrary { WorkflowLibrary.of(host) }
 
   var body: some View {
-    Group {
-      switch SavedWorkflow(tool) {
-      case .refused(let problems): refused(problems)
-      case .saved(let id, let name): saved(id: id, name: name)
-      case nil: EmptyView()
+    WithPerceptionTracking {
+      Group {
+        switch SavedWorkflow(tool) {
+        case .refused(let problems): refused(problems)
+        case .saved(let id, let name): saved(id: id, name: name)
+        case nil: EmptyView()
+        }
       }
+      .task { await library.follow() }
     }
-    .task { await library.follow() }
   }
 
   private func refused(_ problems: [String]) -> some View {

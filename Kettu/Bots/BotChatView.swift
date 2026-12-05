@@ -23,7 +23,7 @@ struct BotChatView: View {
   let host: HostModel
   let botId: String
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -136,96 +136,106 @@ struct BotChatView: View {
   }
 
   var body: some View {
-    Group {
-      if let bot {
-        if let sessionId = resolvedMainSessionId {
-          SessionScreen(
-            model: host.session(sessionId),
-            botHeader: BotChatHeaderContext(
-              bot: bot,
-              host: host,
-              channels: BotDisplay.activeChannels(for: bot, allChannels: host.botChannels),
-              activeBadgeCount: max(bot.activeCount, waitingWorkItems.count),
-              waitingCount: waitingWorkItems.count,
-              activeWorkRequest: activeWorkRequest,
-              onOpenInfo: { workbenchTab = .work },
-              onQuickDispatch: { quickDispatchOpen = true },
-              onOpenProjects: { projectsOpen = true },
-              onOpenActiveWork: { openActiveWork() },
-              onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
-              onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
-              onEditBot: { editorOpen = true }
-            ),
-            botApprovalDock: shouldShowApprovalDock ? AnyView(approvalDock) : nil
-          )
+    WithPerceptionTracking {
+      Group {
+        if let bot {
+          if let sessionId = resolvedMainSessionId {
+            SessionScreen(
+              model: host.session(sessionId),
+              botHeader: BotChatHeaderContext(
+                bot: bot,
+                host: host,
+                channels: BotDisplay.activeChannels(for: bot, allChannels: host.botChannels),
+                activeBadgeCount: max(bot.activeCount, waitingWorkItems.count),
+                waitingCount: waitingWorkItems.count,
+                activeWorkRequest: activeWorkRequest,
+                onOpenInfo: { workbenchTab = .work },
+                onQuickDispatch: { quickDispatchOpen = true },
+                onOpenProjects: { projectsOpen = true },
+                onOpenActiveWork: { openActiveWork() },
+                onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
+                onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
+                onEditBot: { editorOpen = true }
+              ),
+              botApprovalDock: shouldShowApprovalDock ? AnyView(approvalDock) : nil
+            )
+          } else {
+            emptyMainChat(bot)
+          }
         } else {
-          emptyMainChat(bot)
-        }
-      } else {
-        KettuContentUnavailableView(
-          "Bot not found",
-          image: .bot,
-          description: Text("This Bot was removed or its computer is not available.")
-        )
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Palette.app)
-      }
-    }
-    .sheet(item: $workbenchTab) { initialTab in
-      if let bot {
-        BotWorkbenchSheet(
-          host: host,
-          bot: bot,
-          initialTab: initialTab,
-          onDeleted: { dismiss() },
-          onResetMain: { updated in activeSessionId = updated.mainSessionId }
-        )
-      }
-    }
-    .sheet(isPresented: $quickDispatchOpen) {
-      if let bot {
-        BotQuickDispatchSheet(host: host, bot: bot) { request in
-          let place = request.projectName.isEmpty ? request.targetHostName : request.projectName
-          let message =
-            request.status == .queued
-            ? String(localized: "Queued for \(place)")
-            : String(localized: "Dispatched to \(place)")
-          app.toast = Toast(message: message) {}
+          KettuContentUnavailableView(
+            "Bot not found",
+            image: .bot,
+            description: Text("This Bot was removed or its computer is not available.")
+          )
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background(Palette.app)
         }
       }
-    }
-    .sheet(isPresented: $projectsOpen) {
-      if let bot {
-        BotProjectsSheet(host: host, bot: bot) { projectName in
-          insertProjectMention(projectName)
+      .sheet(item: $workbenchTab) { initialTab in
+        WithPerceptionTracking {
+          if let bot {
+            BotWorkbenchSheet(
+              host: host,
+              bot: bot,
+              initialTab: initialTab,
+              onDeleted: { dismiss() },
+              onResetMain: { updated in activeSessionId = updated.mainSessionId }
+            )
+          }
         }
       }
-    }
-    .sheet(isPresented: $editorOpen) {
-      if let bot {
-        BotEditorSheet(host: host, editingBot: bot)
+      .sheet(isPresented: $quickDispatchOpen) {
+        WithPerceptionTracking {
+          if let bot {
+            BotQuickDispatchSheet(host: host, bot: bot) { request in
+              let place = request.projectName.isEmpty ? request.targetHostName : request.projectName
+              let message =
+                request.status == .queued
+                ? String(localized: "Queued for \(place)")
+                : String(localized: "Dispatched to \(place)")
+              app.toast = Toast(message: message) {}
+            }
+          }
+        }
       }
-    }
-    .task(id: asks.key(askSources)) {
-      await asks.refresh(askSources)
-    }
-    .kettuOnChange(of: waitingWorkItems.map(\.id)) { old, new in
-      if new.contains(where: { !old.contains($0) }) || new.isEmpty {
-        messageInstead = false
+      .sheet(isPresented: $projectsOpen) {
+        WithPerceptionTracking {
+          if let bot {
+            BotProjectsSheet(host: host, bot: bot) { projectName in
+              insertProjectMention(projectName)
+            }
+          }
+        }
       }
-    }
-    .kettuOnChange(of: host.state.isConnected) { _, isConnected in
-      if !isConnected { firstModelMenuOpen = false }
-    }
-    .kettuOnChange(of: shouldShowApprovalDock) { _, shown in
-      if shown { firstModelMenuOpen = false }
-    }
-    .kettuOnChange(of: resolvedMainSessionId) { _, sessionId in
-      if sessionId != nil { firstModelMenuOpen = false }
-    }
-    .kettuOnChange(of: botId) {
-      pendingModel = nil
-      firstModelMenuOpen = false
+      .sheet(isPresented: $editorOpen) {
+        WithPerceptionTracking {
+          if let bot {
+            BotEditorSheet(host: host, editingBot: bot)
+          }
+        }
+      }
+      .task(id: asks.key(askSources)) {
+        await asks.refresh(askSources)
+      }
+      .kettuOnChange(of: waitingWorkItems.map(\.id)) { old, new in
+        if new.contains(where: { !old.contains($0) }) || new.isEmpty {
+          messageInstead = false
+        }
+      }
+      .kettuOnChange(of: host.state.isConnected) { _, isConnected in
+        if !isConnected { firstModelMenuOpen = false }
+      }
+      .kettuOnChange(of: shouldShowApprovalDock) { _, shown in
+        if shown { firstModelMenuOpen = false }
+      }
+      .kettuOnChange(of: resolvedMainSessionId) { _, sessionId in
+        if sessionId != nil { firstModelMenuOpen = false }
+      }
+      .kettuOnChange(of: botId) {
+        pendingModel = nil
+        firstModelMenuOpen = false
+      }
     }
   }
 
@@ -911,32 +921,34 @@ struct BotNavTitleView: View {
   let onTap: () -> Void
 
   var body: some View {
-    let sub = BotDisplay.headerSubtitle(for: bot, host: host, waitingCount: waitingCount)
-    Button(action: onTap) {
-      HStack(spacing: 9) {
-        BotAvatarView(
-          avatar: bot.avatar,
-          size: 32,
-          status: nil,
-          host: host,
-          botId: bot.id,
-          fallbackName: bot.name,
-          ground: Palette.app
-        )
-        VStack(alignment: .leading, spacing: 1) {
-          Text(verbatim: bot.name)
-            .font(Typography.scaled(15, .semibold, relativeTo: .headline))
-            .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-          Text(verbatim: sub.text)
-            .font(Typography.scaled(11.5, sub.attention ? .medium : .regular, relativeTo: .caption2))
-            .foregroundStyle(sub.attention ? Palette.att : Palette.ink3)
-            .lineLimit(1)
+    WithPerceptionTracking {
+      let sub = BotDisplay.headerSubtitle(for: bot, host: host, waitingCount: waitingCount)
+      Button(action: onTap) {
+        HStack(spacing: 9) {
+          BotAvatarView(
+            avatar: bot.avatar,
+            size: 32,
+            status: nil,
+            host: host,
+            botId: bot.id,
+            fallbackName: bot.name,
+            ground: Palette.app
+          )
+          VStack(alignment: .leading, spacing: 1) {
+            Text(verbatim: bot.name)
+              .font(Typography.scaled(15, .semibold, relativeTo: .headline))
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+            Text(verbatim: sub.text)
+              .font(Typography.scaled(11.5, sub.attention ? .medium : .regular, relativeTo: .caption2))
+              .foregroundStyle(sub.attention ? Palette.att : Palette.ink3)
+              .lineLimit(1)
+          }
         }
+        .contentShape(Rectangle())
       }
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
     }
-    .buttonStyle(.plain)
   }
 }
 
@@ -953,59 +965,61 @@ struct BotNavTrailingActions: View {
   let onArchiveDone: () -> Void
 
   var body: some View {
-    HStack(spacing: 12) {
-      Button(action: onOpenInfo) {
-        Image(icon: .panel)
-          .font(Typography.icon(18))
-          .overlay(alignment: .topTrailing) {
-            if activeBadgeCount > 0 {
-              Text(activeBadgeCount, format: .number)
-                .font(.system(size: 9.5, weight: .bold))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 4)
-                .frame(minWidth: 16, minHeight: 16)
-                .background(bot.needsYouCount > 0 ? Palette.dangerStrong : Palette.fox, in: Capsule())
-                .offset(x: 7, y: -7)
+    WithPerceptionTracking {
+      HStack(spacing: 12) {
+        Button(action: onOpenInfo) {
+          Image(icon: .panel)
+            .font(Typography.icon(18))
+            .overlay(alignment: .topTrailing) {
+              if activeBadgeCount > 0 {
+                Text(activeBadgeCount, format: .number)
+                  .font(.system(size: 9.5, weight: .bold))
+                  .monospacedDigit()
+                  .foregroundStyle(.white)
+                  .padding(.horizontal, 4)
+                  .frame(minWidth: 16, minHeight: 16)
+                  .background(bot.needsYouCount > 0 ? Palette.dangerStrong : Palette.fox, in: Capsule())
+                  .offset(x: 7, y: -7)
+              }
+            }
+        }
+        .accessibilityLabel(Text("Bot workbench"))
+
+        Menu {
+          if let onQuickDispatch {
+            Button(action: onQuickDispatch) {
+              Label("Quick dispatch", icon: .bolt)
+            }
+            .disabled(!host.state.isConnected)
+          }
+          Button(action: onOpenInfo) {
+            Label("Workbench", icon: .panel)
+          }
+          if let onOpenProjects {
+            Button(action: onOpenProjects) {
+              Label("Managed projects", icon: .folder)
             }
           }
-      }
-      .accessibilityLabel(Text("Bot workbench"))
-
-      Menu {
-        if let onQuickDispatch {
-          Button(action: onQuickDispatch) {
-            Label("Quick dispatch", icon: .bolt)
+          if let onEditBot {
+            Button(action: onEditBot) {
+              Label("Edit Bot", icon: .edit)
+            }
+            .disabled(!host.state.isConnected)
+          }
+          Divider()
+          Button(action: onTogglePause) {
+            Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
           }
           .disabled(!host.state.isConnected)
-        }
-        Button(action: onOpenInfo) {
-          Label("Workbench", icon: .panel)
-        }
-        if let onOpenProjects {
-          Button(action: onOpenProjects) {
-            Label("Managed projects", icon: .folder)
-          }
-        }
-        if let onEditBot {
-          Button(action: onEditBot) {
-            Label("Edit Bot", icon: .edit)
+          Button(action: onArchiveDone) {
+            Label("Archive completed work", icon: .archive)
           }
           .disabled(!host.state.isConnected)
+        } label: {
+          Image(icon: .more)
         }
-        Divider()
-        Button(action: onTogglePause) {
-          Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
-        }
-        .disabled(!host.state.isConnected)
-        Button(action: onArchiveDone) {
-          Label("Archive completed work", icon: .archive)
-        }
-        .disabled(!host.state.isConnected)
-      } label: {
-        Image(icon: .more)
+        .accessibilityLabel(Text("Bot options"))
       }
-      .accessibilityLabel(Text("Bot options"))
     }
   }
 }
@@ -1049,119 +1063,121 @@ struct BotWorkApprovalDock: View {
   }
 
   var body: some View {
-    if let item = current {
-      let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
-      let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
-      let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
-      let approve = answers.first { $0.role == .main }
-      let reject = answers.first { $0.role == .decline }
-      let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+    WithPerceptionTracking {
+      if let item = current {
+        let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
+        let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
+        let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
+        let approve = answers.first { $0.role == .main }
+        let reject = answers.first { $0.role == .decline }
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(spacing: 7) {
-          WaitDot(size: 7, still: false).frame(width: 14, height: 14)
-          Text(verbatim: headerLine(item))
-            .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
-            .foregroundStyle(Palette.att)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 10) {
+          HStack(spacing: 7) {
+            WaitDot(size: 7, still: false).frame(width: 14, height: 14)
+            Text(verbatim: headerLine(item))
+              .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
+              .foregroundStyle(Palette.att)
+              .lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .leading)
 
-          if item.sourceKind.isExternal {
-            BotSourceBadge(kind: item.sourceKind, label: item.sourceLabel, compact: true)
-          }
-          if items.count > 1 {
-            DockPager(index: currentIndex, count: items.count) { delta in
-              let next = (currentIndex + delta + items.count) % items.count
-              selectedId = items[next].id
+            if item.sourceKind.isExternal {
+              BotSourceBadge(kind: item.sourceKind, label: item.sourceLabel, compact: true)
+            }
+            if items.count > 1 {
+              DockPager(index: currentIndex, count: items.count) { delta in
+                let next = (currentIndex + delta + items.count) % items.count
+                selectedId = items[next].id
+              }
             }
           }
-        }
-        .padding(.horizontal, 4)
+          .padding(.horizontal, 4)
 
-        VStack(alignment: .leading, spacing: 4) {
-          if let ask {
-            ask.headline(computer: item.hostName, folder: item.summary?.projectPath, mono: 13)
-              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2)
-            if !item.title.isEmpty {
+          VStack(alignment: .leading, spacing: 4) {
+            if let ask {
+              ask.headline(computer: item.hostName, folder: item.summary?.projectPath, mono: 13)
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+              if !item.title.isEmpty {
+                Text(verbatim: item.title)
+                  .font(Typography.scaled(12, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink3)
+                  .lineLimit(1)
+              }
+            } else {
               Text(verbatim: item.title)
-                .font(Typography.scaled(12, relativeTo: .caption))
-                .foregroundStyle(Palette.ink3)
-                .lineLimit(1)
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
             }
-          } else {
-            Text(verbatim: item.title)
-              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2)
           }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+          .padding(.horizontal, 12)
+          .padding(.vertical, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
 
-        if let approve {
-          Button(action: approve.action) {
-            Label {
-              approve.title
-            } icon: {
-              Image(icon: approve.icon)
+          if let approve {
+            Button(action: approve.action) {
+              Label {
+                approve.title
+              } icon: {
+                Image(icon: approve.icon)
+              }
             }
-          }
-          .buttonStyle(.dock(.primary))
-          .disabled(item.targetHost?.state.isConnected != true)
-        } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
-          Button {
-            onOpenSession(targetHost, sessionId)
-          } label: {
-            Label("Review & approve", icon: .external)
-          }
-          .buttonStyle(.dock(.primary))
-        }
-
-        HStack(spacing: 8) {
-          if let reject {
-            Button(action: reject.action) {
-              Label("Decline", icon: .close)
-            }
-            .buttonStyle(.secondary(.regular, fill: true))
+            .buttonStyle(.dock(.primary))
             .disabled(item.targetHost?.state.isConnected != true)
-          }
-          if let targetHost = item.targetHost, let sessionId = item.sessionId {
+          } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
             Button {
               onOpenSession(targetHost, sessionId)
             } label: {
-              Label("Open session", icon: .external)
+              Label("Review & approve", icon: .external)
             }
-            .buttonStyle(.quiet(.regular, fill: true))
+            .buttonStyle(.dock(.primary))
           }
-        }
 
-        HStack(spacing: 8) {
-          Text("Approvals stay inside Kettu")
-            .font(Typography.scaled(11.5, relativeTo: .caption2))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
-          Spacer(minLength: 4)
-          Button(action: onReplyInstead) {
-            Text("Message Bot")
-              .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2))
-              .foregroundStyle(Palette.primaryInk)
+          HStack(spacing: 8) {
+            if let reject {
+              Button(action: reject.action) {
+                Label("Decline", icon: .close)
+              }
+              .buttonStyle(.secondary(.regular, fill: true))
+              .disabled(item.targetHost?.state.isConnected != true)
+            }
+            if let targetHost = item.targetHost, let sessionId = item.sessionId {
+              Button {
+                onOpenSession(targetHost, sessionId)
+              } label: {
+                Label("Open session", icon: .external)
+              }
+              .buttonStyle(.quiet(.regular, fill: true))
+            }
           }
-          .buttonStyle(.plain)
+
+          HStack(spacing: 8) {
+            Text("Approvals stay inside Kettu")
+              .font(Typography.scaled(11.5, relativeTo: .caption2))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
+            Spacer(minLength: 4)
+            Button(action: onReplyInstead) {
+              Text("Message Bot")
+                .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2))
+                .foregroundStyle(Palette.primaryInk)
+            }
+            .buttonStyle(.plain)
+          }
+          .padding(.horizontal, 4)
+          .padding(.top, 6)
+          .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
         }
-        .padding(.horizontal, 4)
-        .padding(.top, 6)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
+        .padding(.horizontal, 12)
+        .padding(.top, 14)
+        .padding(.bottom, 12)
+        .kettuGlass(in: shape, fallback: .tray)
+        .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       }
-      .padding(.horizontal, 12)
-      .padding(.top, 14)
-      .padding(.bottom, 12)
-      .kettuGlass(in: shape, fallback: .tray)
-      .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
     }
   }
 

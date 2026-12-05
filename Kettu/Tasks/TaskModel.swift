@@ -1,11 +1,10 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A task as its page shows it: the full view read from the host, kept current by `task.changed`
 /// and read again after a reconnect or a return to the foreground; its step sessions read into
 /// the host's lists, which leave them out.
-@Observable
+@Perceptible
 final class TaskPageModel {
   let host: HostModel
   let taskId: String

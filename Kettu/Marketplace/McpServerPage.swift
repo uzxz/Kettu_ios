@@ -21,17 +21,19 @@ struct McpServerRoute: View {
   }
 
   var body: some View {
-    Group {
-      if model.kept != nil {
-        McpServerPage(model: model, serverId: serverId)
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-          .formPage(Text("MCP server"), computer: host)
+    WithPerceptionTracking {
+      Group {
+        if model.kept != nil {
+          McpServerPage(model: model, serverId: serverId)
+        } else {
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            .formPage(Text("MCP server"), computer: host)
+        }
       }
-    }
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected else { return }
-      await model.open()
+      .task(id: host.state.isConnected) {
+        guard host.state.isConnected else { return }
+        await model.open()
+      }
     }
   }
 }
@@ -51,45 +53,49 @@ struct McpServerPage: View {
   @State private var removing = false
   @State private var openSession: SessionRef?
   @Environment(\.dismiss) private var dismiss
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var host: HostModel { model.host }
   private var library: McpLibrary { McpLibrary.of(host) }
   private var server: MarketServer? { model.keptServer(serverId) }
 
   var body: some View {
-    Group {
-      if let server {
-        page(server)
-      } else {
-        KettuContentUnavailableView("This server is no longer in Kettu.", image: .mcp)
-      }
-    }
-    .formPage(Text("MCP server"), computer: host)
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
-    }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 24)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
-      }
-    }
-    .animation(.kettuSnappy, value: model.toast)
-    .task(id: serverId) {
-      // Its tools and what each agent carries change as sessions list them; read them while shown.
-      while !Task.isCancelled {
-        if let read = try? await host.client.mcpInsight(serverId: serverId) {
-          insight = read.first { $0.serverId == serverId }
+    WithPerceptionTracking {
+      Group {
+        if let server {
+          page(server)
+        } else {
+          KettuContentUnavailableView("This server is no longer in Kettu.", image: .mcp)
         }
-        try? await Task.sleep(for: .seconds(5))
       }
+      .formPage(Text("MCP server"), computer: host)
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+      .kettuNavigationDestination(item: $openSession) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
+        }
+      }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
+      }
+      .animation(.kettuSnappy, value: model.toast)
+      .task(id: serverId) {
+        // Its tools and what each agent carries change as sessions list them; read them while shown.
+        while !Task.isCancelled {
+          if let read = try? await host.client.mcpInsight(serverId: serverId) {
+            insight = read.first { $0.serverId == serverId }
+          }
+          try? await Task.sleep(for: .seconds(5))
+        }
+      }
+      // The page a push covers stops its own tasks, so this one follows the checks while shown.
+      .task(id: host.id) { await library.follow() }
     }
-    // The page a push covers stops its own tasks, so this one follows the checks while shown.
-    .task(id: host.id) { await library.follow() }
   }
 
   /// Tools with its count, and a raised amber dot while changes are held back.
@@ -243,25 +249,27 @@ private struct McpServerHead: View {
   let tools: Int?
 
   var body: some View {
-    HStack(spacing: 14) {
-      McpTiles.kept(server, model: model, size: .large)
-      VStack(alignment: .leading, spacing: 3) {
-        Text(verbatim: MarketText.title(server.title)).font(Typography.scaled(19, .semibold, relativeTo: .title3))
-          .foregroundStyle(Palette.ink).lineLimit(2)
-        ViewThatFits(in: .horizontal) {
-          McpFacts(facts(withState: true)).fixedSize()
-          VStack(alignment: .leading, spacing: 2) {
-            McpStateLabel(check: check, spec: server.spec)
-            McpFacts(facts(withState: false))
+    WithPerceptionTracking {
+      HStack(spacing: 14) {
+        McpTiles.kept(server, model: model, size: .large)
+        VStack(alignment: .leading, spacing: 3) {
+          Text(verbatim: MarketText.title(server.title)).font(Typography.scaled(19, .semibold, relativeTo: .title3))
+            .foregroundStyle(Palette.ink).lineLimit(2)
+          ViewThatFits(in: .horizontal) {
+            McpFacts(facts(withState: true)).fixedSize()
+            VStack(alignment: .leading, spacing: 2) {
+              McpStateLabel(check: check, spec: server.spec)
+              McpFacts(facts(withState: false))
+            }
+            .font(Typography.scaled(13, relativeTo: .footnote))
           }
           .font(Typography.scaled(13, relativeTo: .footnote))
         }
-        .font(Typography.scaled(13, relativeTo: .footnote))
+        .frame(maxWidth: .infinity, alignment: .leading)
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+      .task { if let url = model.siteURL(.kept(server)) { await SiteIcons.shared.load([url]) } }
     }
-    .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-    .task { if let url = model.siteURL(.kept(server)) { await SiteIcons.shared.load([url]) } }
   }
 
   private func facts(withState: Bool) -> [AnyView] {
@@ -320,12 +328,14 @@ struct McpOverviewTab: View {
   private var library: McpLibrary { McpLibrary.of(host) }
 
   var body: some View {
-    status
-    if !server.spec.isRemote {
-      McpRunningGroup(model: model, server: server, open: open)
+    WithPerceptionTracking {
+      status
+      if !server.spec.isRemote {
+        McpRunningGroup(model: model, server: server, open: open)
+      }
+      whoGets
+      about
     }
-    whoGets
-    about
   }
 
   // MARK: Status
@@ -497,28 +507,30 @@ private struct McpRunningGroup: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    let running = (instances ?? []).filter(\.running)
-    Section {
-      if running.isEmpty {
-        if instances != nil {
-          Text("Not running. It starts when a session first calls one of its tools.")
-            .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
-        } else {
-          FormLoadingRow()
+    WithPerceptionTracking {
+      let running = (instances ?? []).filter(\.running)
+      Section {
+        if running.isEmpty {
+          if instances != nil {
+            Text("Not running. It starts when a session first calls one of its tools.")
+              .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
+          } else {
+            FormLoadingRow()
+          }
+        }
+        ForEach(running) { instance in row(instance) }
+      } header: {
+        HStack {
+          CountedHeader(title: Text("Running"), count: running.count)
+          Spacer(minLength: 8)
+          Text(McpRunWords.title(server.runMode)).fontWeight(.regular).foregroundStyle(Palette.faint)
         }
       }
-      ForEach(running) { instance in row(instance) }
-    } header: {
-      HStack {
-        CountedHeader(title: Text("Running"), count: running.count)
-        Spacer(minLength: 8)
-        Text(McpRunWords.title(server.runMode)).fontWeight(.regular).foregroundStyle(Palette.faint)
-      }
-    }
-    .task(id: server.id) {
-      while !Task.isCancelled {
-        await read()
-        try? await Task.sleep(for: .seconds(5))
+      .task(id: server.id) {
+        while !Task.isCancelled {
+          await read()
+          try? await Task.sleep(for: .seconds(5))
+        }
       }
     }
   }
@@ -574,42 +586,44 @@ private struct McpProjectsPage: View {
   private var server: MarketServer? { model.keptServer(serverId) }
 
   var body: some View {
-    let mode = server?.projects?.mode ?? "all"
-    let paths = server?.projects?.paths ?? []
-    Form {
-      Section {
-        ChoiceRow(title: Text("All projects"), on: mode == "all") { save(nil) }
-        ChoiceRow(title: Text("Only these"), on: mode == "only") { save(McpProjects(mode: "only", paths: paths)) }
-        ChoiceRow(title: Text("All but these"), on: mode == "except") {
-          save(McpProjects(mode: "except", paths: paths))
-        }
-      }
-      if mode != "all" {
+    WithPerceptionTracking {
+      let mode = server?.projects?.mode ?? "all"
+      let paths = server?.projects?.paths ?? []
+      Form {
         Section {
-          if host.projects.isEmpty {
-            Text("No projects on this computer yet.").foregroundStyle(Palette.ink3)
+          ChoiceRow(title: Text("All projects"), on: mode == "all") { save(nil) }
+          ChoiceRow(title: Text("Only these"), on: mode == "only") { save(McpProjects(mode: "only", paths: paths)) }
+          ChoiceRow(title: Text("All but these"), on: mode == "except") {
+            save(McpProjects(mode: "except", paths: paths))
           }
-          ForEach(host.projects) { project in
-            Toggle(
-              isOn: Binding(
-                get: { paths.contains(project.path) },
-                set: { on in
-                  let next = on ? paths + [project.path] : paths.filter { $0 != project.path }
-                  save(McpProjects(mode: mode, paths: next))
-                })
-            ) {
-              VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: project.name)
-                McpPath(path: project.path).foregroundStyle(Palette.ink3)
+        }
+        if mode != "all" {
+          Section {
+            if host.projects.isEmpty {
+              Text("No projects on this computer yet.").foregroundStyle(Palette.ink3)
+            }
+            ForEach(host.projects) { project in
+              Toggle(
+                isOn: Binding(
+                  get: { paths.contains(project.path) },
+                  set: { on in
+                    let next = on ? paths + [project.path] : paths.filter { $0 != project.path }
+                    save(McpProjects(mode: mode, paths: next))
+                  })
+              ) {
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(verbatim: project.name)
+                  McpPath(path: project.path).foregroundStyle(Palette.ink3)
+                }
               }
             }
+          } header: {
+            Text(mode == "only" ? "Only these" : "All but these")
           }
-        } header: {
-          Text(mode == "only" ? "Only these" : "All but these")
         }
       }
+      .formPage(Text("Projects"), computer: host)
     }
-    .formPage(Text("Projects"), computer: host)
   }
 
   private func save(_ projects: McpProjects?) {

@@ -27,27 +27,29 @@ struct TaskNodeRow: View {
   }
 
   var body: some View {
-    HomeTaskRow(host: host, task: task) {
-      Row(
-        title: Text(verbatim: task.title),
-        // Whether there is a time does not change with the clock, only what it says.
-        clock: time(at: .now) == nil
-          ? nil : RowClock(every: task.status == .running && live ? 1 : 30) { time(at: $0) ?? Text(verbatim: "") },
-        unread: task.unread, pinned: task.pinnedAt != nil
-      ) {
-        TaskMark(task: task)
-          .overlay(alignment: .topTrailing) {
-            if node.needsYou && !(open && childAsks) { AskDot(ground: Palette.app).offset(x: 3, y: -3) }
-          }
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(Text("Step \(task.at ?? 0) of \(task.steps.count)"))
-      } extra: {
-        facts
+    WithPerceptionTracking {
+      HomeTaskRow(host: host, task: task) {
+        Row(
+          title: Text(verbatim: task.title),
+          // Whether there is a time does not change with the clock, only what it says.
+          clock: time(at: .now) == nil
+            ? nil : RowClock(every: task.status == .running && live ? 1 : 30) { time(at: $0) ?? Text(verbatim: "") },
+          unread: task.unread, pinned: task.pinnedAt != nil
+        ) {
+          TaskMark(task: task)
+            .overlay(alignment: .topTrailing) {
+              if node.needsYou && !(open && childAsks) { AskDot(ground: Palette.app).offset(x: 3, y: -3) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("Step \(task.at ?? 0) of \(task.steps.count)"))
+        } extra: {
+          facts
+        }
       }
+      .foldChevron(open: parent ? open : nil, toggle: toggle)
+      .treeStub(parent && open)
+      .opacity(host.isOffline ? 0.45 : 1)
     }
-    .foldChevron(open: parent ? open : nil, toggle: toggle)
-    .treeStub(parent && open)
-    .opacity(host.isOffline ? 0.45 : 1)
   }
 
   // MARK: Title line
@@ -127,52 +129,54 @@ struct HomeTaskRow<Label: View>: View {
   /// The row holds buttons of its own, so it is tapped as a whole instead of being one button.
   var holdsButtons = false
   @ViewBuilder let label: () -> Label
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var deleting = false
 
   private var ended: Bool { task.status != .running }
 
   var body: some View {
-    Group {
-      if holdsButtons {
-        label()
-          .onTapGesture(perform: open)
-          .accessibilityAction(named: "Open the task", open)
-      } else {
-        Button(action: open, label: label)
-          .buttonStyle(RowPressStyle())
-          .accessibilityElement(children: .combine)
-      }
-    }
-    .contextMenu { menu }
-    .alert(Text("Delete “\(task.title)”?"), isPresented: $deleting) {
-      Button("Delete", role: .destructive) { update { try await host.client.deleteTask(task.id) } }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("The task and its steps' sessions can't be restored. Archive keeps them.")
-    }
-    .swipeActions(edge: .trailing) {
-      if swipes && ended {
-        // Not the destructive role, which takes the row away before the user has confirmed.
-        SwipeButton(title: Text("Delete"), icon: .trash, color: Palette.dangerStrong) { deleting = true }
-        SwipeButton(title: Text("Archive"), icon: .archive, color: Palette.violet) {
-          update { _ = try await host.client.updateTask(task.id, archived: true) }
+    WithPerceptionTracking {
+      Group {
+        if holdsButtons {
+          label()
+            .onTapGesture(perform: open)
+            .accessibilityAction(named: "Open the task", open)
+        } else {
+          Button(action: open, label: label)
+            .buttonStyle(RowPressStyle())
+            .accessibilityElement(children: .combine)
         }
       }
-    }
-    .swipeActions(edge: .leading) {
-      if swipes {
-        let pinned = task.pinnedAt != nil
-        SwipeButton(
-          title: pinned ? Text("Unpin") : Text("Pin"), icon: pinned ? .unpin : .pin, color: Palette.usageOrange
-        ) {
-          update { _ = try await host.client.updateTask(task.id, pinned: !pinned) }
+      .contextMenu { menu }
+      .alert(Text("Delete “\(task.title)”?"), isPresented: $deleting) {
+        Button("Delete", role: .destructive) { update { try await host.client.deleteTask(task.id) } }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("The task and its steps' sessions can't be restored. Archive keeps them.")
+      }
+      .swipeActions(edge: .trailing) {
+        if swipes && ended {
+          // Not the destructive role, which takes the row away before the user has confirmed.
+          SwipeButton(title: Text("Delete"), icon: .trash, color: Palette.dangerStrong) { deleting = true }
+          SwipeButton(title: Text("Archive"), icon: .archive, color: Palette.violet) {
+            update { _ = try await host.client.updateTask(task.id, archived: true) }
+          }
         }
-        SwipeButton(
-          title: task.unread ? Text("Mark as read") : Text("Mark as unread"), icon: task.unread ? .circle : .inbox,
-          color: Palette.control
-        ) {
-          update { _ = try await host.client.updateTask(task.id, unread: !task.unread) }
+      }
+      .swipeActions(edge: .leading) {
+        if swipes {
+          let pinned = task.pinnedAt != nil
+          SwipeButton(
+            title: pinned ? Text("Unpin") : Text("Pin"), icon: pinned ? .unpin : .pin, color: Palette.usageOrange
+          ) {
+            update { _ = try await host.client.updateTask(task.id, pinned: !pinned) }
+          }
+          SwipeButton(
+            title: task.unread ? Text("Mark as read") : Text("Mark as unread"), icon: task.unread ? .circle : .inbox,
+            color: Palette.control
+          ) {
+            update { _ = try await host.client.updateTask(task.id, unread: !task.unread) }
+          }
         }
       }
     }

@@ -12,36 +12,38 @@ struct MemoryProposalCard: View {
   @State private var open = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 7) {
-        RequestHeading(
-          agentId: model.agentId ?? "",
-          text: Text("\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(action)"))
-        RequestSubject(icon: .brain, text: entry.draft?.title ?? entry.title)
-        if let body = entry.draft?.body, !body.isEmpty { text(body) }
-        RequestNote(text: Text("Global memory · used in every project on \(model.host.displayName)"))
-      }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        AnswerButtons(
-          answers: [
-            .init(id: "skip", title: entry.action.deny, look: .deny),
-            .init(id: "remember", title: entry.action.allow, look: .allow),
-          ]
-        ) { item in
-          answered += 1
-          model.answerMemory(entry.id, remember: item.id == "remember")
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 7) {
+          RequestHeading(
+            agentId: model.agentId ?? "",
+            text: Text("\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(action)"))
+          RequestSubject(icon: .brain, text: entry.draft?.title ?? entry.title)
+          if let body = entry.draft?.body, !body.isEmpty { text(body) }
+          RequestNote(text: Text("Global memory · used in every project on \(model.host.displayName)"))
         }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          AnswerButtons(
+            answers: [
+              .init(id: "skip", title: entry.action.deny, look: .deny),
+              .init(id: "remember", title: entry.action.allow, look: .allow),
+            ]
+          ) { item in
+            answered += 1
+            model.answerMemory(entry.id, remember: item.id == "remember")
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
+        }
       }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Memory request")
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Memory request")
   }
 
   private var action: Text {
@@ -84,9 +86,11 @@ struct MemoryProposalLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(
-      accepted ? .ok : .no, accepted ? entry.action.accepted : entry.action.declined,
-      subject: entry.draft?.title ?? entry.title, device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        accepted ? .ok : .no, accepted ? entry.action.accepted : entry.action.declined,
+        subject: entry.draft?.title ?? entry.title, device: model.otherDevice(entry.device))
+    }
   }
 
   private var accepted: Bool { entry.status == .accepted }
@@ -101,26 +105,28 @@ struct MemoryStepLine: View {
   @State private var undoing = false
 
   var body: some View {
-    HStack(spacing: WorkMetrics.gap) {
-      ToolTile(icon: .brain)
-      Text(entry.action.verb)
-        .threadFont(14, .medium, relativeTo: .subheadline)
-        .foregroundStyle(Palette.ink)
-        .layoutPriority(1)
-      title
-      Spacer(minLength: 4)
-      if entry.status == .written, entry.undo != nil {
-        LineButton(title: Text("Undo"), icon: .undo, busy: undoing) {
-          undoing = true
-          Task {
-            await model.undoMemory(entry.id)
-            undoing = false
+    WithPerceptionTracking {
+      HStack(spacing: WorkMetrics.gap) {
+        ToolTile(icon: .brain)
+        Text(entry.action.verb)
+          .threadFont(14, .medium, relativeTo: .subheadline)
+          .foregroundStyle(Palette.ink)
+          .layoutPriority(1)
+        title
+        Spacer(minLength: 4)
+        if entry.status == .written, entry.undo != nil {
+          LineButton(title: Text("Undo"), icon: .undo, busy: undoing) {
+            undoing = true
+            Task {
+              await model.undoMemory(entry.id)
+              undoing = false
+            }
           }
+          .disabled(!model.host.state.isConnected)
+          .accessibilityLabel(Text("Undo “\(entry.title)”"))
+        } else if entry.status == .undone {
+          Text("Undone").threadFont(12, .medium, relativeTo: .caption).foregroundStyle(.tertiary).fixedSize()
         }
-        .disabled(!model.host.state.isConnected)
-        .accessibilityLabel(Text("Undo “\(entry.title)”"))
-      } else if entry.status == .undone {
-        Text("Undone").threadFont(12, .medium, relativeTo: .caption).foregroundStyle(.tertiary).fixedSize()
       }
     }
   }

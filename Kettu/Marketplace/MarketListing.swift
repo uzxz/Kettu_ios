@@ -276,26 +276,28 @@ struct MarketChooseAgents: View {
   let set: (MarketAgents) -> Void
 
   var body: some View {
-    let chosen = Set(agents.ids(in: model, skills: skills))
-    Section {
-      ForEach(model.agents, id: \.id) { agent in
-        let takes = !skills || MarketplaceModel.takesSkills(agent.id)
-        MarketAgentTick(
-          agent: agent, on: chosen.contains(agent.id),
-          note: takes
-            ? (AgentMark.harness(agent.id) == "opencode" ? Text("Takes it from its next start") : nil)
-            : Text("Takes no Skills folder yet"),
-          enabled: takes
-        ) {
-          set(agents.setting(agent.id, !chosen.contains(agent.id), in: model, skills: skills))
+    WithPerceptionTracking {
+      let chosen = Set(agents.ids(in: model, skills: skills))
+      Section {
+        ForEach(model.agents, id: \.id) { agent in
+          let takes = !skills || MarketplaceModel.takesSkills(agent.id)
+          MarketAgentTick(
+            agent: agent, on: chosen.contains(agent.id),
+            note: takes
+              ? (AgentMark.harness(agent.id) == "opencode" ? Text("Takes it from its next start") : nil)
+              : Text("Takes no Skills folder yet"),
+            enabled: takes
+          ) {
+            set(agents.setting(agent.id, !chosen.contains(agent.id), in: model, skills: skills))
+          }
         }
+      } header: {
+        MarketCountHeader(
+          title: Text("Choose agents"),
+          trailing: AnyView(
+            MarketOfCount(
+              count: chosen.count, total: model.agents.count { !skills || MarketplaceModel.takesSkills($0.id) })))
       }
-    } header: {
-      MarketCountHeader(
-        title: Text("Choose agents"),
-        trailing: AnyView(
-          MarketOfCount(
-            count: chosen.count, total: model.agents.count { !skills || MarketplaceModel.takesSkills($0.id) })))
     }
   }
 }
@@ -308,39 +310,41 @@ struct MarketRunsAndNeeds: View {
 
   // The kit's two-line rows (`.frow` with `small`) are 3 points taller than the system's lines.
   var body: some View {
-    Section {
-      if spec.isRemote {
-        TwoLineLabel(
-          title: Text("Runs nothing on \(host.displayName)"),
-          note: Text("Connects to \(URL(string: spec.runs)?.host() ?? spec.runs)"), icon: .cloud
-        )
-        .padding(.vertical, 3)
-      } else {
-        TwoLineLabel(
-          title: Text("Runs on \(host.displayName)"),
-          note: Text(verbatim: spec.runs).font(Typography.mono(12.5, relativeTo: .footnote)), icon: .terminal
-        )
-        .padding(.vertical, 3)
+    WithPerceptionTracking {
+      Section {
+        if spec.isRemote {
+          TwoLineLabel(
+            title: Text("Runs nothing on \(host.displayName)"),
+            note: Text("Connects to \(URL(string: spec.runs)?.host() ?? spec.runs)"), icon: .cloud
+          )
+          .padding(.vertical, 3)
+        } else {
+          TwoLineLabel(
+            title: Text("Runs on \(host.displayName)"),
+            note: Text(verbatim: spec.runs).font(Typography.mono(12.5, relativeTo: .footnote)), icon: .terminal
+          )
+          .padding(.vertical, 3)
+        }
+        if let flow = spec.oauthFlow {
+          TwoLineLabel(
+            title: flow == "device"
+              ? Text("Connects with a code at \(title)") : Text("Signs in with a browser on \(host.displayName)"),
+            note: Text("Kettu keeps the sign-in; no agent sees the token"), icon: .key
+          )
+          .padding(.vertical, 3)
+        }
+        ForEach(spec.inputs, id: \.name) { input in
+          TwoLineLabel(
+            title: Text("Needs \(Text(verbatim: input.name).font(Typography.mono(15, relativeTo: .callout)))"),
+            note: input.description.map { Text(verbatim: $0) }
+              ?? (input.secret ? Text("Kept in \(host.displayName)'s keychain") : nil),
+            icon: .key
+          )
+          .padding(.vertical, 3)
+        }
+      } header: {
+        Text("Runs and needs")
       }
-      if let flow = spec.oauthFlow {
-        TwoLineLabel(
-          title: flow == "device"
-            ? Text("Connects with a code at \(title)") : Text("Signs in with a browser on \(host.displayName)"),
-          note: Text("Kettu keeps the sign-in; no agent sees the token"), icon: .key
-        )
-        .padding(.vertical, 3)
-      }
-      ForEach(spec.inputs, id: \.name) { input in
-        TwoLineLabel(
-          title: Text("Needs \(Text(verbatim: input.name).font(Typography.mono(15, relativeTo: .callout)))"),
-          note: input.description.map { Text(verbatim: $0) }
-            ?? (input.secret ? Text("Kept in \(host.displayName)'s keychain") : nil),
-          icon: .key
-        )
-        .padding(.vertical, 3)
-      }
-    } header: {
-      Text("Runs and needs")
     }
   }
 }

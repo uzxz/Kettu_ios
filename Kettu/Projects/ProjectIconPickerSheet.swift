@@ -59,64 +59,66 @@ struct ProjectIconPickerSheet: View {
   private static let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 6)
 
   var body: some View {
-    VStack(spacing: 0) {
-      header
-      Segmented(selection: $tab, options: PickerTab.allCases, large: true) { tab in
-        Text(tab.title)
-      }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 12)
-      .kettuOnChange(of: tab) { emojiError = nil }
-
-      Group {
-        switch tab {
-        case .icons: iconsPane
-        case .emoji: emojiPane
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-      if !online {
-        Banner(tone: .warn, icon: .wifiOff) {
-          Text("This computer is offline.")
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        header
+        Segmented(selection: $tab, options: PickerTab.allCases, large: true) { tab in
+          Text(tab.title)
         }
         .padding(.horizontal, 16)
-        .padding(.top, 8)
-      }
+        .padding(.bottom, 12)
+        .kettuOnChange(of: tab) { emojiError = nil }
 
-      if let saveError {
-        Banner(tone: .bad, icon: .alertCircle) {
-          Text(verbatim: saveError)
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-      }
-
-      SheetFooter(line: true) {
-        Button(action: reset) {
-          Label("Reset", icon: .undo)
-        }
-        .buttonStyle(.secondary(.large, fill: true))
-        .disabled(saving || draft == nil)
-
-        Button(action: save) {
-          if saving {
-            HStack(spacing: 8) {
-              DotMatrix(phase: .fetch, size: 14, tint: Palette.primaryInk)
-              Text("Saving…")
-            }
-          } else {
-            Text("Save")
+        Group {
+          switch tab {
+          case .icons: iconsPane
+          case .emoji: emojiPane
           }
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(!online || saving || !hasChanges)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+        if !online {
+          Banner(tone: .warn, icon: .wifiOff) {
+            Text("This computer is offline.")
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 8)
+        }
+
+        if let saveError {
+          Banner(tone: .bad, icon: .alertCircle) {
+            Text(verbatim: saveError)
+          }
+          .padding(.horizontal, 16)
+          .padding(.top, 8)
+        }
+
+        SheetFooter(line: true) {
+          Button(action: reset) {
+            Label("Reset", icon: .undo)
+          }
+          .buttonStyle(.secondary(.large, fill: true))
+          .disabled(saving || draft == nil)
+
+          Button(action: save) {
+            if saving {
+              HStack(spacing: 8) {
+                DotMatrix(phase: .fetch, size: 14, tint: Palette.primaryInk)
+                Text("Saving…")
+              }
+            } else {
+              Text("Save")
+            }
+          }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(!online || saving || !hasChanges)
+        }
       }
+      .kettuSheet()
+      .presentationDetents([.large])
+      .interactiveDismissDisabled(saving)
+      .kettuSensoryFeedback(.selection, trigger: selectionTick)
     }
-    .kettuSheet()
-    .presentationDetents([.large])
-    .interactiveDismissDisabled(saving)
-    .kettuSensoryFeedback(.selection, trigger: selectionTick)
   }
 
   // MARK: Header

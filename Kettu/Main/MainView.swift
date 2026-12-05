@@ -74,64 +74,68 @@ enum AppRoute: Hashable {
 /// The tabs on iPhone, each with its own stack; on iPad the sections and the session list in a
 /// sidebar beside the page, with New session as a sheet.
 struct MainView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
-    @Bindable var app = app
-    Group {
-      if sizeClass == .regular {
-        SplitMain().environment(\.inSplitLayout, true)
-      } else {
-        TabsMain()
+    WithPerceptionTracking {
+      @Perception.Bindable var app = app
+      Group {
+        if sizeClass == .regular {
+          SplitMain().environment(\.inSplitLayout, true)
+        } else {
+          TabsMain()
+        }
       }
-    }
-    .overlay(alignment: .bottom) {
-      if CrashReports.shared.notice && app.toast == nil
-        && (app.paths[app.regular ? .sessions : app.section]?.isEmpty ?? true)
-      {
-        CrashNotice()
-          .padding(.horizontal, 16)
-          .padding(.bottom, sizeClass == .regular ? 24 : 64)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+      .overlay(alignment: .bottom) {
+        if CrashReports.shared.notice && app.toast == nil
+          && (app.paths[app.regular ? .sessions : app.section]?.isEmpty ?? true)
+        {
+          CrashNotice()
+            .padding(.horizontal, 16)
+            .padding(.bottom, sizeClass == .regular ? 24 : 64)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
       }
-    }
-    .animation(.kettuSnappy, value: CrashReports.shared.notice)
-    .overlay(alignment: .bottom) {
-      if let toast = app.toast {
-        ToastView(toast: toast) { app.toast = nil }
-          .padding(.bottom, 96)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
+      .animation(.kettuSnappy, value: CrashReports.shared.notice)
+      .overlay(alignment: .bottom) {
+        if let toast = app.toast {
+          ToastView(toast: toast) { app.toast = nil }
+            .padding(.bottom, 96)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
       }
-    }
-    .animation(.kettuSnappy, value: app.toast?.id)
-    .allowsHitTesting(!app.computerMenu.blocksBackground)
-    .overlay { ComputerMenuLayer() }
-    .kettuOnChange(of: computerMenuDismissKey) { app.computerMenu.close() }
-    .sheet(item: $app.newSession) { target in
-      NewSessionView(target: target)
-    }
-    .pairingRequestSheet(app.pairingRequests)
-    .fullScreenCover(item: $app.pairing) { request in
-      PairingView(app: app, link: request.link) { app.pairing = nil }
-    }
-    .onOpenURL { app.handle($0, regular: sizeClass == .regular) }
-    .kettuOnChange(of: app.openedPairing?.id, initial: true) { showOpenedPairing() }
-    .kettuOnChange(of: app.lock.locked) { showOpenedPairing() }
-    .kettuOnChange(of: sizeClass, initial: true) {
-      let isRegular = sizeClass == .regular
-      if app.regular != isRegular { app.regular = isRegular }
-    }
-    .kettuOnChange(of: sharedKey, initial: true) { openShared() }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(
-        get: { app.hosts.contains { $0.actionError != nil } }, set: { _ in app.hosts.forEach { $0.actionError = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(app.hosts.compactMap(\.actionError).first ?? "")
+      .animation(.kettuSnappy, value: app.toast?.id)
+      .allowsHitTesting(!app.computerMenu.blocksBackground)
+      .overlay { ComputerMenuLayer() }
+      .kettuOnChange(of: computerMenuDismissKey) { app.computerMenu.close() }
+      .sheet(item: $app.newSession) { target in
+        NewSessionView(target: target)
+      }
+      .pairingRequestSheet(app.pairingRequests)
+      .fullScreenCover(item: $app.pairing) { request in
+        WithPerceptionTracking {
+          PairingView(app: app, link: request.link) { app.pairing = nil }
+        }
+      }
+      .onOpenURL { app.handle($0, regular: sizeClass == .regular) }
+      .kettuOnChange(of: app.openedPairing?.id, initial: true) { showOpenedPairing() }
+      .kettuOnChange(of: app.lock.locked) { showOpenedPairing() }
+      .kettuOnChange(of: sizeClass, initial: true) {
+        let isRegular = sizeClass == .regular
+        if app.regular != isRegular { app.regular = isRegular }
+      }
+      .kettuOnChange(of: sharedKey, initial: true) { openShared() }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(
+          get: { app.hosts.contains { $0.actionError != nil } }, set: { _ in app.hosts.forEach { $0.actionError = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(app.hosts.compactMap(\.actionError).first ?? "")
+      }
     }
   }
 }
@@ -198,37 +202,39 @@ extension MainView {
 
 /// The note after Kettu quit unexpectedly, once: Report a problem, or close it.
 private struct CrashNotice: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    HStack(spacing: 11) {
-      Tile(icon: .alert, tone: .warn, size: .small)
-      VStack(alignment: .leading, spacing: 1) {
-        Text("Kettu quit unexpectedly last time")
-          .font(.system(size: 15, weight: .medium))
-          .foregroundStyle(Palette.ink)
-          .lineLimit(1)
-        Button("Report a problem") { app.open(.phoneReport(crash: true)) }
-          .font(.system(size: 14.5, weight: .medium))
-          .foregroundStyle(Palette.primaryInk)
-          .buttonStyle(.plain)
+    WithPerceptionTracking {
+      HStack(spacing: 11) {
+        Tile(icon: .alert, tone: .warn, size: .small)
+        VStack(alignment: .leading, spacing: 1) {
+          Text("Kettu quit unexpectedly last time")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          Button("Report a problem") { app.open(.phoneReport(crash: true)) }
+            .font(.system(size: 14.5, weight: .medium))
+            .foregroundStyle(Palette.primaryInk)
+            .buttonStyle(.plain)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        Button {
+          CrashReports.shared.closeNotice()
+        } label: {
+          Image(icon: .close)
+            .font(.system(size: 16))
+            .foregroundStyle(Palette.ink3)
+            .frame(width: 28, height: 28)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      Button {
-        CrashReports.shared.closeNotice()
-      } label: {
-        Image(icon: .close)
-          .font(.system(size: 16))
-          .foregroundStyle(Palette.ink3)
-          .frame(width: 28, height: 28)
-          .contentShape(Circle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Close")
+      .padding(.horizontal, 12)
+      .padding(.vertical, 10)
+      .kettuGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), fallback: .tray)
     }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 10)
-    .kettuGlass(in: RoundedRectangle(cornerRadius: 20, style: .continuous), fallback: .tray)
   }
 }
 
@@ -240,38 +246,40 @@ private struct TabsMain: View {
     case newSession
   }
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var tab = Choice.section(.sessions)
   @State private var startingNewSession = false
 
   var body: some View {
-    Group {
-      if #available(iOS 18.0, *) {
-        ios18Tabs
-      } else {
-        legacyTabs
-      }
-    }
-    // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
-    .tint(Palette.ink)
-    .kettuTabBarMinimizeOnScrollDown()
-    .kettuOnChange(of: tab) { old, new in
-      switch new {
-      case .section(let section):
-        app.section = section
-        if startingNewSession {
-          startingNewSession = false
-          app.startNewSession()
+    WithPerceptionTracking {
+      Group {
+        if #available(iOS 18.0, *) {
+          ios18Tabs
+        } else {
+          legacyTabs
         }
-      case .newSession:
-        // Switching back inside the change itself left the section's stack with the tab bar over
-        // its pushed pages and without their top inset, so the tabs go back on the next turn and
-        // New session is pushed once they are there.
-        startingNewSession = true
-        DispatchQueue.main.async { tab = old }
       }
+      // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
+      .tint(Palette.ink)
+      .kettuTabBarMinimizeOnScrollDown()
+      .kettuOnChange(of: tab) { old, new in
+        switch new {
+        case .section(let section):
+          app.section = section
+          if startingNewSession {
+            startingNewSession = false
+            app.startNewSession()
+          }
+        case .newSession:
+          // Switching back inside the change itself left the section's stack with the tab bar over
+          // its pushed pages and without their top inset, so the tabs go back on the next turn and
+          // New session is pushed once they are there.
+          startingNewSession = true
+          DispatchQueue.main.async { tab = old }
+        }
+      }
+      .kettuOnChange(of: app.section, initial: true) { tab = .section(app.section) }
     }
-    .kettuOnChange(of: app.section, initial: true) { tab = .section(app.section) }
   }
 
   @available(iOS 18.0, *)
@@ -370,82 +378,86 @@ private struct TabsMain: View {
 struct SectionStack<Root: View>: View {
   let section: AppSection
   @ViewBuilder let root: () -> Root
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    NavigationStack(path: Binding(get: { app.paths[section] ?? NavigationPath() }, set: { app.paths[section] = $0 })) {
-      root().navigationDestination(for: AppRoute.self) { route in
-        RouteView(route: route).kettuToolbarVisibility(.hidden, for: .tabBar)
+    WithPerceptionTracking {
+      NavigationStack(path: Binding(get: { app.paths[section] ?? NavigationPath() }, set: { app.paths[section] = $0 })) {
+        root().navigationDestination(for: AppRoute.self) { route in
+          RouteView(route: route).kettuToolbarVisibility(.hidden, for: .tabBar)
+        }
       }
+      .tint(Palette.control)
     }
-    .tint(Palette.control)
   }
 }
 
 /// The page a route names.
 struct RouteView: View {
   let route: AppRoute
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    switch route {
-    case .session(let ref):
-      if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
-    case .sessionPanel(let ref, let panel):
-      if let host = app.host(ref.hostId) { SessionPanelPage(panel: panel, session: host.session(ref.sessionId)) }
-    case .task(let ref):
-      if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
-    case .bot(let ref):
-      if let host = app.host(ref.hostId) { BotChatView(host: host, botId: ref.botId) }
-    case .bots(let hostId):
-      BotsListView(hostId: hostId)
-    case .taskDocument(let ref, let roundId):
-      if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
-    case .search: SearchView()
-    case .overview: OverviewPage()
-    case .overviewDetail(let hostId, let parentId):
-      if let host = app.host(hostId) { OverviewDetail(host: host, parentId: parentId) }
-    case .newSession(let target): NewSessionView(target: target, pushed: true)
-    case .phoneReport(let crash): PhoneReportPage(crash: crash)
-    case .newSubSession(let parent):
-      if let host = app.host(parent.hostId) { NewSubSessionPage(host: host, parentId: parent.sessionId) }
-    case .hosts: HostsView()
-    case .addComputer: AddComputerPage()
-    case .host(let id):
-      // A host of another account opens too, to say so.
-      if let host = app.host(id) ?? app.otherAccountHosts.first(where: { $0.id == id }) { HostView(host: host) }
-    case .otherAccountHosts: OtherAccountHostsPage()
-    case .hostProjects(let id):
-      if let host = app.host(id) { HostProjectsPage(host: host) }
-    case .hostSessions(let id, let filter): SessionListView(hostId: id, filter: filter)
-    case .hostSettings(let id):
-      if let host = app.host(id) { HostSettingsPage(host: host) }
-    case .archivedSessions(let id):
-      if let host = app.host(id) { ArchivedSessionsView(host: host) }
-    case .manage(let id, let page):
-      if let host = app.host(id) { HostManagePage(host: host, page: page) }
-    case .hostNotifications(let id):
-      if let host = app.host(id) { HostNotificationsPage(host: host) }
-    case .hostLoad(let id):
-      if let host = app.host(id) { HostLoadPage(host: host) }
-    case .project(let hostId, let path):
-      if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
-    case .routines(let hostId): RoutinesView(hostId: hostId)
-    case .routine(let hostId, let routineId):
-      if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
-    case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
-    case .planLimits(let hostId, let card):
-      if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
-    case .marketplace(let hostId, let tab): MarketplaceView(hostId: hostId, tab: tab)
-    case .mcpServer(let hostId, let serverId):
-      if let host = app.host(hostId) { McpServerRoute(host: host, serverId: serverId) }
-    case .workflow(let hostId, let workflowId):
-      if let host = app.host(hostId) { WorkflowPage(host: host, workflowId: workflowId) }
-    case .artifact(let hostId, let id, let sheet):
-      if let host = app.host(hostId) { ArtifactViewer(host: host, id: id, opening: sheet) }
-    case .settings: YouView()
-    case .you(let page): page.view
-    case .language: LanguageView()
+    WithPerceptionTracking {
+      switch route {
+      case .session(let ref):
+        if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
+      case .sessionPanel(let ref, let panel):
+        if let host = app.host(ref.hostId) { SessionPanelPage(panel: panel, session: host.session(ref.sessionId)) }
+      case .task(let ref):
+        if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
+      case .bot(let ref):
+        if let host = app.host(ref.hostId) { BotChatView(host: host, botId: ref.botId) }
+      case .bots(let hostId):
+        BotsListView(hostId: hostId)
+      case .taskDocument(let ref, let roundId):
+        if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
+      case .search: SearchView()
+      case .overview: OverviewPage()
+      case .overviewDetail(let hostId, let parentId):
+        if let host = app.host(hostId) { OverviewDetail(host: host, parentId: parentId) }
+      case .newSession(let target): NewSessionView(target: target, pushed: true)
+      case .phoneReport(let crash): PhoneReportPage(crash: crash)
+      case .newSubSession(let parent):
+        if let host = app.host(parent.hostId) { NewSubSessionPage(host: host, parentId: parent.sessionId) }
+      case .hosts: HostsView()
+      case .addComputer: AddComputerPage()
+      case .host(let id):
+        // A host of another account opens too, to say so.
+        if let host = app.host(id) ?? app.otherAccountHosts.first(where: { $0.id == id }) { HostView(host: host) }
+      case .otherAccountHosts: OtherAccountHostsPage()
+      case .hostProjects(let id):
+        if let host = app.host(id) { HostProjectsPage(host: host) }
+      case .hostSessions(let id, let filter): SessionListView(hostId: id, filter: filter)
+      case .hostSettings(let id):
+        if let host = app.host(id) { HostSettingsPage(host: host) }
+      case .archivedSessions(let id):
+        if let host = app.host(id) { ArchivedSessionsView(host: host) }
+      case .manage(let id, let page):
+        if let host = app.host(id) { HostManagePage(host: host, page: page) }
+      case .hostNotifications(let id):
+        if let host = app.host(id) { HostNotificationsPage(host: host) }
+      case .hostLoad(let id):
+        if let host = app.host(id) { HostLoadPage(host: host) }
+      case .project(let hostId, let path):
+        if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
+      case .routines(let hostId): RoutinesView(hostId: hostId)
+      case .routine(let hostId, let routineId):
+        if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
+      case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
+      case .planLimits(let hostId, let card):
+        if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
+      case .marketplace(let hostId, let tab): MarketplaceView(hostId: hostId, tab: tab)
+      case .mcpServer(let hostId, let serverId):
+        if let host = app.host(hostId) { McpServerRoute(host: host, serverId: serverId) }
+      case .workflow(let hostId, let workflowId):
+        if let host = app.host(hostId) { WorkflowPage(host: host, workflowId: workflowId) }
+      case .artifact(let hostId, let id, let sheet):
+        if let host = app.host(hostId) { ArtifactViewer(host: host, id: id, opening: sheet) }
+      case .settings: YouView()
+      case .you(let page): page.view
+      case .language: LanguageView()
+      }
     }
   }
 }
@@ -458,7 +470,7 @@ enum SidebarItem: Hashable {
 
 /// The iPad: the sections and every session in the sidebar, the page or the session beside it.
 private struct SplitMain: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
   @State private var splitFrame: CGRect = .zero
   /// Whether the sidebar column view is currently mounted on screen.
@@ -502,30 +514,32 @@ private struct SplitMain: View {
   }
 
   var body: some View {
-    let containerFrame = splitFrame
-    NavigationSplitView(columnVisibility: $columnVisibility) {
-      SessionListView(sidebar: selection)
-        .onAppear { sidebarMounted = true }
-        .onDisappear { sidebarMounted = false }
-        .onGeometryChange(for: Bool?.self) { proxy in
-          GeometrySafety.splitSidebarIsVisible(
-            sidebarFrame: proxy.frame(in: .global),
-            containerFrame: containerFrame
-          )
-        } action: { visible in
-          guard let visible, sidebarInBounds != visible else { return }
-          sidebarInBounds = visible
+    WithPerceptionTracking {
+      let containerFrame = splitFrame
+      NavigationSplitView(columnVisibility: $columnVisibility) {
+        SessionListView(sidebar: selection)
+          .onAppear { sidebarMounted = true }
+          .onDisappear { sidebarMounted = false }
+          .onGeometryChange(for: Bool?.self) { proxy in
+            GeometrySafety.splitSidebarIsVisible(
+              sidebarFrame: proxy.frame(in: .global),
+              containerFrame: containerFrame
+            )
+          } action: { visible in
+            guard let visible, sidebarInBounds != visible else { return }
+            sidebarInBounds = visible
+          }
+      } detail: {
+        SectionStack(section: .sessions) { detail }
+          .id(app.selection.map { "\($0.hostId)/\($0.sessionId)" } ?? "\(app.section)")
+      }
+      .environment(\.splitSidebarVisible, sidebarVisible)
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: { frame in
+        if GeometrySafety.rectChangedMeaningfully(from: splitFrame, to: frame) {
+          splitFrame = frame
         }
-    } detail: {
-      SectionStack(section: .sessions) { detail }
-        .id(app.selection.map { "\($0.hostId)/\($0.sessionId)" } ?? "\(app.section)")
-    }
-    .environment(\.splitSidebarVisible, sidebarVisible)
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.rectChangedMeaningfully(from: splitFrame, to: frame) {
-        splitFrame = frame
       }
     }
   }
@@ -588,46 +602,52 @@ struct AccountToolbarItem: ToolbarContent {
 }
 
 struct SettingsButton: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Button {
-      app.open(.settings)
-    } label: {
-      let profile = app.account.account?.profile
-      AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 38)
-        .padding(3)
-        .kettuGlass(in: Circle(), interactive: true)
+    WithPerceptionTracking {
+      Button {
+        app.open(.settings)
+      } label: {
+        let profile = app.account.account?.profile
+        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 38)
+          .padding(3)
+          .kettuGlass(in: Circle(), interactive: true)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("You")
     }
-    .buttonStyle(.plain)
-    .accessibilityLabel("You")
   }
 }
 
 /// New session, for the pages that offer it in their bar.
 struct NewSessionButton: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Button {
-      app.startNewSession()
-    } label: {
-      Image(icon: .plus)
+    WithPerceptionTracking {
+      Button {
+        app.startNewSession()
+      } label: {
+        Image(icon: .plus)
+      }
+      .accessibilityLabel("New session")
     }
-    .accessibilityLabel("New session")
   }
 }
 
 /// Search, top-right on the sessions' lists.
 struct SearchButton: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Button {
-      app.open(.search)
-    } label: {
-      Image(icon: .search)
+    WithPerceptionTracking {
+      Button {
+        app.open(.search)
+      } label: {
+        Image(icon: .search)
+      }
+      .accessibilityLabel("Search")
     }
-    .accessibilityLabel("Search")
   }
 }

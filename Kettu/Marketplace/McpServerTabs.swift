@@ -20,39 +20,41 @@ struct McpToolsTab: View {
   @State private var filter: ToolFilter = .all
 
   var body: some View {
-    if let changes { banner(changes) }
-    if let tools = insight?.tools {
-      // A held tool counts as neither on nor off: agents get it once the change is accepted.
-      let held = tools.filter(\.isHeld).count
-      let off = tools.filter { $0.off && !$0.isHeld }.count
-      Section {
-        VStack(spacing: 8) {
-          SearchField(prompt: Text("Search tools"), text: $query, desk: true)
-          Segmented(selection: $filter, options: held > 0 ? [.all, .on, .off, .held] : [.all, .on, .off], small: true) {
-            filter in
-            switch filter {
-            case .all: Text("All \(tools.count)")
-            case .on: Text("On \(tools.count - off - held)")
-            case .off: Text("Off \(off)")
-            case .held: Text("Held \(held)")
+    WithPerceptionTracking {
+      if let changes { banner(changes) }
+      if let tools = insight?.tools {
+        // A held tool counts as neither on nor off: agents get it once the change is accepted.
+        let held = tools.filter(\.isHeld).count
+        let off = tools.filter { $0.off && !$0.isHeld }.count
+        Section {
+          VStack(spacing: 8) {
+            SearchField(prompt: Text("Search tools"), text: $query, desk: true)
+            Segmented(selection: $filter, options: held > 0 ? [.all, .on, .off, .held] : [.all, .on, .off], small: true) {
+              filter in
+              switch filter {
+              case .all: Text("All \(tools.count)")
+              case .on: Text("On \(tools.count - off - held)")
+              case .off: Text("Off \(off)")
+              case .held: Text("Held \(held)")
+              }
             }
+            .accessibilityLabel(Text("Which tools"))
           }
-          .accessibilityLabel(Text("Which tools"))
+          .formBareRow()
         }
-        .formBareRow()
-      }
-      .kettuListSectionSpacing(12)
-      let shown = shown(tools)
-      Section {
-        if shown.isEmpty {
-          Text("No tools match.").foregroundStyle(Palette.ink3)
+        .kettuListSectionSpacing(12)
+        let shown = shown(tools)
+        Section {
+          if shown.isEmpty {
+            Text("No tools match.").foregroundStyle(Palette.ink3)
+          }
+          ForEach(shown) { tool in row(tool) }
         }
-        ForEach(shown) { tool in row(tool) }
-      }
-    } else {
-      Section {
-        Text("Its tools show here once a session or a check has listed them.")
-          .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
+      } else {
+        Section {
+          Text("Its tools show here once a session or a check has listed them.")
+            .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
+        }
       }
     }
   }
@@ -195,68 +197,70 @@ struct McpCallsTab: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    Section {
-      VStack(spacing: 8) {
-        SearchField(prompt: Text("Search by tool"), text: $query, desk: true)
-        HStack(spacing: 8) {
-          Segmented(selection: $failed, options: [false, true], small: true) { failed in
-            if failed, let failedCount, failedCount > 0 {
-              Text("Failed \(Text(failedCount, format: .number).foregroundStyle(Palette.danger))")
-            } else {
-              failed ? Text("Failed") : Text("All")
+    WithPerceptionTracking {
+      Section {
+        VStack(spacing: 8) {
+          SearchField(prompt: Text("Search by tool"), text: $query, desk: true)
+          HStack(spacing: 8) {
+            Segmented(selection: $failed, options: [false, true], small: true) { failed in
+              if failed, let failedCount, failedCount > 0 {
+                Text("Failed \(Text(failedCount, format: .number).foregroundStyle(Palette.danger))")
+              } else {
+                failed ? Text("Failed") : Text("All")
+              }
             }
-          }
-          .frame(width: 184)
-          .accessibilityLabel(Text("Which calls"))
-          Spacer(minLength: 0)
-          Menu {
-            Picker(selection: $range) {
-              ForEach(CallRange.allCases, id: \.self) { $0.words.tag($0) }
+            .frame(width: 184)
+            .accessibilityLabel(Text("Which calls"))
+            Spacer(minLength: 0)
+            Menu {
+              Picker(selection: $range) {
+                ForEach(CallRange.allCases, id: \.self) { $0.words.tag($0) }
+              } label: {
+                Text("Time range")
+              }
             } label: {
-              Text("Time range")
+              HStack(spacing: 4) {
+                range.words.lineLimit(1)
+                Image(icon: .chevronDown).font(Typography.icon(13)).foregroundStyle(Palette.faint)
+              }
+              .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink)
+              .padding(.horizontal, 11).frame(minHeight: 30)
+              .background { Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
             }
-          } label: {
-            HStack(spacing: 4) {
-              range.words.lineLimit(1)
-              Image(icon: .chevronDown).font(Typography.icon(13)).foregroundStyle(Palette.faint)
-            }
-            .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 11).frame(minHeight: 30)
-            .background { Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
+            .accessibilityLabel(Text("Time range"))
           }
-          .accessibilityLabel(Text("Time range"))
+        }
+        .formBareRow()
+      }
+      .kettuListSectionSpacing(12)
+      if let calls {
+        if calls.isEmpty {
+          Section {
+            Text(failed ? "No failed calls in this time." : "No calls in this time.").foregroundStyle(Palette.ink3)
+          }
+        }
+        ForEach(days(calls), id: \.day) { group in
+          Section {
+            ForEach(Array(group.calls.enumerated()), id: \.offset) { _, call in row(call) }
+          } header: {
+            Text(verbatim: group.title)
+          }
+        }
+      } else {
+        Section { FormLoadingRow() }
+      }
+      Section {
+      } footer: {
+        FormFootnoteMark {
+          Text("Calls are kept for 30 days. What was sent and returned stays in the session.")
         }
       }
-      .formBareRow()
-    }
-    .kettuListSectionSpacing(12)
-    if let calls {
-      if calls.isEmpty {
-        Section {
-          Text(failed ? "No failed calls in this time." : "No calls in this time.").foregroundStyle(Palette.ink3)
+      .task(id: "\(failed)\(range)\(query)") {
+        while !Task.isCancelled {
+          await read()
+          try? await Task.sleep(for: .seconds(5))
         }
-      }
-      ForEach(days(calls), id: \.day) { group in
-        Section {
-          ForEach(Array(group.calls.enumerated()), id: \.offset) { _, call in row(call) }
-        } header: {
-          Text(verbatim: group.title)
-        }
-      }
-    } else {
-      Section { FormLoadingRow() }
-    }
-    Section {
-    } footer: {
-      FormFootnoteMark {
-        Text("Calls are kept for 30 days. What was sent and returned stays in the session.")
-      }
-    }
-    .task(id: "\(failed)\(range)\(query)") {
-      while !Task.isCancelled {
-        await read()
-        try? await Task.sleep(for: .seconds(5))
       }
     }
   }
@@ -421,51 +425,53 @@ struct McpLogsTab: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    Group {
-      if let logs {
-        if let log = logs.first(where: { $0.instance == chosen }) ?? logs.last {
-          Section {
-            HStack(spacing: 8) {
-              picker(logs, log)
-              Button {
-                UIPasteboard.general.string = log.text
-                model.show(String(localized: "Copied the log"))
-              } label: {
-                Label("Copy", icon: .copy)
+    WithPerceptionTracking {
+      Group {
+        if let logs {
+          if let log = logs.first(where: { $0.instance == chosen }) ?? logs.last {
+            Section {
+              HStack(spacing: 8) {
+                picker(logs, log)
+                Button {
+                  UIPasteboard.general.string = log.text
+                  model.show(String(localized: "Copied the log"))
+                } label: {
+                  Label("Copy", icon: .copy)
+                }
+                .buttonStyle(.secondary(.large))
+                .disabled(log.text.isEmpty)
               }
-              .buttonStyle(.secondary(.large))
-              .disabled(log.text.isEmpty)
+              .formBareRow()
             }
-            .formBareRow()
-          }
-          .kettuListSectionSpacing(10)
-          Section {
-            if log.text.isEmpty {
-              Text("This process has written nothing yet.").foregroundStyle(Palette.ink3)
-            } else {
-              McpLogBox(text: log.text).formBareRow()
+            .kettuListSectionSpacing(10)
+            Section {
+              if log.text.isEmpty {
+                Text("This process has written nothing yet.").foregroundStyle(Palette.ink3)
+              } else {
+                McpLogBox(text: log.text).formBareRow()
+              }
+            } footer: {
+              FormFootnoteMark {
+                Text(
+                  "What the server wrote to its error output, the last 1 MB of each process. Keys are masked when the log goes into a problem report."
+                )
+              }
             }
-          } footer: {
-            FormFootnoteMark {
-              Text(
-                "What the server wrote to its error output, the last 1 MB of each process. Keys are masked when the log goes into a problem report."
-              )
+          } else {
+            Section {
+              Text("No logs yet. Each process keeps its last 1 MB here once it starts.")
+                .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
             }
           }
         } else {
-          Section {
-            Text("No logs yet. Each process keeps its last 1 MB here once it starts.")
-              .font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
-          }
+          Section { FormLoadingRow() }
         }
-      } else {
-        Section { FormLoadingRow() }
       }
-    }
-    .task(id: server.id) {
-      while !Task.isCancelled {
-        logs = (try? await host.client.mcpLogs(server.id)) ?? []
-        try? await Task.sleep(for: .seconds(5))
+      .task(id: server.id) {
+        while !Task.isCancelled {
+          logs = (try? await host.client.mcpLogs(server.id)) ?? []
+          try? await Task.sleep(for: .seconds(5))
+        }
       }
     }
   }
@@ -594,41 +600,43 @@ struct McpSettingsTab: View {
   private var initial: String { server.spec.commandLine }
 
   var body: some View {
-    let remote = server.spec.isRemote
-    Section {
-      if remote {
-        Text(verbatim: initial).font(Typography.mono(14, relativeTo: .subheadline, weight: .medium)).kerning(-0.28)
-          .foregroundStyle(Palette.ink)
-          .textSelection(.enabled)
-      } else {
-        TextField(text: $text, axis: .vertical) { Text("Command") }
-          .font(Typography.mono(14, relativeTo: .subheadline, weight: .medium)).kerning(-0.28)
-          .autocorrectionDisabled()
-          .textInputAutocapitalization(.never)
-        if text != initial {
-          Button {
-            Task { await save() }
-          } label: {
-            if saving { ProgressView() } else { Text("Save changes") }
+    WithPerceptionTracking {
+      let remote = server.spec.isRemote
+      Section {
+        if remote {
+          Text(verbatim: initial).font(Typography.mono(14, relativeTo: .subheadline, weight: .medium)).kerning(-0.28)
+            .foregroundStyle(Palette.ink)
+            .textSelection(.enabled)
+        } else {
+          TextField(text: $text, axis: .vertical) { Text("Command") }
+            .font(Typography.mono(14, relativeTo: .subheadline, weight: .medium)).kerning(-0.28)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.never)
+          if text != initial {
+            Button {
+              Task { await save() }
+            } label: {
+              if saving { ProgressView() } else { Text("Save changes") }
+            }
+            .disabled(server.spec.running(text) == nil || saving)
           }
-          .disabled(server.spec.running(text) == nil || saving)
+        }
+      } header: {
+        Text(remote ? "Address" : "Command")
+      } footer: {
+        FormFootnoteMark {
+          if !remote { Text("Kettu starts it on \(host.displayName) in your login shell, in each session’s folder.") }
         }
       }
-    } header: {
-      Text(remote ? "Address" : "Command")
-    } footer: {
-      FormFootnoteMark {
-        if !remote { Text("Kettu starts it on \(host.displayName) in your login shell, in each session’s folder.") }
+      .onAppear { text = initial }
+      .kettuOnChange(of: initial) { text = initial }
+      values
+      if remote { signIn }
+      run
+      Section {
+        DestructiveRow(title: Text("Remove from Kettu…"), action: remove)
+          .disabled(model.kettuPlugins.plugin(ofItem: server.id) != nil)
       }
-    }
-    .onAppear { text = initial }
-    .kettuOnChange(of: initial) { text = initial }
-    values
-    if remote { signIn }
-    run
-    Section {
-      DestructiveRow(title: Text("Remove from Kettu…"), action: remove)
-        .disabled(model.kettuPlugins.plugin(ofItem: server.id) != nil)
     }
   }
 

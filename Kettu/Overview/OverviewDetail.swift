@@ -7,7 +7,7 @@ import SwiftUI
 struct OverviewDetail: View {
   let host: HostModel
   let parentId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   /// The state it had, kept once opening it marks it read and it leaves the Overview.
   @State private var lastState: OverviewState?
@@ -22,35 +22,37 @@ struct OverviewDetail: View {
   }
 
   var body: some View {
-    Group {
-      if let row {
-        content(row, app.overview.facts(row, hostCount: app.hosts.count))
-      } else {
-        KettuContentUnavailableView("Not found", image: .eyeOff)
-      }
-    }
-    .deskForm()
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let row {
-        Button {
-          OverviewOpen.row(row, app: app, regular: sizeClass == .regular)
-        } label: {
-          if row.node.isTask { Text("Open task") } else { Text("Open session") }
+    WithPerceptionTracking {
+      Group {
+        if let row {
+          content(row, app.overview.facts(row, hostCount: app.hosts.count))
+        } else {
+          KettuContentUnavailableView("Not found", image: .eyeOff)
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .padding(8)
-        .kettuGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), fallback: .tray)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 4)
       }
-    }
-    .navigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
-    .task(id: row.map { "\($0.state)/\($0.updatedAt)" }) {
-      if let row {
-        lastState = row.state
-        await app.overview.refresh([row])
-        await readOutputs(app.overview.facts(row, hostCount: app.hosts.count).outputs)
+      .deskForm()
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let row {
+          Button {
+            OverviewOpen.row(row, app: app, regular: sizeClass == .regular)
+          } label: {
+            if row.node.isTask { Text("Open task") } else { Text("Open session") }
+          }
+          .buttonStyle(.primary(.large, fill: true))
+          .padding(8)
+          .kettuGlass(in: RoundedRectangle(cornerRadius: 28, style: .continuous), fallback: .tray)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 4)
+        }
+      }
+      .navigationTitle(Text(verbatim: ""))
+      .navigationBarTitleDisplayMode(.inline)
+      .task(id: row.map { "\($0.state)/\($0.updatedAt)" }) {
+        if let row {
+          lastState = row.state
+          await app.overview.refresh([row])
+          await readOutputs(app.overview.facts(row, hostCount: app.hosts.count).outputs)
+        }
       }
     }
   }
@@ -245,7 +247,7 @@ struct OverviewDetail: View {
 private struct DetailSubRow: View {
   let child: HomeChild
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var state: Text {
@@ -257,30 +259,32 @@ private struct DetailSubRow: View {
   }
 
   var body: some View {
-    Button {
-      if let id = child.sessionId {
-        app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
-      }
-    } label: {
-      HStack(spacing: 12) {
-        AgentMark(child.agentId ?? "", size: 20).frame(width: 22)
-        DetailLines(
-          title: Text(verbatim: child.session?.shownTitle ?? ""),
-          line: Text(verbatim: host.agentName(child.agentId ?? "")))
-        Spacer(minLength: 4)
-        HStack(spacing: 5) {
-          if child.running { RunDots(live: host.state.isConnected, dot: 3, gap: 2) }
-          state
+    WithPerceptionTracking {
+      Button {
+        if let id = child.sessionId {
+          app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
         }
-        .font(Typography.scaled(15, relativeTo: .subheadline))
-        .foregroundStyle(child.waits ? AnyShapeStyle(TaskInk.amberText) : AnyShapeStyle(.secondary))
-        .fixedSize()
-        Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
+      } label: {
+        HStack(spacing: 12) {
+          AgentMark(child.agentId ?? "", size: 20).frame(width: 22)
+          DetailLines(
+            title: Text(verbatim: child.session?.shownTitle ?? ""),
+            line: Text(verbatim: host.agentName(child.agentId ?? "")))
+          Spacer(minLength: 4)
+          HStack(spacing: 5) {
+            if child.running { RunDots(live: host.state.isConnected, dot: 3, gap: 2) }
+            state
+          }
+          .font(Typography.scaled(15, relativeTo: .subheadline))
+          .foregroundStyle(child.waits ? AnyShapeStyle(TaskInk.amberText) : AnyShapeStyle(.secondary))
+          .fixedSize()
+          Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
+        }
+        .foregroundStyle(.primary)
+        .contentShape(Rectangle())
       }
-      .foregroundStyle(.primary)
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
     }
-    .buttonStyle(.plain)
   }
 }
 

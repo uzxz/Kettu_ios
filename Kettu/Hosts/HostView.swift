@@ -6,22 +6,24 @@ import SwiftUI
 /// An offline computer's page draws from what this device saved, with what waits for it.
 struct HostView: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    if host.wasRemoved {
-      HostRemovedView(host: host)
-    } else if host.belongsElsewhere(signedIn: app.account.account?.profile.id) {
-      HostOtherAccountView(host: host)
-    } else {
-      HostPageContent(host: host)
+    WithPerceptionTracking {
+      if host.wasRemoved {
+        HostRemovedView(host: host)
+      } else if host.belongsElsewhere(signedIn: app.account.account?.profile.id) {
+        HostOtherAccountView(host: host)
+      } else {
+        HostPageContent(host: host)
+      }
     }
   }
 }
 
 private struct HostPageContent: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var confirmRemove = false
   @State private var renaming = false
   @State private var today: UsageTotal?
@@ -45,57 +47,61 @@ private struct HostPageContent: View {
   private var model: String { UIDevice.current.model }
 
   var body: some View {
-    Form {
-      hero
-      if away { offline } else { live }
-      Section {
-        DestructiveRow(title: Text("Remove from this \(model)")) { confirmRemove = true }
-      } footer: {
-        FormFootnoteMark {
-          Group {
-            if away {
-              Text("\(host.displayName) turns this \(model) away the next time it connects.")
-            } else {
-              Text("Its saved copy here goes too. Sessions and settings on \(host.displayName) stay.")
+    WithPerceptionTracking {
+      Form {
+        hero
+        if away { offline } else { live }
+        Section {
+          DestructiveRow(title: Text("Remove from this \(model)")) { confirmRemove = true }
+        } footer: {
+          FormFootnoteMark {
+            Group {
+              if away {
+                Text("\(host.displayName) turns this \(model) away the next time it connects.")
+              } else {
+                Text("Its saved copy here goes too. Sessions and settings on \(host.displayName) stay.")
+              }
+            }
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+          }
+        }
+      }
+      .heroPage(density: .compact, wideIcons: true)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) { moreMenu }
+      }
+      .sheet(isPresented: $renaming) {
+        WithPerceptionTracking {
+          NavigationStack {
+            NameEditPage(
+              title: String(localized: "Rename"), initial: admin.remote?.hostName ?? host.info.name,
+              note: String(localized: "Every device of yours shows this name for the computer.")
+            ) { name in
+              try await admin.update(HostSettingsPatch().hostName(name))
             }
           }
-          .frame(maxWidth: .infinity)
-          .multilineTextAlignment(.center)
         }
       }
-    }
-    .heroPage(density: .compact, wideIcons: true)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) { moreMenu }
-    }
-    .sheet(isPresented: $renaming) {
-      NavigationStack {
-        NameEditPage(
-          title: String(localized: "Rename"), initial: admin.remote?.hostName ?? host.info.name,
-          note: String(localized: "Every device of yours shows this name for the computer.")
-        ) { name in
-          try await admin.update(HostSettingsPatch().hostName(name))
-        }
+      .sheet(item: $iconPickerProject) { project in
+        ProjectIconPickerSheet(host: host, project: project)
       }
+      .alert(Text("Remove \(host.displayName) from this \(model)?"), isPresented: $confirmRemove) {
+        Button("Cancel", role: .cancel) {}
+        Button("Remove", role: .destructive) { remove() }
+      } message: {
+        Text(
+          "Its sessions and copies leave this \(model), and \(host.displayName) turns it away the next time it connects. Sessions keep running there; you can pair again any time."
+        )
+      }
+      .failureAlert($failure)
+      .task(id: online) {
+        if isOwner { admin.start() }
+        guard online else { return }
+        await readSummaries()
+      }
+      .task(id: online ? host.projects.filter { !$0.missing }.map(\.path) : []) { await readFolders() }
     }
-    .sheet(item: $iconPickerProject) { project in
-      ProjectIconPickerSheet(host: host, project: project)
-    }
-    .alert(Text("Remove \(host.displayName) from this \(model)?"), isPresented: $confirmRemove) {
-      Button("Cancel", role: .cancel) {}
-      Button("Remove", role: .destructive) { remove() }
-    } message: {
-      Text(
-        "Its sessions and copies leave this \(model), and \(host.displayName) turns it away the next time it connects. Sessions keep running there; you can pair again any time."
-      )
-    }
-    .failureAlert($failure)
-    .task(id: online) {
-      if isOwner { admin.start() }
-      guard online else { return }
-      await readSummaries()
-    }
-    .task(id: online ? host.projects.filter { !$0.missing }.map(\.path) : []) { await readFolders() }
   }
 
   // MARK: The head
@@ -440,8 +446,10 @@ private struct HostPageContent: View {
       }
     }
     .sheet(isPresented: $openingFolder) {
-      HostFolderBrowser(host: host, note: folderNote) { path in
-        _ = try await host.client.addProject(path)
+      WithPerceptionTracking {
+        HostFolderBrowser(host: host, note: folderNote) { path in
+          _ = try await host.client.addProject(path)
+        }
       }
     }
   }
@@ -684,39 +692,41 @@ struct ProjectListRow: View {
   let branch: String?
 
   var body: some View {
-    HStack(spacing: 12) {
-      ProjectIconMark(
-        icon: project.icon,
-        size: 20,
-        fallback: .line(Palette.iconInk),
-        defaultIconTint: Palette.iconInk
-      )
-      .frame(width: 30)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(verbatim: project.name).font(Typography.scaled(16, .medium, relativeTo: .callout)).lineLimit(1)
-        Group {
-          if let branch {
-            Text("\(Text(Image(icon: .branch))) \(Text(verbatim: branch))")
-          } else {
-            Text(verbatim: NewSessionView.shortPath(project.path)).truncationMode(.middle)
+    WithPerceptionTracking {
+      HStack(spacing: 12) {
+        ProjectIconMark(
+          icon: project.icon,
+          size: 20,
+          fallback: .line(Palette.iconInk),
+          defaultIconTint: Palette.iconInk
+        )
+        .frame(width: 30)
+        VStack(alignment: .leading, spacing: 1) {
+          Text(verbatim: project.name).font(Typography.scaled(16, .medium, relativeTo: .callout)).lineLimit(1)
+          Group {
+            if let branch {
+              Text("\(Text(Image(icon: .branch))) \(Text(verbatim: branch))")
+            } else {
+              Text(verbatim: NewSessionView.shortPath(project.path)).truncationMode(.middle)
+            }
           }
+          .font(Typography.scaled(13, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink3)
+          .lineLimit(1)
         }
-        .font(Typography.scaled(13, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink3)
-        .lineLimit(1)
+        Spacer(minLength: 8)
+        HStack(spacing: 6) {
+          Image(icon: .sessions).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+          Text(host.visibleSessions.count { $0.projectPath == project.path }, format: .number)
+        }
+        .font(Typography.scaled(13.5, relativeTo: .footnote))
+        .foregroundStyle(Palette.ink2)
+        .monospacedDigit()
       }
-      Spacer(minLength: 8)
-      HStack(spacing: 6) {
-        Image(icon: .sessions).font(Typography.icon(14)).foregroundStyle(Palette.faint)
-        Text(host.visibleSessions.count { $0.projectPath == project.path }, format: .number)
-      }
-      .font(Typography.scaled(13.5, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink2)
-      .monospacedDigit()
+      .padding(.vertical, 2.5)
+      .contentShape(Rectangle())
+      .accessibilityElement(children: .combine)
     }
-    .padding(.vertical, 2.5)
-    .contentShape(Rectangle())
-    .accessibilityElement(children: .combine)
   }
 }
 
@@ -726,31 +736,33 @@ struct HostProjectsPage: View {
   @State private var iconPickerProject: Project?
 
   var body: some View {
-    let list = host.projects.filter { !$0.missing }.sorted {
-      $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
-    }
-    Form {
-      Section {
-        ForEach(list) { project in
-          NavigationLink(value: AppRoute.project(hostId: host.id, path: project.path)) {
-            ProjectListRow(host: host, project: project, branch: nil)
-          }
-          .contextMenu {
-            Button {
-              iconPickerProject = project
-            } label: {
-              Label("Customize icon…", icon: .paint)
-            }
-            .disabled(!host.state.isConnected)
-          }
-        }
-      } header: {
-        CountedHeader(title: Text("Projects"), count: list.count)
+    WithPerceptionTracking {
+      let list = host.projects.filter { !$0.missing }.sorted {
+        $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
       }
-    }
-    .formPage(Text("Projects"), computer: host, density: .compact)
-    .sheet(item: $iconPickerProject) { project in
-      ProjectIconPickerSheet(host: host, project: project)
+      Form {
+        Section {
+          ForEach(list) { project in
+            NavigationLink(value: AppRoute.project(hostId: host.id, path: project.path)) {
+              ProjectListRow(host: host, project: project, branch: nil)
+            }
+            .contextMenu {
+              Button {
+                iconPickerProject = project
+              } label: {
+                Label("Customize icon…", icon: .paint)
+              }
+              .disabled(!host.state.isConnected)
+            }
+          }
+        } header: {
+          CountedHeader(title: Text("Projects"), count: list.count)
+        }
+      }
+      .formPage(Text("Projects"), computer: host, density: .compact)
+      .sheet(item: $iconPickerProject) { project in
+        ProjectIconPickerSheet(host: host, project: project)
+      }
     }
   }
 }
@@ -837,44 +849,46 @@ struct NameEditPage: View {
 /// What is left of a host that removed this device: what happened, and pairing again or forgetting it.
 struct HostRemovedView: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let model = UIDevice.current.model
-    VStack(spacing: 0) {
-      StartCenterHead(
-        title: Text("\(host.displayName) removed this \(model)"),
-        detail: Text(
-          "Its sessions were deleted from this \(model). To use \(host.info.name) again, add it again from its code.")
-      ) {
-        ComputerMark(info: host.info, online: false, size: 64)
-          .overlay(alignment: .bottomTrailing) {
-            Image(icon: .xCircle)
-              .font(Typography.icon(22))
-              .foregroundStyle(Palette.dangerStrong)
-              .background(Palette.app, in: Circle())
-              .offset(x: 4, y: 4)
+    WithPerceptionTracking {
+      let model = UIDevice.current.model
+      VStack(spacing: 0) {
+        StartCenterHead(
+          title: Text("\(host.displayName) removed this \(model)"),
+          detail: Text(
+            "Its sessions were deleted from this \(model). To use \(host.info.name) again, add it again from its code.")
+        ) {
+          ComputerMark(info: host.info, online: false, size: 64)
+            .overlay(alignment: .bottomTrailing) {
+              Image(icon: .xCircle)
+                .font(Typography.icon(22))
+                .foregroundStyle(Palette.dangerStrong)
+                .background(Palette.app, in: Circle())
+                .offset(x: 4, y: 4)
+            }
+        }
+        VStack(spacing: 4) {
+          Button {
+            app.pairing = PairingStart()
+          } label: {
+            Label("Scan again", icon: .scan)
           }
-      }
-      VStack(spacing: 4) {
-        Button {
-          app.pairing = PairingStart()
-        } label: {
-          Label("Scan again", icon: .scan)
+          .buttonStyle(.primary(.large, fill: true))
+          Button("Remove from list") {
+            app.popToRoot()
+            app.remove(host)
+          }
+          .buttonStyle(.startText)
         }
-        .buttonStyle(.primary(.large, fill: true))
-        Button("Remove from list") {
-          app.popToRoot()
-          app.remove(host)
-        }
-        .buttonStyle(.startText)
+        .frame(maxWidth: 280)
+        .padding(.top, 28)
       }
-      .frame(maxWidth: 280)
-      .padding(.top, 28)
+      .padding(.horizontal, 8)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .formPage(Text(verbatim: host.displayName))
     }
-    .padding(.horizontal, 8)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .formPage(Text(verbatim: host.displayName))
   }
 }
 
@@ -885,25 +899,27 @@ private struct HostLoadSection: View {
   @State private var loadSince: Date?
 
   var body: some View {
-    let reading = host.load.shownLive
-    Section {
-      Group {
-        if let reading {
-          LoadTiles(live: reading, since: loadSince ?? Date())
-        } else {
-          DotMatrix(phase: .fetch, size: 18, tint: Palette.ink3).frame(maxWidth: .infinity, minHeight: 222)
+    WithPerceptionTracking {
+      let reading = host.load.shownLive
+      Section {
+        Group {
+          if let reading {
+            LoadTiles(live: reading, since: loadSince ?? Date())
+          } else {
+            DotMatrix(phase: .fetch, size: 18, tint: Palette.ink3).frame(maxWidth: .infinity, minHeight: 222)
+          }
+        }
+        .formBareRow()
+        .onAppear {
+          if loadSince == nil { loadSince = host.load.shownLive?.readings.last?.received ?? Date() }
+        }
+      } header: {
+        LinkHeader(title: Text("Load"), link: Text("Details"), action: openDetails) {
+          headerMarks(load: reading?.load)
         }
       }
-      .formBareRow()
-      .onAppear {
-        if loadSince == nil { loadSince = host.load.shownLive?.readings.last?.received ?? Date() }
-      }
-    } header: {
-      LinkHeader(title: Text("Load"), link: Text("Details"), action: openDetails) {
-        headerMarks(load: reading?.load)
-      }
+      .followsLoad(host)
     }
-    .followsLoad(host)
   }
 
   /// Power and battery marks shown ahead of Details in the Load section header,

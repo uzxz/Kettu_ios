@@ -4,7 +4,7 @@ import SwiftUI
 /// Starring Kettu's repository on GitHub through a computer's GitHub CLI, as the desktop asks for
 /// it: the one-time card and New session's line once this iPhone opened sessions on enough days,
 /// and the lasting entries. The record stays on this iPhone; nothing about it is sent anywhere.
-@Observable
+@Perceptible
 final class StarPrompt {
   enum Phase { case idle, starring, starred }
 

@@ -21,48 +21,50 @@ struct AgentGuide: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 2) {
-        Text("No agent yet").font(Typography.scaled(16, .semibold, relativeTo: .callout)).foregroundStyle(Palette.ink)
-        Text("Install one to start. A program you installed in a terminal shows up after Re-detect.")
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .fixedSize(horizontal: false, vertical: true)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 2) {
+          Text("No agent yet").font(Typography.scaled(16, .semibold, relativeTo: .callout)).foregroundStyle(Palette.ink)
+          Text("Install one to start. A program you installed in a terminal shows up after Re-detect.")
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.bottom, 6)
+        ForEach(Array(statuses.enumerated()), id: \.element.id) { index, status in
+          row(status)
+            .overlay(alignment: .top) {
+              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 39) }
+            }
+        }
+        HStack(spacing: 2) {
+          Button(action: redetect) {
+            Label {
+              Text("Re-detect")
+            } icon: {
+              if detecting { ProgressView().controlSize(.mini) } else { Image(icon: .refresh) }
+            }
+          }
+          .disabled(detecting)
+          Button {
+            open(.manage(host.id, .agents))
+          } label: {
+            Label("Add an agent…", icon: .plus)
+          }
+          Spacer(minLength: 0)
+        }
+        .buttonStyle(KettuButtonStyle(kind: .ghost, size: .small))
+        .padding(.leading, -9)
+        .padding(.top, 5)
+        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
       }
+      .padding(.horizontal, 14)
+      .padding(.top, 14)
       .padding(.bottom, 6)
-      ForEach(Array(statuses.enumerated()), id: \.element.id) { index, status in
-        row(status)
-          .overlay(alignment: .top) {
-            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 39) }
-          }
-      }
-      HStack(spacing: 2) {
-        Button(action: redetect) {
-          Label {
-            Text("Re-detect")
-          } icon: {
-            if detecting { ProgressView().controlSize(.mini) } else { Image(icon: .refresh) }
-          }
-        }
-        .disabled(detecting)
-        Button {
-          open(.manage(host.id, .agents))
-        } label: {
-          Label("Add an agent…", icon: .plus)
-        }
-        Spacer(minLength: 0)
-      }
-      .buttonStyle(KettuButtonStyle(kind: .ghost, size: .small))
-      .padding(.leading, -9)
-      .padding(.top, 5)
-      .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+      .kitCard(padding: nil)
+      .padding(.horizontal, 16)
+      .failureAlert($failure, title: "Couldn't detect the agents")
     }
-    .padding(.horizontal, 14)
-    .padding(.top, 14)
-    .padding(.bottom, 6)
-    .kitCard(padding: nil)
-    .padding(.horizontal, 16)
-    .failureAlert($failure, title: "Couldn't detect the agents")
   }
 
   private func row(_ status: AgentStatus) -> some View {

@@ -1,11 +1,10 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// One host's memory as Settings › Memory and an entry's page show it: read when a page that
 /// needs it appears, and again on `memory.changed`, each connection and each return to the
 /// foreground while one does. Memory is kept per host, so each host has its own.
-@Observable
+@Perceptible
 final class HostMemory {
   /// A layer as last read: its entries, or why they could not be read.
   struct Layer {
@@ -25,8 +24,8 @@ final class HostMemory {
   /// The project the list shows, as the user chose it; nil takes the default.
   var chosenProject: String?
 
-  @ObservationIgnored private var followers = 0
-  @ObservationIgnored private var following: Task<Void, Never>?
+  @PerceptionIgnored private var followers = 0
+  @PerceptionIgnored private var following: Task<Void, Never>?
 
   /// 使用弱键表绑定到 HostModel 生命周期，移除电脑后自动释放，避免永久持有整棵 HostModel。
   private static let memories = NSMapTable<HostModel, HostMemory>.weakToStrongObjects()

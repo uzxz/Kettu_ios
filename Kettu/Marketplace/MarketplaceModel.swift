@@ -86,7 +86,7 @@ struct ConnectFlow: Equatable {
 
 /// One host's Marketplace: its catalogs, what Kettu and the agents keep, and the changes made from
 /// this iPhone, which go to the host as the desktop makes them.
-@Observable
+@Perceptible
 @MainActor
 final class MarketplaceModel {
   let host: HostModel

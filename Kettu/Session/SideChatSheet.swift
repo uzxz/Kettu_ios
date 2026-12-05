@@ -27,34 +27,36 @@ struct SideChatSheet: View {
   private var agentName: String { model.host.agentName(agentId) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      head
-      if other && !chose && entries.isEmpty && chat?.answerAgent == nil {
-        pickAgent
-      } else {
-        ScrollViewReader { proxy in
-          ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-              if entries.isEmpty { intro } else { ForEach(entries) { entry($0) } }
-              Color.clear.frame(height: 1).id("end")
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        head
+        if other && !chose && entries.isEmpty && chat?.answerAgent == nil {
+          pickAgent
+        } else {
+          ScrollViewReader { proxy in
+            ScrollView {
+              VStack(alignment: .leading, spacing: 10) {
+                if entries.isEmpty { intro } else { ForEach(entries) { entry($0) } }
+                Color.clear.frame(height: 1).id("end")
+              }
+              .padding(.horizontal, 18)
+              .padding(.top, 4)
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 4)
+            .scrollDismissesKeyboard(.interactively)
+            .kettuOnChange(of: entries.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
+            .onAppear { proxy.scrollTo("end", anchor: .bottom) }
           }
-          .scrollDismissesKeyboard(.interactively)
-          .kettuOnChange(of: entries.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
-          .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+          input
         }
-        input
       }
-    }
-    .presentationDetents([.medium, .large])
-    .kettuSheet()
-    .task { await readAgents() }
-    .alert("Something went wrong", isPresented: Binding(get: { error != nil }, set: { _ in error = nil })) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(error ?? "")
+      .presentationDetents([.medium, .large])
+      .kettuSheet()
+      .task { await readAgents() }
+      .alert("Something went wrong", isPresented: Binding(get: { error != nil }, set: { _ in error = nil })) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(error ?? "")
+      }
     }
   }
 

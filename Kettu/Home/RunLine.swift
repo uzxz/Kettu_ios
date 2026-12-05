@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A session as Home lists it, with the host it runs on.
@@ -7,7 +6,7 @@ typealias HomeSession = (host: HostModel, summary: SessionSummary)
 
 /// What Home's running rows show: from the session's summary on a host that says it there, else
 /// read from each running session's latest page.
-@Observable
+@Perceptible
 final class RunLines {
   private var lines: [SessionRef: RunLine] = [:]
 

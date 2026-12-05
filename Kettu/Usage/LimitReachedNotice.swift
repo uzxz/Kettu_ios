@@ -7,7 +7,7 @@ struct LimitReachedNotice: View {
   let model: SessionModel
   let session: SessionView
   let limit: PlanLimit
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   /// The used-up window that holds back the session's model, if one is.
   static func limit(_ model: SessionModel, _ session: SessionView) -> PlanLimit? {
@@ -25,41 +25,43 @@ struct LimitReachedNotice: View {
   }
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 30)) { context in
-      let now = context.date.timeIntervalSince1970 * 1000
-      NoticeFrame {
-        ring
-      } content: {
-        Text("\(windowName) limit reached")
-          .threadFont(15.5, .medium, relativeTo: .callout)
-          .foregroundStyle(Palette.threadInk)
-          .fixedSize(horizontal: false, vertical: true)
-        Text(verbatim: detail(now: now))
-          .threadFont(13.5, relativeTo: .footnote)
-          .foregroundStyle(Palette.threadMuted)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 1)
-        Text("Another agent can carry on in this session.")
-          .threadFont(14, relativeTo: .subheadline)
-          .foregroundStyle(Palette.threadText)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 7)
-        HStack(spacing: 8) {
-          Button {
-            model.choosingAgent = true
-          } label: {
-            Label("Switch agent", icon: .swap)
+    WithPerceptionTracking {
+      TimelineView(.periodic(from: .now, by: 30)) { context in
+        let now = context.date.timeIntervalSince1970 * 1000
+        NoticeFrame {
+          ring
+        } content: {
+          Text("\(windowName) limit reached")
+            .threadFont(15.5, .medium, relativeTo: .callout)
+            .foregroundStyle(Palette.threadInk)
+            .fixedSize(horizontal: false, vertical: true)
+          Text(verbatim: detail(now: now))
+            .threadFont(13.5, relativeTo: .footnote)
+            .foregroundStyle(Palette.threadMuted)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 1)
+          Text("Another agent can carry on in this session.")
+            .threadFont(14, relativeTo: .subheadline)
+            .foregroundStyle(Palette.threadText)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 7)
+          HStack(spacing: 8) {
+            Button {
+              model.choosingAgent = true
+            } label: {
+              Label("Switch agent", icon: .swap)
+            }
+            Button {
+              app.open(.usage(hostId: model.host.id))
+            } label: {
+              Label("View usage", icon: .usage)
+            }
           }
-          Button {
-            app.open(.usage(hostId: model.host.id))
-          } label: {
-            Label("View usage", icon: .usage)
-          }
+          .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
+          .padding(.top, 11)
         }
-        .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
-        .padding(.top, 11)
+        .accessibilityElement(children: .contain)
       }
-      .accessibilityElement(children: .contain)
     }
   }
 

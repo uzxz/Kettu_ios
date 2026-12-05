@@ -373,18 +373,20 @@ private struct OnboardingRadio: View {
 struct OnboardingSignIn: View {
   let progress: (Int, Int)
   let signIn: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    OnboardingContent(
-      progress: progress, title: Text("Sign in to Kettu"),
-      lead: Text("Email, GitHub, Google or Apple. It's free, and signing in the first time makes your account.")
-    ) {
-      Button(action: signIn) { TrailingSymbol(title: Text("Continue with kettu.sh"), icon: .external) }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(app.account.isSigningIn)
-      OnboardingFine(icon: .lock, text: Text("Opens kettu.sh in a secure sheet, then brings you back."))
-        .padding(.top, 10)
+    WithPerceptionTracking {
+      OnboardingContent(
+        progress: progress, title: Text("Sign in to Kettu"),
+        lead: Text("Email, GitHub, Google or Apple. It's free, and signing in the first time makes your account.")
+      ) {
+        Button(action: signIn) { TrailingSymbol(title: Text("Continue with kettu.sh"), icon: .external) }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(app.account.isSigningIn)
+        OnboardingFine(icon: .lock, text: Text("Opens kettu.sh in a secure sheet, then brings you back."))
+          .padding(.top, 10)
+      }
     }
   }
 }
@@ -395,40 +397,42 @@ struct OnboardingDeviceLimit: View {
   let progress: (Int, Int)
   let signIn: () -> Void
   let useLocal: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    OnboardingContent(
-      progress: progress, title: Text("All your devices are in use"),
-      lead: Text("Your plan's devices are all signed in. Sign one out on kettu.sh, then try again.")
-    ) {
-      HStack(alignment: .top, spacing: 10) {
-        Image(icon: .info)
-          .font(.system(size: 15))
-          .foregroundStyle(OnboardingInk.warn)
-          .padding(.top, 1)
-          .accessibilityHidden(true)
-        Text("Signing out a device frees its place. Its computers stay paired, and it can sign in again later.")
-          .font(.subheadline)
-          .foregroundStyle(.primary.opacity(0.8))
-          .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 0)
+    WithPerceptionTracking {
+      OnboardingContent(
+        progress: progress, title: Text("All your devices are in use"),
+        lead: Text("Your plan's devices are all signed in. Sign one out on kettu.sh, then try again.")
+      ) {
+        HStack(alignment: .top, spacing: 10) {
+          Image(icon: .info)
+            .font(.system(size: 15))
+            .foregroundStyle(OnboardingInk.warn)
+            .padding(.top, 1)
+            .accessibilityHidden(true)
+          Text("Signing out a device frees its place. Its computers stay paired, and it can sign in again later.")
+            .font(.subheadline)
+            .foregroundStyle(.primary.opacity(0.8))
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+        }
+        .padding(14)
+        .background(OnboardingInk.warnFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.top, 18)
+      } actions: {
+        Button {
+          openURL(app.account.devicesURL)
+        } label: {
+          TrailingSymbol(title: Text("Manage devices on kettu.sh"), icon: .external)
+        }
+        .buttonStyle(.primary(.large, fill: true))
+        Button("Try again", action: signIn)
+          .buttonStyle(.secondary(.large, fill: true))
+          .disabled(app.account.isSigningIn)
+        Button("Use Local instead", action: useLocal).buttonStyle(.ghost(.large, fill: true))
       }
-      .padding(14)
-      .background(OnboardingInk.warnFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .padding(.top, 18)
-    } actions: {
-      Button {
-        openURL(app.account.devicesURL)
-      } label: {
-        TrailingSymbol(title: Text("Manage devices on kettu.sh"), icon: .external)
-      }
-      .buttonStyle(.primary(.large, fill: true))
-      Button("Try again", action: signIn)
-        .buttonStyle(.secondary(.large, fill: true))
-        .disabled(app.account.isSigningIn)
-      Button("Use Local instead", action: useLocal).buttonStyle(.ghost(.large, fill: true))
     }
   }
 }
@@ -448,7 +452,7 @@ struct OnboardingComputers: View {
   let signedOut: () -> Void
   let next: () -> Void
   let skip: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   /// Every computer of the account with its state; nil until read.
   @State private var computers: [AccountComputer]?
   @State private var failed = false
@@ -456,45 +460,47 @@ struct OnboardingComputers: View {
   @State private var notAdded: AccountPairingAlert?
 
   var body: some View {
-    OnboardingContent(progress: progress, title: Text("Add your computers"), lead: lead) {
-      VStack(spacing: 0) {
-        rows
-        Button {
-          pair(nil)
-        } label: {
-          OnboardingListRow(title: Text("Scan a pairing code"), note: Text("For a computer not on this account")) {
-            Tile(icon: .scan)
-          } trail: {
-            Image(icon: .chevronRight).font(.system(size: 16)).foregroundStyle(Palette.faint)
+    WithPerceptionTracking {
+      OnboardingContent(progress: progress, title: Text("Add your computers"), lead: lead) {
+        VStack(spacing: 0) {
+          rows
+          Button {
+            pair(nil)
+          } label: {
+            OnboardingListRow(title: Text("Scan a pairing code"), note: Text("For a computer not on this account")) {
+              Tile(icon: .scan)
+            } trail: {
+              Image(icon: .chevronRight).font(.system(size: 16)).foregroundStyle(Palette.faint)
+            }
           }
-        }
-        .buttonStyle(.plain)
-        .onboardingSeparator(true)
-        Button(action: install) {
-          OnboardingListRow(title: Text("Get Kettu on another computer"), note: Text("Mac, Windows or Linux")) {
-            Tile(icon: .download)
-          } trail: {
-            Image(icon: .chevronRight).font(.system(size: 16)).foregroundStyle(Palette.faint)
+          .buttonStyle(.plain)
+          .onboardingSeparator(true)
+          Button(action: install) {
+            OnboardingListRow(title: Text("Get Kettu on another computer"), note: Text("Mac, Windows or Linux")) {
+              Tile(icon: .download)
+            } trail: {
+              Image(icon: .chevronRight).font(.system(size: 16)).foregroundStyle(Palette.faint)
+            }
           }
+          .buttonStyle(.plain)
+          .onboardingSeparator(true)
         }
-        .buttonStyle(.plain)
-        .onboardingSeparator(true)
+        .padding(.horizontal, -4)
+        .padding(.top, 14)
+        .animation(.kettuSnappy, value: pairing?.relayId)
+      } actions: {
+        HStack(spacing: 10) {
+          Button("Skip for now", action: skip).buttonStyle(.secondary(.large, fill: true))
+          Button("Continue", action: next).buttonStyle(.primary(.large, fill: true)).disabled(app.hosts.isEmpty)
+        }
       }
-      .padding(.horizontal, -4)
-      .padding(.top, 14)
-      .animation(.kettuSnappy, value: pairing?.relayId)
-    } actions: {
-      HStack(spacing: 10) {
-        Button("Skip for now", action: skip).buttonStyle(.secondary(.large, fill: true))
-        Button("Continue", action: next).buttonStyle(.primary(.large, fill: true)).disabled(app.hosts.isEmpty)
-      }
-    }
-    .task { await load() }
-    .kettuOnChange(of: app.hosts.count) { Task { await load() } }
-    .accountPairingAlert($notAdded) { alert in
-      Task {
-        await load()
-        pairing = computers?.compactMap(\.host).first { $0.name == alert.name }
+      .task { await load() }
+      .kettuOnChange(of: app.hosts.count) { Task { await load() } }
+      .accountPairingAlert($notAdded) { alert in
+        Task {
+          await load()
+          pairing = computers?.compactMap(\.host).first { $0.name == alert.name }
+        }
       }
     }
   }
@@ -619,50 +625,52 @@ private struct OnboardingPairBox: View {
   let host: AccountHost
   /// The pairing ended without the computer: why, or nil when the user cancelled.
   let ended: (AccountPairingFailure?) -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var pairing: AccountPairing?
   @State private var step = AccountPairing.Step.connecting
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      code
-      Group {
-        switch step {
-        case .compare(_, matched: true), .added:
-          Text("Codes match.\nAdd this \(UIDevice.current.model) on \(host.name) or on another of your devices.")
-        case .compare:
-          Text(
-            "Check that \(host.name), or another of your devices, shows this code, then add this \(UIDevice.current.model) there."
-          )
-        default:
-          Text("A code shows here and on \(host.name) in a moment.")
-        }
-      }
-      .font(.system(size: 13.5))
-      .lineSpacing(2.5)
-      .foregroundStyle(Palette.ink2)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.top, 8)
-      HStack(spacing: 8) {
-        Button("Cancel", action: cancel)
-          .buttonStyle(.secondary(.small, fill: true))
-        if !matched {
-          Button {
-            Task { await pairing?.match(true) }
-          } label: {
-            Label("Codes match", icon: .check)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        code
+        Group {
+          switch step {
+          case .compare(_, matched: true), .added:
+            Text("Codes match.\nAdd this \(UIDevice.current.model) on \(host.name) or on another of your devices.")
+          case .compare:
+            Text(
+              "Check that \(host.name), or another of your devices, shows this code, then add this \(UIDevice.current.model) there."
+            )
+          default:
+            Text("A code shows here and on \(host.name) in a moment.")
           }
-          .buttonStyle(.primary(.small, fill: true))
-          .disabled(!comparing)
         }
+        .font(.system(size: 13.5))
+        .lineSpacing(2.5)
+        .foregroundStyle(Palette.ink2)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 8)
+        HStack(spacing: 8) {
+          Button("Cancel", action: cancel)
+            .buttonStyle(.secondary(.small, fill: true))
+          if !matched {
+            Button {
+              Task { await pairing?.match(true) }
+            } label: {
+              Label("Codes match", icon: .check)
+            }
+            .buttonStyle(.primary(.small, fill: true))
+            .disabled(!comparing)
+          }
+        }
+        .padding(.top, 11)
       }
-      .padding(.top, 11)
+      .padding(12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+      .animation(.easeInOut(duration: 0.25), value: step)
+      .task { await run() }
     }
-    .padding(12)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .animation(.easeInOut(duration: 0.25), value: step)
-    .task { await run() }
   }
 
   private var comparing: Bool {
@@ -778,69 +786,71 @@ struct OnboardingInstall: View {
   let signedOut: () -> Void
   let skip: () -> Void
   let scan: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var copied = false
 
   var body: some View {
-    OnboardingContent(
-      progress: progress, title: Text("Get Kettu on your computer"),
-      lead: way == .account
-        ? Text("Your agents run on your Mac, Windows or Linux computer. Install Kettu there and it shows up here.")
-        : Text(
-          "Your agents run on your Mac, Windows or Linux computer. Install Kettu there, then scan the code it shows.")
-    ) {
-      VStack(alignment: .leading, spacing: 14) {
-        OnboardingNumbered(
-          number: 1,
-          text: Text(
-            "On your computer, open \(Text(verbatim: "kettu.sh/download").foregroundStyle(.primary).fontWeight(.medium))"
-          )
-        ) {
-          Button {
-            UIPasteboard.general.url = app.account.downloadURL
-            copied = true
-          } label: {
-            Image(icon: copied ? .check : .copy)
-              .font(.system(size: 14))
-              .foregroundStyle(copied ? AnyShapeStyle(Palette.ok) : AnyShapeStyle(.secondary))
-              .frame(width: 32, height: 24)
-              .contentShape(Rectangle())
+    WithPerceptionTracking {
+      OnboardingContent(
+        progress: progress, title: Text("Get Kettu on your computer"),
+        lead: way == .account
+          ? Text("Your agents run on your Mac, Windows or Linux computer. Install Kettu there and it shows up here.")
+          : Text(
+            "Your agents run on your Mac, Windows or Linux computer. Install Kettu there, then scan the code it shows.")
+      ) {
+        VStack(alignment: .leading, spacing: 14) {
+          OnboardingNumbered(
+            number: 1,
+            text: Text(
+              "On your computer, open \(Text(verbatim: "kettu.sh/download").foregroundStyle(.primary).fontWeight(.medium))"
+            )
+          ) {
+            Button {
+              UIPasteboard.general.url = app.account.downloadURL
+              copied = true
+            } label: {
+              Image(icon: copied ? .check : .copy)
+                .font(.system(size: 14))
+                .foregroundStyle(copied ? AnyShapeStyle(Palette.ok) : AnyShapeStyle(.secondary))
+                .frame(width: 32, height: 24)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(copied ? Text("Copied") : Text("Copy link"))
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(copied ? Text("Copied") : Text("Copy link"))
+          if way == .account {
+            OnboardingNumbered(number: 2, text: signInLine)
+            OnboardingNumbered(number: 3, text: Text("It appears here by itself")) {
+              ProgressView().controlSize(.small)
+            }
+          } else {
+            OnboardingNumbered(
+              number: 2,
+              text: Text(
+                "Install it, then open \(Text("Settings › Remote access").foregroundStyle(.primary).fontWeight(.medium))")
+            )
+            OnboardingNumbered(
+              number: 3,
+              text: Text(
+                "Choose \(Text("Add device").foregroundStyle(.primary).fontWeight(.medium)) and scan the code it shows"))
+          }
         }
+        .padding(.top, 20)
+      } actions: {
+        ShareLink(item: app.account.downloadURL) {
+          Label("Send the link to my computer", icon: .share)
+        }
+        .buttonStyle(.primary(.large, fill: true))
         if way == .account {
-          OnboardingNumbered(number: 2, text: signInLine)
-          OnboardingNumbered(number: 3, text: Text("It appears here by itself")) {
-            ProgressView().controlSize(.small)
-          }
+          Button("Skip for now", action: skip).buttonStyle(.ghost(.large, fill: true))
         } else {
-          OnboardingNumbered(
-            number: 2,
-            text: Text(
-              "Install it, then open \(Text("Settings › Remote access").foregroundStyle(.primary).fontWeight(.medium))")
-          )
-          OnboardingNumbered(
-            number: 3,
-            text: Text(
-              "Choose \(Text("Add device").foregroundStyle(.primary).fontWeight(.medium)) and scan the code it shows"))
+          Button("I've installed it", action: scan).buttonStyle(.ghost(.large, fill: true))
         }
       }
-      .padding(.top, 20)
-    } actions: {
-      ShareLink(item: app.account.downloadURL) {
-        Label("Send the link to my computer", icon: .share)
+      .task {
+        guard way == .account else { return }
+        await watch()
       }
-      .buttonStyle(.primary(.large, fill: true))
-      if way == .account {
-        Button("Skip for now", action: skip).buttonStyle(.ghost(.large, fill: true))
-      } else {
-        Button("I've installed it", action: scan).buttonStyle(.ghost(.large, fill: true))
-      }
-    }
-    .task {
-      guard way == .account else { return }
-      await watch()
     }
   }
 
@@ -880,7 +890,7 @@ struct OnboardingInstall: View {
 struct OnboardingNotifications: View {
   let progress: (Int, Int)
   let done: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private static let kinds: [(NotificationKind, ImageResource, LocalizedStringKey, LocalizedStringKey)] = [
     (.permission, .hand, "Requests that wait for you", "Allow or deny from the notification"),
@@ -889,72 +899,74 @@ struct OnboardingNotifications: View {
   ]
 
   var body: some View {
-    @Bindable var notifications = NotificationsModel.shared
-    let hosts = app.hosts.filter(HostNotificationChoices.offered(by:))
-    OnboardingContent(
-      progress: progress, title: Text("Know when you're needed"),
-      lead: Text(
-        "Your computers tell this \(UIDevice.current.model) when an agent waits for you, even with Kettu closed.")
-    ) {
-      VStack(spacing: 0) {
-        ForEach(Array(Self.kinds.enumerated()), id: \.offset) { index, row in
-          OnboardingListRow(title: Text(row.2), note: Text(row.3)) {
-            Tile(icon: row.1)
+    WithPerceptionTracking {
+      @Perception.Bindable var notifications = NotificationsModel.shared
+      let hosts = app.hosts.filter(HostNotificationChoices.offered(by:))
+      OnboardingContent(
+        progress: progress, title: Text("Know when you're needed"),
+        lead: Text(
+          "Your computers tell this \(UIDevice.current.model) when an agent waits for you, even with Kettu closed.")
+      ) {
+        VStack(spacing: 0) {
+          ForEach(Array(Self.kinds.enumerated()), id: \.offset) { index, row in
+            OnboardingListRow(title: Text(row.2), note: Text(row.3)) {
+              Tile(icon: row.1)
+            } trail: {
+              Toggle(isOn: binding(row.0, hosts)) { Text(row.2) }
+                .kettuLabelsHidden()
+                .toggleStyle(.soft)
+            }
+            .disabled(hosts.allSatisfy { notifications.states[$0.id] == nil })
+            .onboardingSeparator(index > 0)
+          }
+          OnboardingListRow(title: Text("Live Activity"), note: Text("Requests that wait, on the Lock Screen")) {
+            Tile(icon: .phone)
           } trail: {
-            Toggle(isOn: binding(row.0, hosts)) { Text(row.2) }
+            Toggle(isOn: $notifications.liveActivity) { Text("Live Activity") }
               .kettuLabelsHidden()
               .toggleStyle(.soft)
           }
-          .disabled(hosts.allSatisfy { notifications.states[$0.id] == nil })
-          .onboardingSeparator(index > 0)
+          .onboardingSeparator(true)
         }
-        OnboardingListRow(title: Text("Live Activity"), note: Text("Requests that wait, on the Lock Screen")) {
-          Tile(icon: .phone)
-        } trail: {
-          Toggle(isOn: $notifications.liveActivity) { Text("Live Activity") }
-            .kettuLabelsHidden()
-            .toggleStyle(.soft)
+        .padding(.horizontal, -4)
+        .padding(.top, 14)
+        if !hosts.isEmpty {
+          Text(
+            "For \(hosts.map(\.info.name).formatted(.list(type: .and))). Change it for each computer in Settings › Notifications."
+          )
+          .font(.system(size: 13))
+          .lineSpacing(2)
+          .foregroundStyle(Palette.ink3)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 8)
         }
-        .onboardingSeparator(true)
-      }
-      .padding(.horizontal, -4)
-      .padding(.top, 14)
-      if !hosts.isEmpty {
-        Text(
-          "For \(hosts.map(\.info.name).formatted(.list(type: .and))). Change it for each computer in Settings › Notifications."
-        )
-        .font(.system(size: 13))
-        .lineSpacing(2)
-        .foregroundStyle(Palette.ink3)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.top, 8)
-      }
-      if !app.star.starred(app) {
-        StarBlock().padding(.top, 14)
-      }
-    } actions: {
-      switch notifications.authorization {
-      case .notDetermined:
-        Button {
-          Task {
-            await notifications.requestAuthorization()
-            done()
+        if !app.star.starred(app) {
+          StarBlock().padding(.top, 14)
+        }
+      } actions: {
+        switch notifications.authorization {
+        case .notDetermined:
+          Button {
+            Task {
+              await notifications.requestAuthorization()
+              done()
+            }
+          } label: {
+            Label("Turn on notifications", icon: .bell)
           }
-        } label: {
-          Label("Turn on notifications", icon: .bell)
+          .buttonStyle(.primary(.large, fill: true))
+          Button("Not now", action: done).buttonStyle(.ghost(.large, fill: true))
+        case .denied:
+          OnboardingFine(icon: .bellOff, text: Text("Notifications for Kettu are off in iOS Settings."))
+            .padding(.bottom, 8)
+          Button("Done", action: done).buttonStyle(.primary(.large, fill: true))
+        default:
+          Button("Done", action: done).buttonStyle(.primary(.large, fill: true))
         }
-        .buttonStyle(.primary(.large, fill: true))
-        Button("Not now", action: done).buttonStyle(.ghost(.large, fill: true))
-      case .denied:
-        OnboardingFine(icon: .bellOff, text: Text("Notifications for Kettu are off in iOS Settings."))
-          .padding(.bottom, 8)
-        Button("Done", action: done).buttonStyle(.primary(.large, fill: true))
-      default:
-        Button("Done", action: done).buttonStyle(.primary(.large, fill: true))
       }
+      .task { await notifications.refreshAuthorization() }
+      .task { await app.star.refresh(app) }
     }
-    .task { await notifications.refreshAuthorization() }
-    .task { await app.star.refresh(app) }
   }
 
   /// On while every computer that said its choices has it on; a change goes to each of them.

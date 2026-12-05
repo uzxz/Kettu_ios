@@ -8,68 +8,70 @@ struct RoutineChangeCard: View {
   let entry: RoutineChangeEntry
   let model: SessionModel
   @Environment(\.answersInDock) private var answersInDock
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var busy: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .top, spacing: 9) {
-        Image(icon: .routines)
-          .font(Typography.icon(19))
-          .foregroundStyle(entry.action == .delete ? Palette.dangerStrong : Palette.ink2)
-          .padding(.top, 2)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 1) {
-          title
-            .threadFont(16, .semibold, relativeTo: .callout)
-            .foregroundStyle(Palette.ink)
-          who
-            .threadFont(14, relativeTo: .subheadline)
-            .foregroundStyle(Palette.threadMuted)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.horizontal, 14)
-      .padding(.top, 13)
-      .padding(.bottom, answersInDock && entry.routineId == nil ? 14 : 10)
-
-      if let routineId = entry.routineId {
-        Button {
-          app.open(.routine(hostId: model.host.id, routineId: routineId))
-        } label: {
-          HStack(spacing: 4) {
-            Text("View in Routines")
-            Image(icon: .chevronRight).font(Typography.icon(12))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 9) {
+          Image(icon: .routines)
+            .font(Typography.icon(19))
+            .foregroundStyle(entry.action == .delete ? Palette.dangerStrong : Palette.ink2)
+            .padding(.top, 2)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 1) {
+            title
+              .threadFont(16, .semibold, relativeTo: .callout)
+              .foregroundStyle(Palette.ink)
+            who
+              .threadFont(14, relativeTo: .subheadline)
+              .foregroundStyle(Palette.threadMuted)
+              .fixedSize(horizontal: false, vertical: true)
           }
-          .threadFont(13, .medium, relativeTo: .footnote)
-          .foregroundStyle(Palette.control)
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.plain)
         .padding(.horizontal, 14)
-        .padding(.bottom, answersInDock ? 13 : 10)
-      }
+        .padding(.top, 13)
+        .padding(.bottom, answersInDock && entry.routineId == nil ? 14 : 10)
 
-      if !answersInDock {
-        RoutineChangeDock(entry: entry, host: model.host)
-          .padding(.horizontal, 12)
-          .padding(.bottom, 12)
-        CardRule()
-        AnswerButtons(answers: answers, busy: busy) { item in
-          busy = item.id
-          Task {
-            await model.answerRoutineChange(entry.id, decision: item.id == "confirm" ? .confirm : .decline)
-            busy = nil
+        if let routineId = entry.routineId {
+          Button {
+            app.open(.routine(hostId: model.host.id, routineId: routineId))
+          } label: {
+            HStack(spacing: 4) {
+              Text("View in Routines")
+              Image(icon: .chevronRight).font(Typography.icon(12))
+            }
+            .threadFont(13, .medium, relativeTo: .footnote)
+            .foregroundStyle(Palette.control)
           }
+          .buttonStyle(.plain)
+          .padding(.horizontal, 14)
+          .padding(.bottom, answersInDock ? 13 : 10)
         }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
+
+        if !answersInDock {
+          RoutineChangeDock(entry: entry, host: model.host)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+          CardRule()
+          AnswerButtons(answers: answers, busy: busy) { item in
+            busy = item.id
+            Task {
+              await model.answerRoutineChange(entry.id, decision: item.id == "confirm" ? .confirm : .decline)
+              busy = nil
+            }
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
+        }
       }
+      .requestCard()
+      .waitingCard(true)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Routine change request"))
     }
-    .requestCard()
-    .waitingCard(true)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("Routine change request"))
   }
 
   private var title: Text {
@@ -134,26 +136,28 @@ struct RoutineChangeDock: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 7) {
-      DockFacts {
-        ForEach(rows) { row in
-          DockFact(label: label(for: row.field), width: 86, compact: true) {
-            rowValue(row)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 7) {
+        DockFacts {
+          ForEach(rows) { row in
+            DockFact(label: label(for: row.field), width: 86, compact: true) {
+              rowValue(row)
+            }
+          }
+          if showPrompt {
+            DockFact(label: Text("Prompt"), width: 86, compact: true) {
+              promptValue
+            }
           }
         }
-        if showPrompt {
-          DockFact(label: Text("Prompt"), width: 86, compact: true) {
-            promptValue
-          }
+        if let note = footerNote {
+          note
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink2)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
         }
-      }
-      if let note = footerNote {
-        note
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink2)
-          .lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 4)
       }
     }
   }
@@ -323,37 +327,39 @@ struct RoutineChangeDock: View {
 struct RoutineChangeLine: View {
   let entry: RoutineChangeEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    HStack(spacing: 7) {
-      Image(icon: mark.icon)
-        .font(Typography.icon(14))
-        .foregroundStyle(mark.color)
-        .frame(width: Typography.iconSpace(14))
-        .accessibilityHidden(true)
-      words.lineLimit(1).truncationMode(.tail)
-      Spacer(minLength: 8)
-      if let device = model.otherDevice(entry.device) {
-        Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
-      }
-      if let routineId = openRoutineId {
-        Button {
-          app.open(.routine(hostId: model.host.id, routineId: routineId))
-        } label: {
-          HStack(spacing: 3) {
-            Text("Open").fontWeight(.medium)
-            Image(icon: .chevronRight).font(Typography.icon(12))
-          }
+    WithPerceptionTracking {
+      HStack(spacing: 7) {
+        Image(icon: mark.icon)
+          .font(Typography.icon(14))
+          .foregroundStyle(mark.color)
+          .frame(width: Typography.iconSpace(14))
+          .accessibilityHidden(true)
+        words.lineLimit(1).truncationMode(.tail)
+        Spacer(minLength: 8)
+        if let device = model.otherDevice(entry.device) {
+          Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(Palette.control)
-        .fixedSize()
+        if let routineId = openRoutineId {
+          Button {
+            app.open(.routine(hostId: model.host.id, routineId: routineId))
+          } label: {
+            HStack(spacing: 3) {
+              Text("Open").fontWeight(.medium)
+              Image(icon: .chevronRight).font(Typography.icon(12))
+            }
+          }
+          .buttonStyle(.plain)
+          .foregroundStyle(Palette.control)
+          .fixedSize()
+        }
       }
+      .threadFont(13.5, relativeTo: .footnote)
+      .foregroundStyle(Palette.threadMuted)
+      .frame(minHeight: 24)
     }
-    .threadFont(13.5, relativeTo: .footnote)
-    .foregroundStyle(Palette.threadMuted)
-    .frame(minHeight: 24)
   }
 
   private var openRoutineId: String? {
@@ -409,10 +415,12 @@ struct RoutineRouteView: View {
   @State private var store = RoutinesStore()
 
   var body: some View {
-    RoutinePage(store: store, host: host, routineId: routineId) { dismiss() }
-      .task(id: host.state.isConnected) {
-        guard host.state.isConnected else { return }
-        await store.follow(host)
-      }
+    WithPerceptionTracking {
+      RoutinePage(store: store, host: host, routineId: routineId) { dismiss() }
+        .task(id: host.state.isConnected) {
+          guard host.state.isConnected else { return }
+          await store.follow(host)
+        }
+    }
   }
 }

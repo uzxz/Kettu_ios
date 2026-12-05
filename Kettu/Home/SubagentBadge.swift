@@ -11,39 +11,41 @@ struct SubagentBadge: View {
   @State private var listing = false
 
   var body: some View {
-    let listed = SubagentList.listed(subagents, showFinished: showFinished)
-    let running = listed.count(where: \.working)
-    if !listed.isEmpty {
-      Button {
-        listing = true
-      } label: {
-        HStack(spacing: 3) {
-          Image(icon: .bot).font(Typography.icon(13)).foregroundStyle(.tertiary)
-          Text(verbatim: "\(running > 0 ? running : listed.count)").monospacedDigit()
-          if running > 0 {
-            // In an overlay: the spinner's first baseline is its top, which would drop the badge
-            // below the title whose baseline it is aligned with.
-            Color.clear.frame(width: 10, height: 10)
-              .overlay { ProgressView().controlSize(.mini).scaleEffect(0.75) }
+    WithPerceptionTracking {
+      let listed = SubagentList.listed(subagents, showFinished: showFinished)
+      let running = listed.count(where: \.working)
+      if !listed.isEmpty {
+        Button {
+          listing = true
+        } label: {
+          HStack(spacing: 3) {
+            Image(icon: .bot).font(Typography.icon(13)).foregroundStyle(.tertiary)
+            Text(verbatim: "\(running > 0 ? running : listed.count)").monospacedDigit()
+            if running > 0 {
+              // In an overlay: the spinner's first baseline is its top, which would drop the badge
+              // below the title whose baseline it is aligned with.
+              Color.clear.frame(width: 10, height: 10)
+                .overlay { ProgressView().controlSize(.mini).scaleEffect(0.75) }
+            }
           }
+          .font(.system(size: 11.5, weight: .medium))
+          .foregroundStyle(.secondary)
+          .padding(.leading, 5)
+          .padding(.trailing, running > 0 ? 4 : 6)
+          .frame(height: 18)
+          .background(Palette.subtle, in: Capsule())
+          .contentShape(Capsule())
         }
-        .font(.system(size: 11.5, weight: .medium))
-        .foregroundStyle(.secondary)
-        .padding(.leading, 5)
-        .padding(.trailing, running > 0 ? 4 : 6)
-        .frame(height: 18)
-        .background(Palette.subtle, in: Capsule())
-        .contentShape(Capsule())
-      }
-      .buttonStyle(.borderless)
-      .accessibilityLabel(
-        running > 0
-          ? Text("^[\(running) sub-agent](inflect: true) running")
-          : Text("^[\(listed.count) sub-agent](inflect: true)")
-      )
-      .popover(isPresented: $listing) {
-        SubagentList(host: host, subagents: subagents) { listing = false }
-          .presentationCompactAdaptation(.popover)
+        .buttonStyle(.borderless)
+        .accessibilityLabel(
+          running > 0
+            ? Text("^[\(running) sub-agent](inflect: true) running")
+            : Text("^[\(listed.count) sub-agent](inflect: true)")
+        )
+        .popover(isPresented: $listing) {
+          SubagentList(host: host, subagents: subagents) { listing = false }
+            .presentationCompactAdaptation(.popover)
+        }
       }
     }
   }
@@ -59,7 +61,7 @@ struct SubagentList: View {
   let dismiss: () -> Void
   @AppStorage(showFinishedKey) private var showFinished = false
   @State private var details = SubSessionDetails()
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   static func listed(_ all: [SessionSummary], showFinished: Bool) -> [SessionSummary] {
@@ -69,42 +71,44 @@ struct SubagentList: View {
   }
 
   var body: some View {
-    let listed = Self.listed(subagents, showFinished: showFinished)
-    let running = listed.count(where: \.working)
-    VStack(alignment: .leading, spacing: 0) {
-      HStack {
-        Text("Sub-agents of this session").fontWeight(.medium)
-        Spacer(minLength: 8)
-        if running > 0 { Text("\(running) running").monospacedDigit() }
-      }
-      .font(.subheadline)
-      .foregroundStyle(.secondary)
-      .padding(.horizontal, 14)
-      .padding(.top, 12)
-      .padding(.bottom, 4)
-      ScrollView {
-        VStack(spacing: 0) {
-          ForEach(listed) { agent in
-            Button {
-              open(agent)
-            } label: {
-              item(agent)
+    WithPerceptionTracking {
+      let listed = Self.listed(subagents, showFinished: showFinished)
+      let running = listed.count(where: \.working)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Text("Sub-agents of this session").fontWeight(.medium)
+          Spacer(minLength: 8)
+          if running > 0 { Text("\(running) running").monospacedDigit() }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 4)
+        ScrollView {
+          VStack(spacing: 0) {
+            ForEach(listed) { agent in
+              Button {
+                open(agent)
+              } label: {
+                item(agent)
+              }
+              .buttonStyle(PanelRowStyle())
             }
-            .buttonStyle(PanelRowStyle())
           }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(maxHeight: 320)
+        .fixedSize(horizontal: false, vertical: true)
+        Divider().padding(.vertical, 4)
+        Toggle("Show finished sub-agents", isOn: $showFinished)
+          .font(.subheadline)
+          .padding(.horizontal, 14)
+          .padding(.bottom, 10)
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: 320)
-      .fixedSize(horizontal: false, vertical: true)
-      Divider().padding(.vertical, 4)
-      Toggle("Show finished sub-agents", isOn: $showFinished)
-        .font(.subheadline)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 10)
+      .frame(width: 300)
+      .task(id: SubSessionDetails.key(host, listed)) { await details.refresh(host, listed) }
     }
-    .frame(width: 300)
-    .task(id: SubSessionDetails.key(host, listed)) { await details.refresh(host, listed) }
   }
 
   private func item(_ agent: SessionSummary) -> some View {

@@ -11,7 +11,7 @@ struct TerminalPage: View {
   /// Whether the project is a Git repository, for the mark on its line outside a session.
   var repo = false
 
-  @Environment(AppModel.self) private var app: AppModel?
+  @Environment(\.appModelOptional) private var app: AppModel?
   @Environment(\.dismiss) private var dismiss
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.openURL) private var openURL
@@ -37,56 +37,58 @@ struct TerminalPage: View {
   }
 
   var body: some View {
-    Group {
-      if let model {
-        content(model)
-      } else {
-        PanelEmpty(
-          icon: .terminal, title: Text("Terminals are off on \(host.displayName)"),
-          detail: Text("A terminal runs as you on the computer, so its owner turns it on there, in Remote access.")
-        ) {
-          NavigationLink {
-            HostManagePage(host: host, page: .remote)
-          } label: {
-            Label("Remote access on \(host.displayName)", icon: .wifi).labelStyle(.titleAndIcon)
+    WithPerceptionTracking {
+      Group {
+        if let model {
+          content(model)
+        } else {
+          PanelEmpty(
+            icon: .terminal, title: Text("Terminals are off on \(host.displayName)"),
+            detail: Text("A terminal runs as you on the computer, so its owner turns it on there, in Remote access.")
+          ) {
+            NavigationLink {
+              HostManagePage(host: host, page: .remote)
+            } label: {
+              Label("Remote access on \(host.displayName)", icon: .wifi).labelStyle(.titleAndIcon)
+            }
           }
+          .frame(maxHeight: .infinity, alignment: .top)
         }
-        .frame(maxHeight: .infinity, alignment: .top)
       }
-    }
-    .panelPage(Text("Terminal"), subtitle: cwd.map(host.projectName), gradient: false)
-    .task {
-      guard let model = TerminalsModel.of(host) else { return }
-      _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
-      self.model = model
-      await model.reopenIfNeeded()
-      if !model.loaded { await model.reload() }
-      openFirst(model)
-      await lock.unlock(automatic: true)
-    }
-    .kettuOnChange(of: host.terminalAllowed) { _, allowed in
-      if !allowed { turnedOff = true }
-    }
-    .alert("Terminal turned off", isPresented: $turnedOff) {
-      Button("OK") { dismiss() }
-    } message: {
-      Text("The owner of this computer stopped letting devices use its terminal. Its terminals keep running there.")
-    }
-    .onDisappear {
-      lock.leave()
-      model?.show(nil, in: cwd)
-    }
-    .kettuOnChange(of: appLocked) { _, locked in
-      if lock.appLockChanged(locked) {
-        Task { await lock.unlock(automatic: true) }
+      .panelPage(Text("Terminal"), subtitle: cwd.map(host.projectName), gradient: false)
+      .task {
+        guard let model = TerminalsModel.of(host) else { return }
+        _ = lock.arrive(phase: scenePhase, appLocked: appLocked)
+        self.model = model
+        await model.reopenIfNeeded()
+        if !model.loaded { await model.reload() }
+        openFirst(model)
+        await lock.unlock(automatic: true)
       }
-    }
-    .kettuOnChange(of: scenePhase) { old, phase in
-      if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
-        Task { await lock.unlock(automatic: true) }
+      .kettuOnChange(of: host.terminalAllowed) { _, allowed in
+        if !allowed { turnedOff = true }
       }
+      .alert("Terminal turned off", isPresented: $turnedOff) {
+        Button("OK") { dismiss() }
+      } message: {
+        Text("The owner of this computer stopped letting devices use its terminal. Its terminals keep running there.")
+      }
+      .onDisappear {
+        lock.leave()
+        model?.show(nil, in: cwd)
+      }
+      .kettuOnChange(of: appLocked) { _, locked in
+        if lock.appLockChanged(locked) {
+          Task { await lock.unlock(automatic: true) }
+        }
+      }
+      .kettuOnChange(of: scenePhase) { old, phase in
+        if lock.sceneChanged(from: old, to: phase, appLocked: appLocked) {
+          Task { await lock.unlock(automatic: true) }
+        }
+      }
+      .kettuOnChange(of: canType, initial: true) { model?.canType = canType }
     }
-    .kettuOnChange(of: canType, initial: true) { model?.canType = canType }
   }
 
   // MARK: Parts

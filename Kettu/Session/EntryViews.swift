@@ -6,143 +6,145 @@ struct ConversationItemView: View, Equatable {
   let model: SessionModel
   /// The last item of a thread whose turn still runs.
   var latest = false
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.model === rhs.model && lhs.latest == rhs.latest
   }
 
   var body: some View {
-    switch item {
-    case .user(let entry):
-      if model.origin == .subagent {
-        SubagentInstructions(entry: entry, model: model)
-      } else if let from = entry.from, let ended = from.ended {
-        ReportLine(from: from, ended: ended, host: model.host)
-      } else if entry.from != nil || entry.kettu == true {
-        QuotedMessage(entry: entry, model: model)
-      } else {
-        UserMessage(entry: entry, model: model)
+    WithPerceptionTracking {
+      switch item {
+      case .user(let entry):
+        if model.origin == .subagent {
+          SubagentInstructions(entry: entry, model: model)
+        } else if let from = entry.from, let ended = from.ended {
+          ReportLine(from: from, ended: ended, host: model.host)
+        } else if entry.from != nil || entry.kettu == true {
+          QuotedMessage(entry: entry, model: model)
+        } else {
+          UserMessage(entry: entry, model: model)
+        }
+      case .agent(let entry): AgentMessage(entry: entry, model: model)
+      case .replyPart(let part): AgentMessage(part: part, model: model)
+      case .work(let id, let steps): WorkLine(id: id, steps: steps, model: model, latest: latest)
+      case .permission(let tool):
+        if case .form(let server, let message, let fields) = tool.permission?.elicitation,
+          ElicitationFormCard.draws(fields)
+        {
+          ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model)
+        } else if case .url(let server, let message, let url) = tool.permission?.elicitation {
+          ElicitationLinkCard(tool: tool, server: server, message: message, url: url, model: model)
+        } else if tool.permission?.questions?.isEmpty == false {
+          QuestionCard(tool: tool, model: model)
+        } else if tool.permission?.plan != nil {
+          PlanApprovalCard(tool: tool, model: model)
+        } else {
+          PermissionCard(tool: tool, model: model)
+        }
+      case .answered(let tool): AnsweredStep(tool: tool, model: model)
+      case .workflowSuggestion(let tool): WorkflowSuggestionCard(tool: tool, model: model)
+      case .workflowCreated(let tool): WorkflowCreatedCard(tool: tool, model: model)
+      case .subagent(let entry): ThreadSessionCard(entry: entry, host: model.host)
+      case .notice(let entry): NoticeCard(entry: entry, model: model)
+      case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, model: model, trailing: afterUser)
+      case .git(let entry): GitLine(entry: entry, model: model)
+      case .artifact(let entry): ThreadArtifactCard(entry: entry, model: model)
+      case .compaction(let entry): CompactionMarker(entry: entry)
+      case .deviceAccess(let entry):
+        if entry.decision == nil {
+          DeviceAccessCard(entry: entry, agentName: model.agentName, model: model)
+        } else {
+          DeviceAccessLine(entry: entry, model: model)
+        }
+      case .projectMcp(let entry):
+        if entry.notice == true {
+          ProjectMcpNotice(entry: entry, agentName: model.agentName)
+        } else if entry.decision == nil {
+          ProjectMcpCard(entry: entry, agentName: model.agentName, model: model)
+        } else {
+          ProjectMcpLine(entry: entry, model: model)
+        }
+      case .mcpChange(let entry):
+        if entry.outcome == nil {
+          McpChangeCard(entry: entry, model: model)
+        } else {
+          McpChangeLine(entry: entry, model: model)
+        }
+      case .botDispatch(let entry):
+        BotDispatchCard(entry: entry, model: model)
+      case .botHandoff(let entry):
+        BotHandoffRow(entry: entry, model: model)
+      case .botChange(let entry):
+        if entry.outcome == nil {
+          BotChangeCard(entry: entry, model: model)
+        } else {
+          BotChangeLine(entry: entry, model: model)
+        }
+      case .routineChange(let entry):
+        if entry.outcome == nil {
+          RoutineChangeCard(entry: entry, model: model)
+        } else {
+          RoutineChangeLine(entry: entry, model: model)
+        }
+      case .genui(let entry):
+        GenUiCardView(entry: entry, model: model)
+      case .projectHooks(let entry):
+        if entry.decision == nil {
+          ProjectHooksCard(entry: entry, agentName: model.agentName, model: model)
+        } else {
+          ProjectHooksLine(entry: entry, model: model)
+        }
+      case .takeover(let entry): TakeoverLine(entry: entry, host: model.host)
+      case .hostRequest(let entry):
+        if entry.answer == nil {
+          HostRequestCard(entry: entry, model: model)
+        } else {
+          HostRequestLine(entry: entry, model: model)
+        }
+      case .memory(let entry):
+        if entry.status == .proposed {
+          MemoryProposalCard(entry: entry, model: model)
+        } else {
+          MemoryProposalLine(entry: entry, model: model)
+        }
+      case .controlAsk(let entry):
+        if entry.outcome == nil {
+          ControlAskCard(entry: entry, model: model)
+        } else {
+          ControlAskLine(entry: entry, model: model)
+        }
+      case .controlNote(let entry): ControlNoteDivider(entry: entry, agentName: model.agentName)
+      case .problemReport(let entry):
+        if entry.outcome == nil {
+          ProblemReportCard(entry: entry, model: model)
+        } else {
+          ProblemReportLine(entry: entry, model: model)
+        }
+      case .marketPublish(let entry):
+        if entry.outcome == nil {
+          PublishCard(entry: entry, model: model)
+        } else {
+          PublishLine(entry: entry, model: model)
+        }
+      case .settingsChange(let entry) where entry.outcome != nil:
+        SettingsChangeLine(entry: entry, model: model)
+      case .surfaceAccess(let entry) where entry.decision != nil:
+        SurfaceAccessLine(entry: entry, model: model)
+      case .settingsChange(let entry):
+        SettingsChangeCard(
+          entry: entry, agentName: model.agentName, computer: model.host.displayName,
+          viewInSettings: entry.hostPage.map { page in { app.open(.manage(model.host.id, page)) } })
+      case .surfaceAccess(let entry):
+        SurfaceAccessCard(entry: entry, agentId: model.agentId ?? "", agentName: model.agentName)
+      case .elicitation(let tool, let asked): ElicitationLine(tool: tool, asked: asked, model: model)
+      case .stepCheck(let tool, let kind): StepCheckCard(tool: tool, kind: kind, model: model)
+      case .taskDelivery(let entry): TaskDeliveryBlock(entry: entry, model: model)
+      case .pluginDenial(let entry): PluginDenialLine(entry: entry)
+      case .changes(_, let files): ChangesCard(files: files, model: model)
+      case .turnFooter(_, let reply, let durationMs): TurnFooter(reply: reply, durationMs: durationMs, model: model)
+      case .unsupported: UnsupportedCard(computer: model.host.displayName)
       }
-    case .agent(let entry): AgentMessage(entry: entry, model: model)
-    case .replyPart(let part): AgentMessage(part: part, model: model)
-    case .work(let id, let steps): WorkLine(id: id, steps: steps, model: model, latest: latest)
-    case .permission(let tool):
-      if case .form(let server, let message, let fields) = tool.permission?.elicitation,
-        ElicitationFormCard.draws(fields)
-      {
-        ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model)
-      } else if case .url(let server, let message, let url) = tool.permission?.elicitation {
-        ElicitationLinkCard(tool: tool, server: server, message: message, url: url, model: model)
-      } else if tool.permission?.questions?.isEmpty == false {
-        QuestionCard(tool: tool, model: model)
-      } else if tool.permission?.plan != nil {
-        PlanApprovalCard(tool: tool, model: model)
-      } else {
-        PermissionCard(tool: tool, model: model)
-      }
-    case .answered(let tool): AnsweredStep(tool: tool, model: model)
-    case .workflowSuggestion(let tool): WorkflowSuggestionCard(tool: tool, model: model)
-    case .workflowCreated(let tool): WorkflowCreatedCard(tool: tool, model: model)
-    case .subagent(let entry): ThreadSessionCard(entry: entry, host: model.host)
-    case .notice(let entry): NoticeCard(entry: entry, model: model)
-    case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, model: model, trailing: afterUser)
-    case .git(let entry): GitLine(entry: entry, model: model)
-    case .artifact(let entry): ThreadArtifactCard(entry: entry, model: model)
-    case .compaction(let entry): CompactionMarker(entry: entry)
-    case .deviceAccess(let entry):
-      if entry.decision == nil {
-        DeviceAccessCard(entry: entry, agentName: model.agentName, model: model)
-      } else {
-        DeviceAccessLine(entry: entry, model: model)
-      }
-    case .projectMcp(let entry):
-      if entry.notice == true {
-        ProjectMcpNotice(entry: entry, agentName: model.agentName)
-      } else if entry.decision == nil {
-        ProjectMcpCard(entry: entry, agentName: model.agentName, model: model)
-      } else {
-        ProjectMcpLine(entry: entry, model: model)
-      }
-    case .mcpChange(let entry):
-      if entry.outcome == nil {
-        McpChangeCard(entry: entry, model: model)
-      } else {
-        McpChangeLine(entry: entry, model: model)
-      }
-    case .botDispatch(let entry):
-      BotDispatchCard(entry: entry, model: model)
-    case .botHandoff(let entry):
-      BotHandoffRow(entry: entry, model: model)
-    case .botChange(let entry):
-      if entry.outcome == nil {
-        BotChangeCard(entry: entry, model: model)
-      } else {
-        BotChangeLine(entry: entry, model: model)
-      }
-    case .routineChange(let entry):
-      if entry.outcome == nil {
-        RoutineChangeCard(entry: entry, model: model)
-      } else {
-        RoutineChangeLine(entry: entry, model: model)
-      }
-    case .genui(let entry):
-      GenUiCardView(entry: entry, model: model)
-    case .projectHooks(let entry):
-      if entry.decision == nil {
-        ProjectHooksCard(entry: entry, agentName: model.agentName, model: model)
-      } else {
-        ProjectHooksLine(entry: entry, model: model)
-      }
-    case .takeover(let entry): TakeoverLine(entry: entry, host: model.host)
-    case .hostRequest(let entry):
-      if entry.answer == nil {
-        HostRequestCard(entry: entry, model: model)
-      } else {
-        HostRequestLine(entry: entry, model: model)
-      }
-    case .memory(let entry):
-      if entry.status == .proposed {
-        MemoryProposalCard(entry: entry, model: model)
-      } else {
-        MemoryProposalLine(entry: entry, model: model)
-      }
-    case .controlAsk(let entry):
-      if entry.outcome == nil {
-        ControlAskCard(entry: entry, model: model)
-      } else {
-        ControlAskLine(entry: entry, model: model)
-      }
-    case .controlNote(let entry): ControlNoteDivider(entry: entry, agentName: model.agentName)
-    case .problemReport(let entry):
-      if entry.outcome == nil {
-        ProblemReportCard(entry: entry, model: model)
-      } else {
-        ProblemReportLine(entry: entry, model: model)
-      }
-    case .marketPublish(let entry):
-      if entry.outcome == nil {
-        PublishCard(entry: entry, model: model)
-      } else {
-        PublishLine(entry: entry, model: model)
-      }
-    case .settingsChange(let entry) where entry.outcome != nil:
-      SettingsChangeLine(entry: entry, model: model)
-    case .surfaceAccess(let entry) where entry.decision != nil:
-      SurfaceAccessLine(entry: entry, model: model)
-    case .settingsChange(let entry):
-      SettingsChangeCard(
-        entry: entry, agentName: model.agentName, computer: model.host.displayName,
-        viewInSettings: entry.hostPage.map { page in { app.open(.manage(model.host.id, page)) } })
-    case .surfaceAccess(let entry):
-      SurfaceAccessCard(entry: entry, agentId: model.agentId ?? "", agentName: model.agentName)
-    case .elicitation(let tool, let asked): ElicitationLine(tool: tool, asked: asked, model: model)
-    case .stepCheck(let tool, let kind): StepCheckCard(tool: tool, kind: kind, model: model)
-    case .taskDelivery(let entry): TaskDeliveryBlock(entry: entry, model: model)
-    case .pluginDenial(let entry): PluginDenialLine(entry: entry)
-    case .changes(_, let files): ChangesCard(files: files, model: model)
-    case .turnFooter(_, let reply, let durationMs): TurnFooter(reply: reply, durationMs: durationMs, model: model)
-    case .unsupported: UnsupportedCard(computer: model.host.displayName)
     }
   }
 }
@@ -161,7 +163,7 @@ extension EnvironmentValues {
 struct UserMessage: View {
   let entry: UserEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.sessionUserBubbleLeadingInset) private var bubbleLeadingInset
   @State private var expanded = false
   @State private var whole: CGFloat = 0
@@ -169,30 +171,32 @@ struct UserMessage: View {
   @ScaledMetric(relativeTo: .callout) private var size: CGFloat = 16
 
   var body: some View {
-    let attachments = entry.content.attachments
-    let text = entry.content.plainText
-    let genUiNotice = (attachments.isEmpty && !carries) ? GenUiActionNotice.parse(text) : nil
-    VStack(alignment: .trailing, spacing: 6) {
-      if let genUiNotice {
-        GenUiActionRow(notice: genUiNotice)
-      } else {
-        if !attachments.isEmpty {
-          SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
+    WithPerceptionTracking {
+      let attachments = entry.content.attachments
+      let text = entry.content.plainText
+      let genUiNotice = (attachments.isEmpty && !carries) ? GenUiActionNotice.parse(text) : nil
+      VStack(alignment: .trailing, spacing: 6) {
+        if let genUiNotice {
+          GenUiActionRow(notice: genUiNotice)
+        } else {
+          if !attachments.isEmpty {
+            SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
+          }
+          if carries {
+            richBubble.padding(.leading, bubbleLeadingInset)
+          } else if !text.isEmpty || attachments.isEmpty {
+            bubble(text).padding(.leading, bubbleLeadingInset)
+          }
+          if entry.content.commandRun != nil || entry.attached?.isEmpty == false {
+            SentExpansion(run: entry.content.commandRun, attached: entry.attached ?? [])
+          }
         }
-        if carries {
-          richBubble.padding(.leading, bubbleLeadingInset)
-        } else if !text.isEmpty || attachments.isEmpty {
-          bubble(text).padding(.leading, bubbleLeadingInset)
-        }
-        if entry.content.commandRun != nil || entry.attached?.isEmpty == false {
-          SentExpansion(run: entry.content.commandRun, attached: entry.attached ?? [])
-        }
+        if let device = otherDevice { note(icon: Self.icon(device.name), Text("Sent from \(device.name)")) }
+        if isRoutinePrompt, let routine = model.session?.routine { RoutineSentLine(routine: routine, host: model.host) }
+        if entry.steered == true { note(icon: .subsession, Text("Steered")) }
       }
-      if let device = otherDevice { note(icon: Self.icon(device.name), Text("Sent from \(device.name)")) }
-      if isRoutinePrompt, let routine = model.session?.routine { RoutineSentLine(routine: routine, host: model.host) }
-      if entry.steered == true { note(icon: .subsession, Text("Steered")) }
+      .sheet(isPresented: $full) { WithPerceptionTracking { FullMessage(text: text, projectPath: model.folder) } }
     }
-    .sheet(isPresented: $full) { FullMessage(text: text, projectPath: model.folder) }
   }
 
   /// The message carries content other than its text and attachments.
@@ -436,10 +440,12 @@ struct SubagentInstructions: View {
   let model: SessionModel
 
   var body: some View {
-    let parentAgentId = model.parentAgentId
-    QuotedMessage(
-      entry: entry, model: model, wide: true,
-      heading: String(localized: "Instructions from \(model.host.agentName(parentAgentId))"), markAgent: parentAgentId)
+    WithPerceptionTracking {
+      let parentAgentId = model.parentAgentId
+      QuotedMessage(
+        entry: entry, model: model, wide: true,
+        heading: String(localized: "Instructions from \(model.host.agentName(parentAgentId))"), markAgent: parentAgentId)
+    }
   }
 }
 
@@ -500,22 +506,24 @@ struct AgentMessage: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      MarkdownText(
-        markdown: markdown, projectPath: model.folder,
-        pr: model.pr,
-        // A sub-agent's page is read-only, with no reply box to quote into.
-        onReply: model.origin == .subagent ? nil : { model.replyQuote = $0 },
-        streaming: streaming,
-        mediaUnder: { [model] references in AnyView(BlockMedia(references: references, model: model)) },
-        follows: follows, formulasBefore: formulasBefore, mediaBefore: mediaBefore)
-      if !attachments.isEmpty {
-        VStack(alignment: .leading, spacing: 10) {
-          ForEach(Array(attachments.enumerated()), id: \.offset) { index, ref in
-            CarriedRef(ref: ref, entryId: entryId, index: index, model: model)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 8) {
+        MarkdownText(
+          markdown: markdown, projectPath: model.folder,
+          pr: model.pr,
+          // A sub-agent's page is read-only, with no reply box to quote into.
+          onReply: model.origin == .subagent ? nil : { model.replyQuote = $0 },
+          streaming: streaming,
+          mediaUnder: { [model] references in AnyView(BlockMedia(references: references, model: model)) },
+          follows: follows, formulasBefore: formulasBefore, mediaBefore: mediaBefore)
+        if !attachments.isEmpty {
+          VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(attachments.enumerated()), id: \.offset) { index, ref in
+              CarriedRef(ref: ref, entryId: entryId, index: index, model: model)
+            }
           }
+          .padding(.top, 2)
         }
-        .padding(.top, 2)
       }
     }
   }
@@ -527,11 +535,13 @@ struct BlockMedia: View {
   let model: SessionModel
 
   var body: some View {
-    let audio = references.filter { FilePath.mediaKind($0.path) == .audio }
-    VStack(alignment: .leading, spacing: 0) {
-      NamedMedia(references: references, model: model, topPadding: 10)
-      if !audio.isEmpty {
-        NamedAudio(references: audio, model: model, topPadding: 10)
+    WithPerceptionTracking {
+      let audio = references.filter { FilePath.mediaKind($0.path) == .audio }
+      VStack(alignment: .leading, spacing: 0) {
+        NamedMedia(references: references, model: model, topPadding: 10)
+        if !audio.isEmpty {
+          NamedAudio(references: audio, model: model, topPadding: 10)
+        }
       }
     }
   }
@@ -546,28 +556,30 @@ private struct RoutineSentLine: View {
   private static var names: [String: String] = [:]
 
   var body: some View {
-    // A stack rather than a group, which would give the task to its content: nothing until named.
-    VStack(spacing: 0) {
-      if let name {
-        HStack(spacing: 5) {
-          Image(icon: .calendar).font(Typography.icon(13)).accessibilityHidden(true)
-          Text(line(name)).lineLimit(1)
+    WithPerceptionTracking {
+      // A stack rather than a group, which would give the task to its content: nothing until named.
+      VStack(spacing: 0) {
+        if let name {
+          HStack(spacing: 5) {
+            Image(icon: .calendar).font(Typography.icon(13)).accessibilityHidden(true)
+            Text(line(name)).lineLimit(1)
+          }
+          .font(.footnote)
+          .foregroundStyle(.tertiary)
+          .padding(.trailing, 4)
+          .frame(minHeight: 20)
         }
-        .font(.footnote)
-        .foregroundStyle(.tertiary)
-        .padding(.trailing, 4)
-        .frame(minHeight: 20)
       }
-    }
-    .task(id: routine.routineId) {
-      let key = host.id + "/" + routine.routineId
-      if let known = Self.names[key] {
-        name = known
-        return
+      .task(id: routine.routineId) {
+        let key = host.id + "/" + routine.routineId
+        if let known = Self.names[key] {
+          name = known
+          return
+        }
+        guard let list = try? await host.client.routines() else { return }
+        for item in list.routines { Self.names[host.id + "/" + item.id] = item.name }
+        name = Self.names[key]
       }
-      guard let list = try? await host.client.routines() else { return }
-      for item in list.routines { Self.names[host.id + "/" + item.id] = item.name }
-      name = Self.names[key]
     }
   }
 
@@ -597,44 +609,46 @@ struct TurnFooter: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
-      Text("Worked for \(Elapsed.text(durationMs / 1000))")
-        .threadFont(13, relativeTo: .footnote)
-        .foregroundStyle(Palette.threadFaint)
-        .lineLimit(1)
-      Spacer(minLength: 8)
-      HStack(spacing: 0) {
-        Button {
-          UIPasteboard.general.string = reply.markdown
-          copied = true
-        } label: {
-          Image(icon: copied ? .check : .copy).font(Typography.icon(16))
-            .frame(width: 30, height: 28)
-            .contentShape(Rectangle().inset(by: -8))
-        }
-        .accessibilityLabel(copied ? "Copied" : "Copy")
-        .kettuSensoryFeedback(.selection, trigger: copied)
-        if model.origin != .subagent && forksAtMessage {
+    WithPerceptionTracking {
+      HStack(spacing: 8) {
+        Text("Worked for \(Elapsed.text(durationMs / 1000))")
+          .threadFont(13, relativeTo: .footnote)
+          .foregroundStyle(Palette.threadFaint)
+          .lineLimit(1)
+        Spacer(minLength: 8)
+        HStack(spacing: 0) {
           Button {
-            Task {
-              if let id = await model.host.fork(model.id, entryId: reply.id) { model.forked = id }
-            }
+            UIPasteboard.general.string = reply.markdown
+            copied = true
           } label: {
-            Image(icon: .gitFork).font(Typography.icon(16))
+            Image(icon: copied ? .check : .copy).font(Typography.icon(16))
               .frame(width: 30, height: 28)
               .contentShape(Rectangle().inset(by: -8))
-              .opacity(model.host.state.isConnected ? 1 : 0.4)
           }
-          .disabled(!model.host.state.isConnected)
-          .accessibilityLabel("Fork from this reply")
+          .accessibilityLabel(copied ? "Copied" : "Copy")
+          .kettuSensoryFeedback(.selection, trigger: copied)
+          if model.origin != .subagent && forksAtMessage {
+            Button {
+              Task {
+                if let id = await model.host.fork(model.id, entryId: reply.id) { model.forked = id }
+              }
+            } label: {
+              Image(icon: .gitFork).font(Typography.icon(16))
+                .frame(width: 30, height: 28)
+                .contentShape(Rectangle().inset(by: -8))
+                .opacity(model.host.state.isConnected ? 1 : 0.4)
+            }
+            .disabled(!model.host.state.isConnected)
+            .accessibilityLabel("Fork from this reply")
+          }
         }
+        .buttonStyle(.plain)
+        .foregroundStyle(Palette.threadMuted)
+        .padding(.trailing, -7)
       }
-      .buttonStyle(.plain)
-      .foregroundStyle(Palette.threadMuted)
-      .padding(.trailing, -7)
+      .frame(minHeight: 24)
+      .padding(.top, -2)
     }
-    .frame(minHeight: 24)
-    .padding(.top, -2)
   }
 }
 
@@ -643,55 +657,57 @@ struct TurnFooter: View {
 struct SubagentCard: View {
   let entry: SubagentEntry
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let summary = host.summary(entry.sessionId)
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    let running = summary?.status.isRunning == true
-    let failed = summary?.attention == .error || summary?.status == .failed
-    let waiting = summary?.attention == .permission
-    Button {
-      app.open(.session(SessionRef(hostId: host.id, sessionId: entry.sessionId)))
-    } label: {
-      HStack(spacing: 11) {
-        SessionCardMark { Image(icon: .bot).font(Typography.icon(17)).foregroundStyle(Palette.iconInk) }
-        VStack(alignment: .leading, spacing: 2) {
-          Text(summary?.title ?? summary?.description ?? String(localized: "Subagent"))
-            .threadFont(15, .medium, relativeTo: .subheadline)
-            .foregroundStyle(Palette.threadInk)
-            .lineLimit(1)
-          HStack(spacing: 6) {
-            if waiting {
-              NeedsApprovalTag()
-            } else if running {
-              DotMatrix(phase: .chase, size: 11)
-              Text("Running")
-            } else if failed {
-              Image(icon: .alertCircle).font(Typography.icon(12)).foregroundStyle(Palette.dangerStrong)
-              Text("Failed").foregroundStyle(Palette.dangerStrong)
-            } else {
-              Image(icon: .check).font(Typography.icon(12)).foregroundStyle(Palette.ok)
-              Text("Done")
+    WithPerceptionTracking {
+      let summary = host.summary(entry.sessionId)
+      let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+      let running = summary?.status.isRunning == true
+      let failed = summary?.attention == .error || summary?.status == .failed
+      let waiting = summary?.attention == .permission
+      Button {
+        app.open(.session(SessionRef(hostId: host.id, sessionId: entry.sessionId)))
+      } label: {
+        HStack(spacing: 11) {
+          SessionCardMark { Image(icon: .bot).font(Typography.icon(17)).foregroundStyle(Palette.iconInk) }
+          VStack(alignment: .leading, spacing: 2) {
+            Text(summary?.title ?? summary?.description ?? String(localized: "Subagent"))
+              .threadFont(15, .medium, relativeTo: .subheadline)
+              .foregroundStyle(Palette.threadInk)
+              .lineLimit(1)
+            HStack(spacing: 6) {
+              if waiting {
+                NeedsApprovalTag()
+              } else if running {
+                DotMatrix(phase: .chase, size: 11)
+                Text("Running")
+              } else if failed {
+                Image(icon: .alertCircle).font(Typography.icon(12)).foregroundStyle(Palette.dangerStrong)
+                Text("Failed").foregroundStyle(Palette.dangerStrong)
+              } else {
+                Image(icon: .check).font(Typography.icon(12)).foregroundStyle(Palette.ok)
+                Text("Done")
+              }
+              if let detail = detail(summary, waiting: waiting) {
+                if !waiting { Text(verbatim: "·") }
+                Text(verbatim: detail).lineLimit(1)
+              }
             }
-            if let detail = detail(summary, waiting: waiting) {
-              if !waiting { Text(verbatim: "·") }
-              Text(verbatim: detail).lineLimit(1)
-            }
+            .threadFont(13, relativeTo: .footnote)
+            .foregroundStyle(Palette.threadMuted)
           }
-          .threadFont(13, relativeTo: .footnote)
-          .foregroundStyle(Palette.threadMuted)
+          Spacer(minLength: 2)
+          Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.threadFaint)
         }
-        Spacer(minLength: 2)
-        Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.threadFaint)
+        .padding(.leading, 12)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
+        .sessionCard(attention: waiting, in: shape)
+        .contentShape(shape)
       }
-      .padding(.leading, 12)
-      .padding(.trailing, 10)
-      .padding(.vertical, 10)
-      .sessionCard(attention: waiting, in: shape)
-      .contentShape(shape)
+      .buttonStyle(.plain)
     }
-    .buttonStyle(.plain)
   }
 
   /// Its steps, counted only from a thread this device already holds, else what it was asked.
@@ -711,7 +727,7 @@ struct SubagentCard: View {
 struct NoticeCard: View {
   let entry: NoticeEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var copied = false
   @State private var resumed = false
 
@@ -762,34 +778,13 @@ struct NoticeCard: View {
   private var failure: Bool { entry.severity == .error || entry.cause != nil }
 
   var body: some View {
-    if failure {
-      NoticeFrame(failure: true) {
-        Image(icon: .alertCircle).font(Typography.icon(20)).foregroundStyle(Palette.dangerStrong)
-          .padding(.top, 1)
-          .accessibilityHidden(true)
-      } content: {
-        Text(entry.title)
-          .threadFont(15.5, .medium, relativeTo: .callout)
-          .foregroundStyle(Palette.threadInk)
-          .fixedSize(horizontal: false, vertical: true)
-        if let description = entry.description {
-          Text(linked(description))
-            .threadFont(14, relativeTo: .subheadline)
-            .foregroundStyle(Palette.threadText)
-            .lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 3)
-            .environment(\.openURL, OpenURLAction { LinkConfirmation.shared.ask($0) ? .handled : .discarded })
-        }
-        if agentStopped ? resumable : endsLastTurn { actions.padding(.top, 11) }
-      }
-    } else {
-      HStack(alignment: .top, spacing: 10) {
-        Image(icon: entry.severity == .warning ? .alert : paused ? .pause : .info).font(Typography.icon(16))
-          .foregroundStyle(entry.severity == .warning ? Palette.warning : Palette.threadMuted)
-          .padding(.top, 1)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 1) {
+    WithPerceptionTracking {
+      if failure {
+        NoticeFrame(failure: true) {
+          Image(icon: .alertCircle).font(Typography.icon(20)).foregroundStyle(Palette.dangerStrong)
+            .padding(.top, 1)
+            .accessibilityHidden(true)
+        } content: {
           Text(entry.title)
             .threadFont(15.5, .medium, relativeTo: .callout)
             .foregroundStyle(Palette.threadInk)
@@ -797,18 +792,41 @@ struct NoticeCard: View {
           if let description = entry.description {
             Text(linked(description))
               .threadFont(14, relativeTo: .subheadline)
-              .foregroundStyle(Palette.threadMuted)
-              .lineSpacing(1.5)
+              .foregroundStyle(Palette.threadText)
+              .lineSpacing(2)
               .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 3)
               .environment(\.openURL, OpenURLAction { LinkConfirmation.shared.ask($0) ? .handled : .discarded })
           }
+          if agentStopped ? resumable : endsLastTurn { actions.padding(.top, 11) }
         }
-        Spacer(minLength: 0)
+      } else {
+        HStack(alignment: .top, spacing: 10) {
+          Image(icon: entry.severity == .warning ? .alert : paused ? .pause : .info).font(Typography.icon(16))
+            .foregroundStyle(entry.severity == .warning ? Palette.warning : Palette.threadMuted)
+            .padding(.top, 1)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 1) {
+            Text(entry.title)
+              .threadFont(15.5, .medium, relativeTo: .callout)
+              .foregroundStyle(Palette.threadInk)
+              .fixedSize(horizontal: false, vertical: true)
+            if let description = entry.description {
+              Text(linked(description))
+                .threadFont(14, relativeTo: .subheadline)
+                .foregroundStyle(Palette.threadMuted)
+                .lineSpacing(1.5)
+                .fixedSize(horizontal: false, vertical: true)
+                .environment(\.openURL, OpenURLAction { LinkConfirmation.shared.ask($0) ? .handled : .discarded })
+            }
+          }
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 12)
+        .padding(.bottom, 13)
+        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
       }
-      .padding(.horizontal, 14)
-      .padding(.top, 12)
-      .padding(.bottom, 13)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
   }
 
@@ -860,32 +878,34 @@ struct TurnEndLine: View {
   var trailing = false
 
   var body: some View {
-    if let (icon, text) = words {
-      let editUserId = entry.stopReason == .cancelled ? model.canEditCancelledTurn(turnEndId: entry.id) : nil
-      HStack(spacing: 10) {
-        HStack(spacing: 6) {
-          Image(icon: icon).font(Typography.icon(14)).accessibilityHidden(true)
-          Text(verbatim: text).lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-        if let editUserId {
-          Button {
-            model.requestEditFrom(editUserId)
-          } label: {
-            Text(LocalizedStringResource("Edit from here: confirm", defaultValue: "Edit"))
-              .fontWeight(.medium)
-              .foregroundStyle(Palette.control)
-              .frame(minHeight: 24)
-              .contentShape(Rectangle())
+    WithPerceptionTracking {
+      if let (icon, text) = words {
+        let editUserId = entry.stopReason == .cancelled ? model.canEditCancelledTurn(turnEndId: entry.id) : nil
+        HStack(spacing: 10) {
+          HStack(spacing: 6) {
+            Image(icon: icon).font(Typography.icon(14)).accessibilityHidden(true)
+            Text(verbatim: text).lineLimit(1)
           }
-          .buttonStyle(.plain)
+          .accessibilityElement(children: .combine)
+          if let editUserId {
+            Button {
+              model.requestEditFrom(editUserId)
+            } label: {
+              Text(LocalizedStringResource("Edit from here: confirm", defaultValue: "Edit"))
+                .fontWeight(.medium)
+                .foregroundStyle(Palette.control)
+                .frame(minHeight: 24)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
         }
+        .threadFont(13, relativeTo: .footnote)
+        .foregroundStyle(Palette.threadMuted)
+        .frame(minHeight: 24)
+        .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
+        .padding(.top, trailing ? -6 : 0)
       }
-      .threadFont(13, relativeTo: .footnote)
-      .foregroundStyle(Palette.threadMuted)
-      .frame(minHeight: 24)
-      .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
-      .padding(.top, trailing ? -6 : 0)
     }
   }
 
@@ -920,57 +940,59 @@ struct GitLine: View {
   }
 
   var body: some View {
-    switch entry.event {
-    case "branch":
-      QuietLine(icon: .branch, text: Text("Switched to \(Self.mono(entry.branch ?? ""))"))
-    case "commit":
-      VStack(alignment: .leading, spacing: 2) {
-        ForEach(entry.commits ?? [], id: \.oid) { commit in
-          HStack(spacing: 7) {
-            Image(icon: .commit).font(Typography.icon(14)).accessibilityHidden(true)
-            Text("Committed").fixedSize()
-            Button {
-              UIPasteboard.general.string = commit.oid
-              model.flash(String(localized: "Commit ID copied"))
-            } label: {
-              Text(verbatim: String(commit.oid.prefix(7)))
-                .font(Typography.mono(12.5, relativeTo: .footnote))
-                .tracking(-0.25)
-                .foregroundStyle(Palette.threadInk)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1)
-                .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .contentShape(Rectangle().inset(by: -6))
+    WithPerceptionTracking {
+      switch entry.event {
+      case "branch":
+        QuietLine(icon: .branch, text: Text("Switched to \(Self.mono(entry.branch ?? ""))"))
+      case "commit":
+        VStack(alignment: .leading, spacing: 2) {
+          ForEach(entry.commits ?? [], id: \.oid) { commit in
+            HStack(spacing: 7) {
+              Image(icon: .commit).font(Typography.icon(14)).accessibilityHidden(true)
+              Text("Committed").fixedSize()
+              Button {
+                UIPasteboard.general.string = commit.oid
+                model.flash(String(localized: "Commit ID copied"))
+              } label: {
+                Text(verbatim: String(commit.oid.prefix(7)))
+                  .font(Typography.mono(12.5, relativeTo: .footnote))
+                  .tracking(-0.25)
+                  .foregroundStyle(Palette.threadInk)
+                  .padding(.horizontal, 5)
+                  .padding(.vertical, 1)
+                  .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                  .contentShape(Rectangle().inset(by: -6))
+              }
+              .buttonStyle(.plain)
+              .fixedSize()
+              .accessibilityLabel(Text("Copy commit id"))
+              Text(verbatim: commit.subject).lineLimit(1)
             }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .accessibilityLabel(Text("Copy commit id"))
-            Text(verbatim: commit.subject).lineLimit(1)
-          }
-          .threadFont(13.5, relativeTo: .footnote)
-          .foregroundStyle(Palette.threadMuted)
-          .frame(minHeight: 24)
-        }
-        if let more = entry.more, more > 0 {
-          Text("and \(more) more commits")
             .threadFont(13.5, relativeTo: .footnote)
             .foregroundStyle(Palette.threadMuted)
-            .padding(.leading, 21)
-            .frame(minHeight: 20)
+            .frame(minHeight: 24)
+          }
+          if let more = entry.more, more > 0 {
+            Text("and \(more) more commits")
+              .threadFont(13.5, relativeTo: .footnote)
+              .foregroundStyle(Palette.threadMuted)
+              .padding(.leading, 21)
+              .frame(minHeight: 20)
+          }
         }
-      }
-    case "push":
-      QuietLine(
-        icon: .arrowUp,
-        text: Text("Pushed \(entry.count ?? 1) commits to \(Self.mono(entry.upstream ?? ""))"))
-    case "pull_request":
-      VStack(alignment: .leading, spacing: 2) {
-        QuietLine(icon: .github, text: Text("Opened pull request"))
-        if let url = entry.url.flatMap(URL.init(string:)) {
-          PullRequestRow(url: url).padding(.leading, 21)
+      case "push":
+        QuietLine(
+          icon: .arrowUp,
+          text: Text("Pushed \(entry.count ?? 1) commits to \(Self.mono(entry.upstream ?? ""))"))
+      case "pull_request":
+        VStack(alignment: .leading, spacing: 2) {
+          QuietLine(icon: .github, text: Text("Opened pull request"))
+          if let url = entry.url.flatMap(URL.init(string:)) {
+            PullRequestRow(url: url).padding(.leading, 21)
+          }
         }
+      default: EmptyView()
       }
-    default: EmptyView()
     }
   }
 
@@ -988,39 +1010,41 @@ private struct PullRequestRow: View {
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    let reference = GitHubReference(link: url)
-    let found = reference.flatMap { references?.found[$0.url] }
-    let look = reference.map { ReferenceLook($0, found: found, session: nil) }
-    Button {
-      if openPullRequest?(url) != true { openURL(url) }
-    } label: {
-      HStack(spacing: 4) {
-        Image(icon: look?.icon ?? .pr).font(Typography.icon(14))
-          .foregroundStyle(look?.color ?? Palette.threadMuted)
-        Group {
-          if let reference {
-            Text(verbatim: "#\(reference.number)").fontWeight(.medium).foregroundStyle(Palette.threadInk)
-              .fixedSize()
-            if let found {
-              Text(verbatim: found.title).foregroundStyle(Palette.threadMuted).lineLimit(1)
+    WithPerceptionTracking {
+      let reference = GitHubReference(link: url)
+      let found = reference.flatMap { references?.found[$0.url] }
+      let look = reference.map { ReferenceLook($0, found: found, session: nil) }
+      Button {
+        if openPullRequest?(url) != true { openURL(url) }
+      } label: {
+        HStack(spacing: 4) {
+          Image(icon: look?.icon ?? .pr).font(Typography.icon(14))
+            .foregroundStyle(look?.color ?? Palette.threadMuted)
+          Group {
+            if let reference {
+              Text(verbatim: "#\(reference.number)").fontWeight(.medium).foregroundStyle(Palette.threadInk)
+                .fixedSize()
+              if let found {
+                Text(verbatim: found.title).foregroundStyle(Palette.threadMuted).lineLimit(1)
+              }
+            } else {
+              Text(verbatim: url.absoluteString).foregroundStyle(Palette.threadInk).lineLimit(1)
             }
-          } else {
-            Text(verbatim: url.absoluteString).foregroundStyle(Palette.threadInk).lineLimit(1)
           }
+          .underline(color: Palette.lineStrong)
         }
-        .underline(color: Palette.lineStrong)
+        .threadFont(13.5, relativeTo: .footnote)
+        .frame(minHeight: 20)
+        .contentShape(Rectangle())
       }
-      .threadFont(13.5, relativeTo: .footnote)
-      .frame(minHeight: 20)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityHint(Text("Opens the pull request"))
-    .task(id: url) {
-      guard let references, let reference else { return }
-      references.show([reference])
-      defer { references.hide([reference]) }
-      while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+      .buttonStyle(.plain)
+      .accessibilityHint(Text("Opens the pull request"))
+      .task(id: url) {
+        guard let references, let reference else { return }
+        references.show([reference])
+        defer { references.hide([reference]) }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+      }
     }
   }
 }
@@ -1051,30 +1075,32 @@ struct TakeoverLine: View {
   @State private var whole = false
 
   var body: some View {
-    let agent = host.agentName(entry.agentId)
-    let carried = entry.carried.flatMap { $0.isEmpty ? nil : $0 }
-    VStack(spacing: 0) {
-      Button {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { open.toggle() }
-      } label: {
-        ThreadDivider {
-          AgentMark(entry.agentId, size: 14)
-          Text(entry.turns > 0 ? "\(agent) took over · with \(entry.turns) earlier turns" : "\(agent) took over")
-          if carried != nil {
-            Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
-              .foregroundStyle(Palette.threadFaint)
-              .padding(.trailing, -3)
-              .accessibilityHidden(true)
+    WithPerceptionTracking {
+      let agent = host.agentName(entry.agentId)
+      let carried = entry.carried.flatMap { $0.isEmpty ? nil : $0 }
+      VStack(spacing: 0) {
+        Button {
+          withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { open.toggle() }
+        } label: {
+          ThreadDivider {
+            AgentMark(entry.agentId, size: 14)
+            Text(entry.turns > 0 ? "\(agent) took over · with \(entry.turns) earlier turns" : "\(agent) took over")
+            if carried != nil {
+              Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
+                .foregroundStyle(Palette.threadFaint)
+                .padding(.trailing, -3)
+                .accessibilityHidden(true)
+            }
           }
+          .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(carried == nil)
-      .accessibilityAddTraits(carried == nil ? [] : .isButton)
-      .accessibilityValue(carried == nil ? Text(verbatim: "") : open ? Text("Expanded") : Text("Collapsed"))
-      if open, let carried {
-        given(carried).padding(.top, 10).transition(.opacity.combined(with: .move(edge: .top)))
+        .buttonStyle(.plain)
+        .disabled(carried == nil)
+        .accessibilityAddTraits(carried == nil ? [] : .isButton)
+        .accessibilityValue(carried == nil ? Text(verbatim: "") : open ? Text("Expanded") : Text("Collapsed"))
+        if open, let carried {
+          given(carried).padding(.top, 10).transition(.opacity.combined(with: .move(edge: .top)))
+        }
       }
     }
   }
@@ -1234,7 +1260,7 @@ private struct CompactionSummary: View {
 struct ThreadArtifactCard: View {
   let entry: ArtifactEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var artifact: ArtifactSummary?
   @State private var standing: Standing = .live
   @State private var versions: [VersionSummary]?
@@ -1247,24 +1273,26 @@ struct ThreadArtifactCard: View {
   private var live: Bool { standing == .live }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    Group {
-      if live {
-        // A button rather than a link, which a list row would give a disclosure chevron.
-        Button {
-          app.open(.artifact(hostId: host.id, id: entry.artifactId, sheet: nil))
-        } label: {
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      Group {
+        if live {
+          // A button rather than a link, which a list row would give a disclosure chevron.
+          Button {
+            app.open(.artifact(hostId: host.id, id: entry.artifactId, sheet: nil))
+          } label: {
+            card
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint("Opens the artifact")
+          .contentShape(.contextMenuPreview, shape)
+          .contextMenu { menu }
+        } else {
           card
         }
-        .buttonStyle(.plain)
-        .accessibilityHint("Opens the artifact")
-        .contentShape(.contextMenuPreview, shape)
-        .contextMenu { menu }
-      } else {
-        card
       }
+      .task(id: entry.artifactId + "\(entry.version ?? 0)") { await read() }
     }
-    .task(id: entry.artifactId + "\(entry.version ?? 0)") { await read() }
   }
 
   private var card: some View {
@@ -1500,24 +1528,26 @@ struct RunStatusLine: View {
   let host: HostModel
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: 1)) { context in
-      HStack(spacing: 8) {
-        let tokens = tokens
-        if session.status == .awaitingPermission {
-          WaitDot()
-          line([elapsed(at: context.date), waiting, tokens]).monospacedDigit().lineLimit(1)
-        } else {
-          let (phase, text) = activity
-          DotMatrix(phase: phase, size: 14)
-          line([text, elapsed(at: context.date), tokens]).monospacedDigit().lineLimit(1)
+    WithPerceptionTracking {
+      TimelineView(.periodic(from: .now, by: 1)) { context in
+        HStack(spacing: 8) {
+          let tokens = tokens
+          if session.status == .awaitingPermission {
+            WaitDot()
+            line([elapsed(at: context.date), waiting, tokens]).monospacedDigit().lineLimit(1)
+          } else {
+            let (phase, text) = activity
+            DotMatrix(phase: phase, size: 14)
+            line([text, elapsed(at: context.date), tokens]).monospacedDigit().lineLimit(1)
+          }
+          Spacer(minLength: 0)
         }
-        Spacer(minLength: 0)
+        .threadFont(14, relativeTo: .subheadline)
+        .foregroundStyle(Palette.threadMuted)
+        .frame(minHeight: 24)
       }
-      .threadFont(14, relativeTo: .subheadline)
-      .foregroundStyle(Palette.threadMuted)
-      .frame(minHeight: 24)
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   /// What the turn waits for: an answer to its questions or a request's card, an approval, or a
@@ -1734,40 +1764,42 @@ struct AnsweredStep: View {
   }
 
   var body: some View {
-    let preview = (!open && tool.isActive) ? toolOutputTailPreview(from: tool.content, maxLines: 2) : []
-    VStack(alignment: .leading, spacing: 4) {
-      AnsweredLine(
-        tool: tool, thisDevice: model.host.deviceName, details: ranTool ? { toggle() } : nil, detailsOpen: open)
-      // 授权后正在运行中的长工具调用：默认折叠，展示实时运行耗时与最新 1–2 行输出预览，点击展开看实时尾窗
-      if !open && tool.isActive && (!preview.isEmpty || model.toolTimes.start(of: tool.id) != nil) {
-        Button {
-          if ranTool { toggle() }
-        } label: {
-          VStack(alignment: .leading, spacing: 3) {
-            if let started = model.toolTimes.start(of: tool.id) {
-              TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(verbatim: StepTime.text(context.date.timeIntervalSince(started).rounded(.down)))
-                  .threadFont(12, relativeTo: .caption)
-                  .monospacedDigit()
-                  .foregroundStyle(Palette.control)
+    WithPerceptionTracking {
+      let preview = (!open && tool.isActive) ? toolOutputTailPreview(from: tool.content, maxLines: 2) : []
+      VStack(alignment: .leading, spacing: 4) {
+        AnsweredLine(
+          tool: tool, thisDevice: model.host.deviceName, details: ranTool ? { toggle() } : nil, detailsOpen: open)
+        // 授权后正在运行中的长工具调用：默认折叠，展示实时运行耗时与最新 1–2 行输出预览，点击展开看实时尾窗
+        if !open && tool.isActive && (!preview.isEmpty || model.toolTimes.start(of: tool.id) != nil) {
+          Button {
+            if ranTool { toggle() }
+          } label: {
+            VStack(alignment: .leading, spacing: 3) {
+              if let started = model.toolTimes.start(of: tool.id) {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                  Text(verbatim: StepTime.text(context.date.timeIntervalSince(started).rounded(.down)))
+                    .threadFont(12, relativeTo: .caption)
+                    .monospacedDigit()
+                    .foregroundStyle(Palette.control)
+                }
+              }
+              if !preview.isEmpty {
+                ToolOutputTailPreview(lines: preview)
               }
             }
-            if !preview.isEmpty {
-              ToolOutputTailPreview(lines: preview)
-            }
+            .padding(.leading, WorkMetrics.tile + WorkMetrics.gap)
+            .contentShape(Rectangle())
           }
-          .padding(.leading, WorkMetrics.tile + WorkMetrics.gap)
-          .contentShape(Rectangle())
+          .buttonStyle(.plain)
+          .disabled(!ranTool)
         }
-        .buttonStyle(.plain)
-        .disabled(!ranTool)
+        if open && ranTool {
+          ToolCallCard(tool: tool, model: model) { toggle() }
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
+        }
       }
-      if open && ranTool {
-        ToolCallCard(tool: tool, model: model) { toggle() }
-          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
-      }
+      .unfoldsFromTop()
     }
-    .unfoldsFromTop()
   }
 
   /// A tool that ran and gave something back, or an approved plan; questions open their own answers.

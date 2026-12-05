@@ -8,7 +8,7 @@ import SwiftUI
 struct NewSubSessionPage: View {
   let host: HostModel
   let parentId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
   @State private var prompt = ""
@@ -44,74 +44,76 @@ struct NewSubSessionPage: View {
   private var connected: Bool { host.state.isConnected }
 
   var body: some View {
-    let all = host.subSessionList(of: parentId)
-    let under = all.filter { $0.origin != .subagent }
-    let subagents = all.count - under.count
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        if let parent {
-          SectionTitle("Sub-session of").padding(.top, -10)
-          parentRow(parent)
-          Text(
-            "Same computer, project and branch as its parent, with any agent on \(host.displayName). It is created when you send the first message."
-          )
-          .font(Typography.facts)
-          .foregroundStyle(Palette.ink3)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.leading, 62)
-          .padding(.trailing, 20)
-          .padding(.top, 2)
-        }
-        if !under.isEmpty {
-          SectionTitle(text: Text("Already under it"), count: under.count) {
-            if subagents > 0 { Text("and ^[\(subagents) sub-agent](inflect: true)") }
-          }
-          ForEach(under) { summary in
-            SubSessionRow(host: host, summary: summary, detail: details[summary.id], kind: kind(summary), result: false)
-          }
-        }
-      }
-      .padding(.bottom, 24)
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .kettuOnScrollPhaseChange { _, phase in
-      if phase == .idle { keyboard.reconcileIfNeeded() }
-    }
-    .listGround()
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      VStack(spacing: 0) {
-        composer
-          .background {
-            let ground = Palette.app
-            LinearGradient(
-              stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.3)],
-              startPoint: .top, endPoint: .bottom
+    WithPerceptionTracking {
+      let all = host.subSessionList(of: parentId)
+      let under = all.filter { $0.origin != .subagent }
+      let subagents = all.count - under.count
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          if let parent {
+            SectionTitle("Sub-session of").padding(.top, -10)
+            parentRow(parent)
+            Text(
+              "Same computer, project and branch as its parent, with any agent on \(host.displayName). It is created when you send the first message."
             )
-            .padding(.top, -24)
-            .ignoresSafeArea(edges: .bottom)
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.leading, 62)
+            .padding(.trailing, 20)
+            .padding(.top, 2)
           }
-        KeyboardInsetSpacer(observer: keyboard)
+          if !under.isEmpty {
+            SectionTitle(text: Text("Already under it"), count: under.count) {
+              if subagents > 0 { Text("and ^[\(subagents) sub-agent](inflect: true)") }
+            }
+            ForEach(under) { summary in
+              SubSessionRow(host: host, summary: summary, detail: details[summary.id], kind: kind(summary), result: false)
+            }
+          }
+        }
+        .padding(.bottom, 24)
       }
+      .scrollDismissesKeyboard(.interactively)
+      .kettuOnScrollPhaseChange { _, phase in
+        if phase == .idle { keyboard.reconcileIfNeeded() }
+      }
+      .listGround()
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        VStack(spacing: 0) {
+          composer
+            .background {
+              let ground = Palette.app
+              LinearGradient(
+                stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.3)],
+                startPoint: .top, endPoint: .bottom
+              )
+              .padding(.top, -24)
+              .ignoresSafeArea(edges: .bottom)
+            }
+          KeyboardInsetSpacer(observer: keyboard)
+        }
+      }
+      .ignoresSafeArea(.keyboard, edges: .bottom)
+      .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
+      .kettuNavigationTitle(Text("New sub-session"), subtitle: parent.map { Text("of \($0.shownTitle) (parent)") })
+      .navigationBarTitleDisplayMode(.inline)
+      .measureMenuSafeTop($safeTop)
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .alert(
+        "Couldn't start the session", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
+      .attachmentPickers(drafts, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
+      .onAppear {
+        if drafts == nil { drafts = DraftAttachments(host: host) }
+      }
+      .kettuOnChange(of: agent) { values = [:] }
+      .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
     }
-    .ignoresSafeArea(.keyboard, edges: .bottom)
-    .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
-    .kettuNavigationTitle(Text("New sub-session"), subtitle: parent.map { Text("of \($0.shownTitle) (parent)") })
-    .navigationBarTitleDisplayMode(.inline)
-    .measureMenuSafeTop($safeTop)
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .alert(
-      "Couldn't start the session", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
-    }
-    .attachmentPickers(drafts, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
-    .onAppear {
-      if drafts == nil { drafts = DraftAttachments(host: host) }
-    }
-    .kettuOnChange(of: agent) { values = [:] }
-    .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
   }
 
   // MARK: The parent and what is under it

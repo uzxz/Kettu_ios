@@ -51,14 +51,16 @@ struct CommunityRow: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    MarketRow(
-      tile: MarketTile(art: .community(kind: item.kind, slug: item.slug), size: .list), title: item.name,
-      description: item.kind == "workflow" && !(item.steps ?? []).isEmpty ? nil : item.description,
-      below: steps, holds: item.kind == "agent-plugin" ? PluginTag.of(adds: item.adds) : []
-    ) {
-      MarketFacts(kind: MarketKind.of(kind: item.kind), kettu: item.official == true, parts: facts)
-    } trailing: {
-      CommunityAction(model: model, item: item, sheet: $sheet)
+    WithPerceptionTracking {
+      MarketRow(
+        tile: MarketTile(art: .community(kind: item.kind, slug: item.slug), size: .list), title: item.name,
+        description: item.kind == "workflow" && !(item.steps ?? []).isEmpty ? nil : item.description,
+        below: steps, holds: item.kind == "agent-plugin" ? PluginTag.of(adds: item.adds) : []
+      ) {
+        MarketFacts(kind: MarketKind.of(kind: item.kind), kettu: item.official == true, parts: facts)
+      } trailing: {
+        CommunityAction(model: model, item: item, sheet: $sheet)
+      }
     }
   }
 
@@ -107,28 +109,30 @@ struct CommunityAction: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    if model.busy.contains("community:\(item.id)") || model.busy.contains("skill:\(CommunityIds.kept(item.id))")
-      || model.busy.contains(CommunityIds.kept(item.id))
-    {
-      ProgressView().frame(width: 30, height: 30)
-    } else if model.installedHere(item.id, kind: item.kind) {
-      if item.kind != "mcp-server", model.communityUpdate(item.id, kind: item.kind) != nil {
-        Button("Update") { Task { await update() } }.marketAction()
+    WithPerceptionTracking {
+      if model.busy.contains("community:\(item.id)") || model.busy.contains("skill:\(CommunityIds.kept(item.id))")
+        || model.busy.contains(CommunityIds.kept(item.id))
+      {
+        ProgressView().frame(width: 30, height: 30)
+      } else if model.installedHere(item.id, kind: item.kind) {
+        if item.kind != "mcp-server", model.communityUpdate(item.id, kind: item.kind) != nil {
+          Button("Update") { Task { await update() } }.marketAction()
+        } else {
+          MarketDone()
+        }
       } else {
-        MarketDone()
-      }
-    } else {
-      switch item.kind {
-      case "skill":
-        Button("Install") { sheet = .communitySkill(CommunityPick(item)) }.marketAction()
-      case "workflow":
-        Button("Add") { Task { await model.addCommunityWorkflow(item.id, name: item.name) } }.marketAction()
-      case "agent-plugin":
-        Button("Install") { sheet = .pluginInstall(.kettu(id: item.id), title: item.name) }.marketAction()
-      case "plugin":
-        EmptyView()
-      default:
-        ServerListingAction(model: model, item: item, sheet: $sheet)
+        switch item.kind {
+        case "skill":
+          Button("Install") { sheet = .communitySkill(CommunityPick(item)) }.marketAction()
+        case "workflow":
+          Button("Add") { Task { await model.addCommunityWorkflow(item.id, name: item.name) } }.marketAction()
+        case "agent-plugin":
+          Button("Install") { sheet = .pluginInstall(.kettu(id: item.id), title: item.name) }.marketAction()
+        case "plugin":
+          EmptyView()
+        default:
+          ServerListingAction(model: model, item: item, sheet: $sheet)
+        }
       }
     }
   }
@@ -156,25 +160,27 @@ private struct ServerListingAction: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    Group {
-      switch model.listings[item.id] {
-      case .read(.listed(_, let server?, _))?:
-        if server.spec.oauthFlow != nil {
-          Button("Connect") { sheet = model.connect(server) }.marketAction()
-        } else if !server.spec.inputs.isEmpty {
-          Button("Set up") { sheet = .install(server) }.marketAction()
-        } else {
-          Button("Install") { Task { await install(server) } }.marketAction()
+    WithPerceptionTracking {
+      Group {
+        switch model.listings[item.id] {
+        case .read(.listed(_, let server?, _))?:
+          if server.spec.oauthFlow != nil {
+            Button("Connect") { sheet = model.connect(server) }.marketAction()
+          } else if !server.spec.inputs.isEmpty {
+            Button("Set up") { sheet = .install(server) }.marketAction()
+          } else {
+            Button("Install") { Task { await install(server) } }.marketAction()
+          }
+        default:
+          // A bundle, or a listing not read yet, installs from its page.
+          Text("Install").font(Typography.buttonSmall).foregroundStyle(Palette.ink)
+            .padding(.horizontal, 11).frame(minHeight: 30)
+            .background { Color.clear.raised(.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
+            .accessibilityHidden(true)
         }
-      default:
-        // A bundle, or a listing not read yet, installs from its page.
-        Text("Install").font(Typography.buttonSmall).foregroundStyle(Palette.ink)
-          .padding(.horizontal, 11).frame(minHeight: 30)
-          .background { Color.clear.raised(.control, in: RoundedRectangle(cornerRadius: 9, style: .continuous)) }
-          .accessibilityHidden(true)
       }
+      .task { await model.loadListing(item.id) }
     }
-    .task { await model.loadListing(item.id) }
   }
 
   private func install(_ server: CatalogServer) async {
@@ -199,7 +205,9 @@ struct CommunitySections: View {
   private static let step = 20
 
   var body: some View {
-    content.kettuOnChange(of: scope) { shown = Self.first }
+    WithPerceptionTracking {
+      content.kettuOnChange(of: scope) { shown = Self.first }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -303,80 +311,82 @@ struct CommunityItemPage: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    Form {
-      if preview { previewBar }
-      switch model.listings[listingId] {
-      case .read(.listed(let listing, let server, let bundle))?:
-        listed(listing, server: server, bundle: bundle)
-      case .read(.takenDown)?:
-        gone(
-          title: Text("Taken down"),
-          text: keptName.map {
-            Text(
-              "\($0) was taken down from the Kettu Marketplace. What you installed stays until you remove it, without updates."
-            )
-          } ?? Text("This was taken down from the Kettu Marketplace."))
-      case .read(.gone)?:
-        gone(
-          title: Text("No longer listed"),
-          text: keptName.map {
-            Text("\($0) is no longer in the Kettu Marketplace. What you installed stays, without updates.")
-          } ?? Text("This is no longer in the Kettu Marketplace."))
-      case .failed(let message)?:
-        Section {
-          Banner(tone: .warn, icon: .alert) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Couldn't read this listing").fontWeight(.medium)
-              Text(verbatim: message)
+    WithPerceptionTracking {
+      Form {
+        if preview { previewBar }
+        switch model.listings[listingId] {
+        case .read(.listed(let listing, let server, let bundle))?:
+          listed(listing, server: server, bundle: bundle)
+        case .read(.takenDown)?:
+          gone(
+            title: Text("Taken down"),
+            text: keptName.map {
+              Text(
+                "\($0) was taken down from the Kettu Marketplace. What you installed stays until you remove it, without updates."
+              )
+            } ?? Text("This was taken down from the Kettu Marketplace."))
+        case .read(.gone)?:
+          gone(
+            title: Text("No longer listed"),
+            text: keptName.map {
+              Text("\($0) is no longer in the Kettu Marketplace. What you installed stays, without updates.")
+            } ?? Text("This is no longer in the Kettu Marketplace."))
+        case .failed(let message)?:
+          Section {
+            Banner(tone: .warn, icon: .alert) {
+              VStack(alignment: .leading, spacing: 2) {
+                Text("Couldn't read this listing").fontWeight(.medium)
+                Text(verbatim: message)
+              }
             }
+            .formBareRow()
+            Button("Try again") { Task { await model.loadListing(listingId, fresh: true) } }
           }
-          .formBareRow()
-          Button("Try again") { Task { await model.loadListing(listingId, fresh: true) } }
+        case nil:
+          FormLoadingRow().padding(.vertical, 40).formBareRow()
         }
-      case nil:
-        FormLoadingRow().padding(.vertical, 40).formBareRow()
       }
-    }
-    .deskForm()
-    .kettuContentMargins(.top, -16, for: .scrollContent)
-    .navigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if case .read(.listed(let listing, let server, let bundle))? = model.listings[listingId] {
-        bar(listing, server: server, bundle: bundle)
+      .deskForm()
+      .kettuContentMargins(.top, -16, for: .scrollContent)
+      .navigationTitle(Text(verbatim: ""))
+      .navigationBarTitleDisplayMode(.inline)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if case .read(.listed(let listing, let server, let bundle))? = model.listings[listingId] {
+          bar(listing, server: server, bundle: bundle)
+        }
       }
-    }
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 80)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 80)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
       }
-    }
-    .animation(.kettuSnappy, value: model.toast)
-    .confirmationDialog(
-      Text("Remove \(name)?"), isPresented: $confirming, titleVisibility: .visible
-    ) {
-      Button("Remove", role: .destructive) { Task { await remove() } }
-    } message: {
-      Text("New sessions start without it, and its files and keys are deleted from \(host.displayName).")
-    }
-    .confirmationDialog(
-      Text("Uninstall \(name)?"), isPresented: $uninstalling, titleVisibility: .visible
-    ) {
-      Button("Uninstall", role: .destructive) {
-        if let plugin = model.kettuPlugins.plugin(ofListing: listingId) { Task { await model.uninstallPlugin(plugin) } }
+      .animation(.kettuSnappy, value: model.toast)
+      .confirmationDialog(
+        Text("Remove \(name)?"), isPresented: $confirming, titleVisibility: .visible
+      ) {
+        Button("Remove", role: .destructive) { Task { await remove() } }
+      } message: {
+        Text("New sessions start without it, and its files and keys are deleted from \(host.displayName).")
       }
-    } message: {
-      Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
-    }
-    .task {
-      await model.loadListing(listingId, fresh: true)
-      if case .read(.listed(let listing, _, _))? = model.listings[listingId] {
-        if listing.kind == "workflow" { await model.loadListingFlow(listingId) }
-        if listing.kind == "agent-plugin" { await model.kettuPlugins.follow() }
+      .confirmationDialog(
+        Text("Uninstall \(name)?"), isPresented: $uninstalling, titleVisibility: .visible
+      ) {
+        Button("Uninstall", role: .destructive) {
+          if let plugin = model.kettuPlugins.plugin(ofListing: listingId) { Task { await model.uninstallPlugin(plugin) } }
+        }
+      } message: {
+        Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
+      }
+      .task {
+        await model.loadListing(listingId, fresh: true)
+        if case .read(.listed(let listing, _, _))? = model.listings[listingId] {
+          if listing.kind == "workflow" { await model.loadListingFlow(listingId) }
+          if listing.kind == "agent-plugin" { await model.kettuPlugins.follow() }
+        }
       }
     }
   }
@@ -893,26 +903,28 @@ struct CommunityWorkflowBar: View {
   let listing: MarketListing
 
   var body: some View {
-    let busy = model.busy.contains("community:\(listing.id)")
-    MarketBar {
-      if let entry = model.listingWorkflow(listing.id) {
-        let installed: String? = if case .community(_, let version, _, _)? = entry.origin { version } else { nil }
-        if let version = model.communityInstalled?.standings[listing.id]?.update(from: installed) {
-          MarketBarAction(title: Text("Update to \(version)"), busy: busy) {
-            Task { await model.addCommunityWorkflow(listing.id, name: listing.name, update: true) }
+    WithPerceptionTracking {
+      let busy = model.busy.contains("community:\(listing.id)")
+      MarketBar {
+        if let entry = model.listingWorkflow(listing.id) {
+          let installed: String? = if case .community(_, let version, _, _)? = entry.origin { version } else { nil }
+          if let version = model.communityInstalled?.standings[listing.id]?.update(from: installed) {
+            MarketBarAction(title: Text("Update to \(version)"), busy: busy) {
+              Task { await model.addCommunityWorkflow(listing.id, name: listing.name, update: true) }
+            }
+          } else {
+            MarketInstalledState(
+              title: Text("Added"),
+              note: entry.usable ? Text("Version \(installed ?? listing.version)") : Text("Waits for your approval"))
+            NavigationLink(value: AppRoute.workflow(hostId: model.host.id, workflowId: entry.id)) {
+              Text("Open")
+            }
+            .buttonStyle(.secondary(.regular))
           }
         } else {
-          MarketInstalledState(
-            title: Text("Added"),
-            note: entry.usable ? Text("Version \(installed ?? listing.version)") : Text("Waits for your approval"))
-          NavigationLink(value: AppRoute.workflow(hostId: model.host.id, workflowId: entry.id)) {
-            Text("Open")
+          MarketBarAction(title: Text("Add"), busy: busy) {
+            Task { await model.addCommunityWorkflow(listing.id, name: listing.name) }
           }
-          .buttonStyle(.secondary(.regular))
-        }
-      } else {
-        MarketBarAction(title: Text("Add"), busy: busy) {
-          Task { await model.addCommunityWorkflow(listing.id, name: listing.name) }
         }
       }
     }
@@ -937,38 +949,40 @@ struct CommunitySkillSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarketSheetHead(title: String(localized: "Install \(pick.name)"))
-      MarketSheetCard {
-        HStack(spacing: 12) {
-          MarketTile(art: .community(kind: pick.kind, slug: ""))
-          VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: pick.name).fontWeight(.medium)
-            Text(
-              verbatim: ["@\(pick.handle)", String(localized: "Community"), pick.version].compactMap(\.self).joined(
-                separator: " · ")
-            )
-            .font(.subheadline).foregroundStyle(.secondary)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        MarketSheetHead(title: String(localized: "Install \(pick.name)"))
+        MarketSheetCard {
+          HStack(spacing: 12) {
+            MarketTile(art: .community(kind: pick.kind, slug: ""))
+            VStack(alignment: .leading, spacing: 1) {
+              Text(verbatim: pick.name).fontWeight(.medium)
+              Text(
+                verbatim: ["@\(pick.handle)", String(localized: "Community"), pick.version].compactMap(\.self).joined(
+                  separator: " · ")
+              )
+              .font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
           }
-          Spacer(minLength: 0)
+          .frame(minHeight: 60)
         }
-        .frame(minHeight: 60)
-      }
-      .padding(.bottom, 10)
-      AgentChecks(model: model, chosen: $chosen, forSkills: true)
-      Text(
-        "Kettu downloads it from the Kettu Marketplace, checks every file, keeps it on \(model.host.displayName) and hands it to these agents when a session starts."
-      )
-      .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
-      SheetButton(title: Text("Install"), busy: model.busy.contains("skill:\(CommunityIds.kept(pick.id))")) {
-        Task {
-          let agents = AgentChecks.choice(chosen, model: model, forSkills: true)
-          if await model.installCommunitySkill(pick.id, agents: agents) { dismiss() }
+        .padding(.bottom, 10)
+        AgentChecks(model: model, chosen: $chosen, forSkills: true)
+        Text(
+          "Kettu downloads it from the Kettu Marketplace, checks every file, keeps it on \(model.host.displayName) and hands it to these agents when a session starts."
+        )
+        .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+        SheetButton(title: Text("Install"), busy: model.busy.contains("skill:\(CommunityIds.kept(pick.id))")) {
+          Task {
+            let agents = AgentChecks.choice(chosen, model: model, forSkills: true)
+            if await model.installCommunitySkill(pick.id, agents: agents) { dismiss() }
+          }
         }
+        .disabled(chosen.isEmpty)
       }
-      .disabled(chosen.isEmpty)
+      .onAppear { chosen = Set(model.agents.filter { MarketplaceModel.takesSkills($0.id) }.map(\.id)) }
     }
-    .onAppear { chosen = Set(model.agents.filter { MarketplaceModel.takesSkills($0.id) }.map(\.id)) }
   }
 }
 
@@ -983,35 +997,37 @@ struct ReportSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarketSheetHead(
-        title: String(localized: "Report \(name)"),
-        note: String(
-          localized: "Tell the Kettu Marketplace what's wrong with it. Only your message goes, with your account."))
-      MarketSheetCard {
-        TextField(
-          "It does more than it says, it doesn't work, it copies someone else's…", text: $message, axis: .vertical
-        )
-        .lineLimit(4...8)
-        .padding(.vertical, 12)
-      }
-      if let failure {
-        Text(verbatim: failure).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.top, 8)
-      }
-      SheetButton(title: Text("Send report"), busy: busy) {
-        busy = true
-        failure = nil
-        Task {
-          defer { busy = false }
-          do {
-            try await model.reportCommunity(listingId, message: message.trimmingCharacters(in: .whitespacesAndNewlines))
-            dismiss()
-          } catch {
-            failure = error.localizedDescription
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        MarketSheetHead(
+          title: String(localized: "Report \(name)"),
+          note: String(
+            localized: "Tell the Kettu Marketplace what's wrong with it. Only your message goes, with your account."))
+        MarketSheetCard {
+          TextField(
+            "It does more than it says, it doesn't work, it copies someone else's…", text: $message, axis: .vertical
+          )
+          .lineLimit(4...8)
+          .padding(.vertical, 12)
+        }
+        if let failure {
+          Text(verbatim: failure).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.top, 8)
+        }
+        SheetButton(title: Text("Send report"), busy: busy) {
+          busy = true
+          failure = nil
+          Task {
+            defer { busy = false }
+            do {
+              try await model.reportCommunity(listingId, message: message.trimmingCharacters(in: .whitespacesAndNewlines))
+              dismiss()
+            } catch {
+              failure = error.localizedDescription
+            }
           }
         }
+        .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
       }
-      .disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
     }
   }
 }
@@ -1042,91 +1058,93 @@ struct BundleSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          MarketRow(
-            tile: MarketTile(
-              art: listing.map { .community(kind: $0.kind, slug: $0.slug) } ?? .glyph(MarketTileArt.server),
-              size: .list),
-            title: plan.name, tight: true
-          ) {
-            MarketFacts(
-              kind: MarketKind(text: String(localized: "MCP bundle"), icon: .package),
-              parts: (listing.map { [Text(verbatim: "@\($0.handle)")] } ?? [])
-                + [kept?.version.map { Text("\($0) → \(plan.version)") } ?? Text(verbatim: plan.version)])
-          } trailing: {
-            EmptyView()
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          Section {
+            MarketRow(
+              tile: MarketTile(
+                art: listing.map { .community(kind: $0.kind, slug: $0.slug) } ?? .glyph(MarketTileArt.server),
+                size: .list),
+              title: plan.name, tight: true
+            ) {
+              MarketFacts(
+                kind: MarketKind(text: String(localized: "MCP bundle"), icon: .package),
+                parts: (listing.map { [Text(verbatim: "@\($0.handle)")] } ?? [])
+                  + [kept?.version.map { Text("\($0) → \(plan.version)") } ?? Text(verbatim: plan.version)])
+            } trailing: {
+              EmptyView()
+            }
+            .marketRowInsets(tight: true)
+            .listRowSeparator(.hidden, edges: .bottom)
+            Label {
+              Self.twoLines(Text("Downloaded and checked"), checked.font(Typography.facts))
+            } icon: {
+              Image(icon: .shieldCheck).foregroundStyle(Palette.success)
+            }
           }
-          .marketRowInsets(tight: true)
-          .listRowSeparator(.hidden, edges: .bottom)
-          Label {
-            Self.twoLines(Text("Downloaded and checked"), checked.font(Typography.facts))
-          } icon: {
-            Image(icon: .shieldCheck).foregroundStyle(Palette.success)
+          Section {
+            Label {
+              Self.twoLines(
+                Text(verbatim: plan.type == "node" ? String(localized: "Kettu’s Node.js") : runtimeName),
+                Text(verbatim: runsLine).font(Typography.mono(12.5, relativeTo: .footnote)))
+            } icon: {
+              Image(icon: .play)
+            }
+          } header: {
+            Text("Will run")
+          } footer: {
+            FormFootnoteMark {
+              Text("On \(host.displayName), for the agents you give it to, from the next session.")
+            }
+          }
+          ForEach(Array(Self.groups(plan.inputs).enumerated()), id: \.offset) { _, group in
+            if group.count == 1, !Self.inline(group[0]) {
+              field(group[0])
+            } else {
+              Section {
+                ForEach(group, id: \.key) { control($0) }
+              }
+            }
           }
         }
-        Section {
-          Label {
-            Self.twoLines(
-              Text(verbatim: plan.type == "node" ? String(localized: "Kettu’s Node.js") : runtimeName),
-              Text(verbatim: runsLine).font(Typography.mono(12.5, relativeTo: .footnote)))
-          } icon: {
-            Image(icon: .play)
+        .formPage(kept == nil ? Text("Install \(plan.name)") : Text("Update \(plan.name)"))
+        .toolbar {
+          ToolbarItem(placement: .principal) {
+            VStack(spacing: 1) {
+              Group {
+                if kept == nil { Text("Install \(plan.name)") } else { Text("Update \(plan.name)") }
+              }
+              .font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
+              HStack(spacing: 4) {
+                HostIcon(host.info, size: 11, relativeTo: .caption)
+                Text(verbatim: host.displayName).lineLimit(1)
+              }
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+            }
+            .accessibilityElement(children: .combine)
           }
-        } header: {
-          Text("Will run")
-        } footer: {
-          FormFootnoteMark {
-            Text("On \(host.displayName), for the agents you give it to, from the next session.")
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { dismiss() }
           }
-        }
-        ForEach(Array(Self.groups(plan.inputs).enumerated()), id: \.offset) { _, group in
-          if group.count == 1, !Self.inline(group[0]) {
-            field(group[0])
-          } else {
-            Section {
-              ForEach(group, id: \.key) { control($0) }
+          ToolbarItem(placement: .confirmationAction) {
+            if busy {
+              ProgressView()
+            } else {
+              Button(action: commit) {
+                Group { if kept == nil { Text("Install") } else { Text("Update") } }
+                  .foregroundStyle(missing ? Palette.faint : Palette.primaryInk)
+              }
+              .disabled(missing)
             }
           }
         }
       }
-      .formPage(kept == nil ? Text("Install \(plan.name)") : Text("Update \(plan.name)"))
-      .toolbar {
-        ToolbarItem(placement: .principal) {
-          VStack(spacing: 1) {
-            Group {
-              if kept == nil { Text("Install \(plan.name)") } else { Text("Update \(plan.name)") }
-            }
-            .font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
-            HStack(spacing: 4) {
-              HostIcon(host.info, size: 11, relativeTo: .caption)
-              Text(verbatim: host.displayName).lineLimit(1)
-            }
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-          }
-          .accessibilityElement(children: .combine)
-        }
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy {
-            ProgressView()
-          } else {
-            Button(action: commit) {
-              Group { if kept == nil { Text("Install") } else { Text("Update") } }
-                .foregroundStyle(missing ? Palette.faint : Palette.primaryInk)
-            }
-            .disabled(missing)
-          }
-        }
+      .onAppear(perform: fill)
+      .onDisappear {
+        if !done { model.cancelBundle(plan) }
       }
-    }
-    .onAppear(perform: fill)
-    .onDisappear {
-      if !done { model.cancelBundle(plan) }
     }
   }
 
@@ -1314,30 +1332,32 @@ private struct HostPathField: View {
   @State private var found = false
 
   var body: some View {
-    HStack(spacing: 8) {
-      Image(icon: .folder).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
-      TextField(placeholder, text: $text)
-        .font(Typography.mono(14.5, relativeTo: .body))
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-      if found {
-        Image(icon: .check).font(Typography.icon(17)).foregroundStyle(Palette.success)
-          .accessibilityLabel(Text("Folder found"))
-      }
-    }
-    .formRowInsets(BundleSheet.field)
-    .task(id: text) { await complete() }
-    ForEach(offers, id: \.self) { path in
-      Button {
-        text = path
-      } label: {
-        Label {
-          Text(verbatim: path).font(Typography.mono(13.5, relativeTo: .footnote)).lineLimit(1).truncationMode(.head)
-        } icon: {
-          ProjectFolderMark(size: 18)
+    WithPerceptionTracking {
+      HStack(spacing: 8) {
+        Image(icon: .folder).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
+        TextField(placeholder, text: $text)
+          .font(Typography.mono(14.5, relativeTo: .body))
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        if found {
+          Image(icon: .check).font(Typography.icon(17)).foregroundStyle(Palette.success)
+            .accessibilityLabel(Text("Folder found"))
         }
       }
-      .foregroundStyle(.primary)
+      .formRowInsets(BundleSheet.field)
+      .task(id: text) { await complete() }
+      ForEach(offers, id: \.self) { path in
+        Button {
+          text = path
+        } label: {
+          Label {
+            Text(verbatim: path).font(Typography.mono(13.5, relativeTo: .footnote)).lineLimit(1).truncationMode(.head)
+          } icon: {
+            ProjectFolderMark(size: 18)
+          }
+        }
+        .foregroundStyle(.primary)
+      }
     }
   }
 

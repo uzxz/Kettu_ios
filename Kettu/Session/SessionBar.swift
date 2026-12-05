@@ -20,85 +20,87 @@ struct SessionTitleLabel: View {
   var showViewers: (() -> Void)? = nil
 
   var body: some View {
-    VStack(spacing: 0) {
-      HStack(spacing: 6) {
-        Text(title)
-          .font(.headline)
-          .foregroundStyle(Palette.ink)
-          .lineLimit(1)
-        if subagentOf == nil {
-          Image(icon: .chevronDown)
-            .font(Typography.icon(13))
-            .foregroundStyle(.secondary)
-            .frame(width: Typography.iconSpace(17), height: Typography.iconSpace(17))
-            .background(Palette.selected, in: Circle())
-        }
-      }
-      if let connecting {
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
         HStack(spacing: 6) {
-          ConnectionMark(signal: back ? .online : connecting.signal, size: 6)
-          Text(verbatim: back ? String(localized: "Back online") : connecting.signalSentence).lineLimit(1)
+          Text(title)
+            .font(.headline)
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          if subagentOf == nil {
+            Image(icon: .chevronDown)
+              .font(Typography.icon(13))
+              .foregroundStyle(.secondary)
+              .frame(width: Typography.iconSpace(17), height: Typography.iconSpace(17))
+              .background(Palette.selected, in: Circle())
+          }
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-      } else if let subagentOf {
-        Text("Sub-agent of \(subagentOf)")
+        if let connecting {
+          HStack(spacing: 6) {
+            ConnectionMark(signal: back ? .online : connecting.signal, size: 6)
+            Text(verbatim: back ? String(localized: "Back online") : connecting.signalSentence).lineLimit(1)
+          }
           .font(.caption)
           .foregroundStyle(.secondary)
-          .lineLimit(1)
-      } else if let subSessionOf {
-        Text("Sub-session of \(subSessionOf)")
-          .font(.caption)
-          .foregroundStyle(.secondary)
-          .lineLimit(1)
-      } else if branch != nil || pr != nil || openOn > 1 {
-        HStack(spacing: 5) {
-          if let branch {
-            HStack(spacing: 4) {
-              Image(icon: .branch).font(Typography.icon(12))
-              Text(branch).lineLimit(1).truncationMode(.middle)
-            }
-          }
-          if branch != nil && pr != nil {
-            Text(verbatim: "·").opacity(0.5)
-          }
-          if let pr {
-            HStack(spacing: 3) {
-              Image(icon: PullRequestLook.icon(pr.state)).font(Typography.icon(13))
-                .accessibilityHidden(true)
-              Text(verbatim: "#\(pr.number)").fontWeight(.medium)
-            }
-            .foregroundStyle(PullRequestLook.color(pr.state))
-            .fixedSize()
-          }
-          if openOn > 1 {
-            if branch != nil || pr != nil { Text(verbatim: "·").opacity(0.5) }
-            Button {
-              showViewers?()
-            } label: {
-              HStack(spacing: 3) {
-                Image(icon: .eye).font(Typography.icon(12))
-                Text(openOn, format: .number).monospacedDigit()
+        } else if let subagentOf {
+          Text("Sub-agent of \(subagentOf)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        } else if let subSessionOf {
+          Text("Sub-session of \(subSessionOf)")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        } else if branch != nil || pr != nil || openOn > 1 {
+          HStack(spacing: 5) {
+            if let branch {
+              HStack(spacing: 4) {
+                Image(icon: .branch).font(Typography.icon(12))
+                Text(branch).lineLimit(1).truncationMode(.middle)
               }
-              .padding(.vertical, 6)
-              .padding(.horizontal, 4)
-              .contentShape(Rectangle())
-              .padding(.vertical, -6)
-              .padding(.horizontal, -4)
             }
-            .buttonStyle(.plain)
-            .fixedSize()
+            if branch != nil && pr != nil {
+              Text(verbatim: "·").opacity(0.5)
+            }
+            if let pr {
+              HStack(spacing: 3) {
+                Image(icon: PullRequestLook.icon(pr.state)).font(Typography.icon(13))
+                  .accessibilityHidden(true)
+                Text(verbatim: "#\(pr.number)").fontWeight(.medium)
+              }
+              .foregroundStyle(PullRequestLook.color(pr.state))
+              .fixedSize()
+            }
+            if openOn > 1 {
+              if branch != nil || pr != nil { Text(verbatim: "·").opacity(0.5) }
+              Button {
+                showViewers?()
+              } label: {
+                HStack(spacing: 3) {
+                  Image(icon: .eye).font(Typography.icon(12))
+                  Text(openOn, format: .number).monospacedDigit()
+                }
+                .padding(.vertical, 6)
+                .padding(.horizontal, 4)
+                .contentShape(Rectangle())
+                .padding(.vertical, -6)
+                .padding(.horizontal, -4)
+              }
+              .buttonStyle(.plain)
+              .fixedSize()
+            }
           }
+          .font(.caption)
+          .foregroundStyle(.secondary)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
       }
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(title))
+      .accessibilityValue(
+        subagentOf.map { Text("Sub-agent of \($0)") } ?? subSessionOf.map { Text("Sub-session of \($0)") }
+          ?? Text(accessibilityValue))
     }
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(title))
-    .accessibilityValue(
-      subagentOf.map { Text("Sub-agent of \($0)") } ?? subSessionOf.map { Text("Sub-session of \($0)") }
-        ?? Text(accessibilityValue))
   }
 
   private var accessibilityValue: String {
@@ -162,22 +164,24 @@ struct OfflineCapsule: View {
   let since: Date?
 
   var body: some View {
-    let name = Text(host.displayName).fontWeight(.medium)
-    HStack(spacing: 7) {
-      ConnectionMark(signal: .offline)
-      if let since {
-        Text("\(name) is offline since \(Self.time(since))")
-      } else {
-        Text("\(name) is offline")
+    WithPerceptionTracking {
+      let name = Text(host.displayName).fontWeight(.medium)
+      HStack(spacing: 7) {
+        ConnectionMark(signal: .offline)
+        if let since {
+          Text("\(name) is offline since \(Self.time(since))")
+        } else {
+          Text("\(name) is offline")
+        }
       }
+      .font(.footnote)
+      .lineLimit(1)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 7)
+      .kettuGlass(in: Capsule())
+      .padding(.horizontal, 16)
+      .accessibilityElement(children: .combine)
     }
-    .font(.footnote)
-    .lineLimit(1)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 7)
-    .kettuGlass(in: Capsule())
-    .padding(.horizontal, 16)
-    .accessibilityElement(children: .combine)
   }
 
   static func time(_ date: Date) -> String {

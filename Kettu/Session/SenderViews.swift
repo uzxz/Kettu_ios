@@ -15,33 +15,35 @@ struct QuotedMessage: View {
   var markAgent: String?
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    let text = entry.content.plainText
-    VStack(alignment: .leading, spacing: 6) {
-      QuotedMessageHead(entry: entry, host: model.host, heading: heading, markAgent: markAgent)
-      MarkdownText(markdown: text, font: .system(size: 15.5), projectPath: model.folder, selectsText: false)
-        .foregroundStyle(Palette.prose)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-    .padding(.horizontal, 12)
-    .padding(.top, 10)
-    .padding(.bottom, 12)
-    .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
-    .raised(.card, in: shape)
-    .contentShape(.contextMenuPreview, shape)
-    .contextMenu {
-      Button {
-        UIPasteboard.general.string = text
-      } label: {
-        Label {
-          Text("Copy")
-        } icon: {
-          Image(icon: .copy)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+      let text = entry.content.plainText
+      VStack(alignment: .leading, spacing: 6) {
+        QuotedMessageHead(entry: entry, host: model.host, heading: heading, markAgent: markAgent)
+        MarkdownText(markdown: text, font: .system(size: 15.5), projectPath: model.folder, selectsText: false)
+          .foregroundStyle(Palette.prose)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(.horizontal, 12)
+      .padding(.top, 10)
+      .padding(.bottom, 12)
+      .frame(maxWidth: wide ? .infinity : nil, alignment: .leading)
+      .raised(.card, in: shape)
+      .contentShape(.contextMenuPreview, shape)
+      .contextMenu {
+        Button {
+          UIPasteboard.general.string = text
+        } label: {
+          Label {
+            Text("Copy")
+          } icon: {
+            Image(icon: .copy)
+          }
         }
       }
+      .padding(.trailing, wide ? 0 : 30)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .padding(.trailing, wide ? 0 : 30)
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -52,37 +54,39 @@ private struct QuotedMessageHead: View {
   let host: HostModel
   let heading: String?
   let markAgent: String?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var sender: SessionSummary? { entry.from.flatMap { host.summary($0.sessionId) } }
 
   var body: some View {
-    let row = HStack(spacing: 7) {
-      if entry.kettu == true {
-        Image(.appIconPreviewKettu).resizable().frame(width: 18, height: 18)
-          .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-          .accessibilityHidden(true)
-      } else if let agentId = sender?.agentId ?? markAgent {
-        AgentMark(agentId, size: 14)
+    WithPerceptionTracking {
+      let row = HStack(spacing: 7) {
+        if entry.kettu == true {
+          Image(.appIconPreviewKettu).resizable().frame(width: 18, height: 18)
+            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .accessibilityHidden(true)
+        } else if let agentId = sender?.agentId ?? markAgent {
+          AgentMark(agentId, size: 14)
+        }
+        Text(verbatim: title)
+          .threadFont(13, .medium, relativeTo: .footnote)
+          .foregroundStyle(Palette.threadInk)
+          .lineLimit(1)
+        if entry.from != nil && heading == nil {
+          Image(icon: .reply).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint).accessibilityHidden(true)
+        }
       }
-      Text(verbatim: title)
-        .threadFont(13, .medium, relativeTo: .footnote)
-        .foregroundStyle(Palette.threadInk)
-        .lineLimit(1)
-      if entry.from != nil && heading == nil {
-        Image(icon: .reply).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint).accessibilityHidden(true)
+      if let from = entry.from, sender != nil, heading == nil {
+        Button {
+          app.open(.session(SessionRef(hostId: host.id, sessionId: from.sessionId)))
+        } label: {
+          row.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Opens that session"))
+      } else {
+        row
       }
-    }
-    if let from = entry.from, sender != nil, heading == nil {
-      Button {
-        app.open(.session(SessionRef(hostId: host.id, sessionId: from.sessionId)))
-      } label: {
-        row.contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityHint(Text("Opens that session"))
-    } else {
-      row
     }
   }
 
@@ -99,33 +103,35 @@ struct ReportLine: View {
   let from: FromSession
   let ended: FromSession.Ended
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let summary = host.summary(from.sessionId)
-    let title = summary?.title ?? from.title
-    Button {
-      app.open(.session(SessionRef(hostId: host.id, sessionId: from.sessionId)))
-    } label: {
-      HStack(spacing: 7) {
-        Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color).accessibilityHidden(true)
-        Text(verbatim: words).fixedSize()
-        if let title {
-          Text(verbatim: "·")
-          Text(verbatim: title).fontWeight(.medium).foregroundStyle(Palette.threadText).lineLimit(1)
-          Image(icon: .external).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint)
-            .padding(.leading, -3)
-            .accessibilityHidden(true)
+    WithPerceptionTracking {
+      let summary = host.summary(from.sessionId)
+      let title = summary?.title ?? from.title
+      Button {
+        app.open(.session(SessionRef(hostId: host.id, sessionId: from.sessionId)))
+      } label: {
+        HStack(spacing: 7) {
+          Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color).accessibilityHidden(true)
+          Text(verbatim: words).fixedSize()
+          if let title {
+            Text(verbatim: "·")
+            Text(verbatim: title).fontWeight(.medium).foregroundStyle(Palette.threadText).lineLimit(1)
+            Image(icon: .external).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint)
+              .padding(.leading, -3)
+              .accessibilityHidden(true)
+          }
         }
+        .threadFont(13.5, relativeTo: .footnote)
+        .foregroundStyle(Palette.threadMuted)
+        .frame(minHeight: 24)
+        .contentShape(Rectangle())
       }
-      .threadFont(13.5, relativeTo: .footnote)
-      .foregroundStyle(Palette.threadMuted)
-      .frame(minHeight: 24)
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
+      .disabled(summary == nil)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .buttonStyle(.plain)
-    .disabled(summary == nil)
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   private var words: String {

@@ -91,7 +91,7 @@ enum StoredPart: CaseIterable, Identifiable {
 /// Storage: what this iPhone keeps as one figure and a bar by use, then a row per use with its size
 /// and Clear.
 struct StorageView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var sizes: [StoredPart: Int64] = [:]
   @State private var clearing: StoredPart?
   @State private var failure: String?
@@ -99,53 +99,55 @@ struct StorageView: View {
   private var total: Int64 { sizes.values.reduce(0, +) }
 
   var body: some View {
-    Form {
-      Section {
-        VStack(alignment: .leading, spacing: 0) {
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(verbatim: StoredPart.bytes(total))
-              .font(Typography.scaled(22, .semibold, relativeTo: .title2))
-              .tracking(-0.4)
-              .monospacedDigit()
-              .foregroundStyle(Palette.ink)
-            Text("kept on this \(UIDevice.current.model)")
-              .font(Typography.scaled(14, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink3)
-          }
-          bar.padding(.top, 10)
-          HStack(spacing: 14) {
-            ForEach(StoredPart.allCases) { part in
-              HStack(spacing: 5) {
-                Square(color: part.color)
-                Text(part.title).lineLimit(1)
+    WithPerceptionTracking {
+      Form {
+        Section {
+          VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              Text(verbatim: StoredPart.bytes(total))
+                .font(Typography.scaled(22, .semibold, relativeTo: .title2))
+                .tracking(-0.4)
+                .monospacedDigit()
+                .foregroundStyle(Palette.ink)
+              Text("kept on this \(UIDevice.current.model)")
+                .font(Typography.scaled(14, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink3)
+            }
+            bar.padding(.top, 10)
+            HStack(spacing: 14) {
+              ForEach(StoredPart.allCases) { part in
+                HStack(spacing: 5) {
+                  Square(color: part.color)
+                  Text(part.title).lineLimit(1)
+                }
               }
             }
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .padding(.top, 10)
           }
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .padding(.top, 10)
+          .redacted(reason: sizes.isEmpty ? .placeholder : [])
+          .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+          .accessibilityElement(children: .combine)
         }
-        .redacted(reason: sizes.isEmpty ? .placeholder : [])
-        .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-        .accessibilityElement(children: .combine)
-      }
 
-      Section {
-        ForEach(StoredPart.allCases) { row($0) }
-      } footer: {
-        FormFootnoteMark {
-          Text("Clearing removes only this \(UIDevice.current.model)'s copy. Everything stays on your computers.")
+        Section {
+          ForEach(StoredPart.allCases) { row($0) }
+        } footer: {
+          FormFootnoteMark {
+            Text("Clearing removes only this \(UIDevice.current.model)'s copy. Everything stays on your computers.")
+          }
         }
       }
-    }
-    .formPage(Text("Storage"))
-    .task { await measure() }
-    .alert(
-      "Couldn't clear it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
+      .formPage(Text("Storage"))
+      .task { await measure() }
+      .alert(
+        "Couldn't clear it", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
     }
   }
 

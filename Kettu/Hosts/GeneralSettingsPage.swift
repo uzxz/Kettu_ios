@@ -11,27 +11,29 @@ struct GeneralSettingsPage: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    Form {
-      if let settings = admin.settings {
-        Section {
-          HostSettingSwitch(
-            host: host, title: String(localized: "Write titles for new sessions"),
-            detail: String(localized: "A short title from the first message."), value: settings.general.sessionTitles
-          ) { HostSettingsPatch().sessionTitles($0) }
-        } header: {
-          Text("Sessions")
+    WithPerceptionTracking {
+      Form {
+        if let settings = admin.settings {
+          Section {
+            HostSettingSwitch(
+              host: host, title: String(localized: "Write titles for new sessions"),
+              detail: String(localized: "A short title from the first message."), value: settings.general.sessionTitles
+            ) { HostSettingsPatch().sessionTitles($0) }
+          } header: {
+            Text("Sessions")
+          }
+          if let model = settings.general.lightModel { lightModel(model) }
+        } else {
+          Section { LoadingRow(host: host) }
         }
-        if let model = settings.general.lightModel { lightModel(model) }
-      } else {
-        Section { LoadingRow(host: host) }
       }
-    }
-    .formPage(Text("General"), computer: host)
-    .failureAlert($failure)
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected else { return }
-      // A host before 0.1.13 cannot pin a model: the choice is left out.
-      lightAgents = try? await host.client.lightAgents()
+      .formPage(Text("General"), computer: host)
+      .failureAlert($failure)
+      .task(id: host.state.isConnected) {
+        guard host.state.isConnected else { return }
+        // A host before 0.1.13 cannot pin a model: the choice is left out.
+        lightAgents = try? await host.client.lightAgents()
+      }
     }
   }
 

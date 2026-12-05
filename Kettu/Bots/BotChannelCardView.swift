@@ -23,27 +23,29 @@ struct BotChannelsGroupCard: View {
   let onSelect: (HostModel, BotChannelView) -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
-      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-        BotChannelCompactRow(
-          host: item.host,
-          channel: item.channel,
-          bot: bot,
-          showHostName: showHostName,
-          setupOnly: setupOnly,
-          onTap: { onSelect(item.host, item.channel) }
-        )
-        .overlay(alignment: .top) {
-          if index > 0 {
-            Rectangle()
-              .fill(Palette.lineSubtle)
-              .frame(height: 0.5)
-              .padding(.leading, 59)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+          BotChannelCompactRow(
+            host: item.host,
+            channel: item.channel,
+            bot: bot,
+            showHostName: showHostName,
+            setupOnly: setupOnly,
+            onTap: { onSelect(item.host, item.channel) }
+          )
+          .overlay(alignment: .top) {
+            if index > 0 {
+              Rectangle()
+                .fill(Palette.lineSubtle)
+                .frame(height: 0.5)
+                .padding(.leading, 59)
+            }
           }
         }
       }
+      .hairlineCard(radius: 18)
     }
-    .hairlineCard(radius: 18)
   }
 }
 
@@ -83,85 +85,87 @@ struct BotChannelCompactRow: View {
   }
 
   var body: some View {
-    let ch = liveChannel
-    let locale = WorkflowLocale.code
-    let needsSetup = setupOnly || !ch.missingRequiredSettings.isEmpty
+    WithPerceptionTracking {
+      let ch = liveChannel
+      let locale = WorkflowLocale.code
+      let needsSetup = setupOnly || !ch.missingRequiredSettings.isEmpty
 
-    HStack(spacing: 11) {
-      Button(action: onTap) {
-        HStack(spacing: 11) {
-          BotPluginIconTile(channel: ch, size: 34, cornerRadius: 9)
+      HStack(spacing: 11) {
+        Button(action: onTap) {
+          HStack(spacing: 11) {
+            BotPluginIconTile(channel: ch, size: 34, cornerRadius: 9)
 
-          VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 6) {
-              Text(verbatim: ch.shownTitle(locale: locale))
-                .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
-                .foregroundStyle(Palette.ink)
-                .lineLimit(1)
-              if let tag = defaultTagText {
-                BotMiniTag(verbatim: tag)
+            VStack(alignment: .leading, spacing: 2) {
+              HStack(spacing: 6) {
+                Text(verbatim: ch.shownTitle(locale: locale))
+                  .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
+                  .foregroundStyle(Palette.ink)
+                  .lineLimit(1)
+                if let tag = defaultTagText {
+                  BotMiniTag(verbatim: tag)
+                }
               }
-            }
 
-            HStack(spacing: 5) {
-              if !setupOnly {
-                Circle()
-                  .fill(statusDotColor(ch))
-                  .frame(width: 6.5, height: 6.5)
-                Text(verbatim: statusText(ch))
-                  .foregroundStyle(statusTextColor(ch))
-                  .fixedSize()
-                if let detail = detailText(ch, locale: locale), !detail.isEmpty {
-                  Text(verbatim: "·")
-                    .foregroundStyle(Palette.ink3)
+              HStack(spacing: 5) {
+                if !setupOnly {
+                  Circle()
+                    .fill(statusDotColor(ch))
+                    .frame(width: 6.5, height: 6.5)
+                  Text(verbatim: statusText(ch))
+                    .foregroundStyle(statusTextColor(ch))
                     .fixedSize()
-                  Text(verbatim: detail)
+                  if let detail = detailText(ch, locale: locale), !detail.isEmpty {
+                    Text(verbatim: "·")
+                      .foregroundStyle(Palette.ink3)
+                      .fixedSize()
+                    Text(verbatim: detail)
+                      .foregroundStyle(Palette.ink3)
+                      .lineLimit(1)
+                  }
+                } else {
+                  Text(verbatim: ch.shownDescription(locale: locale) ?? BotDisplay.channelStateLabel(ch.state))
                     .foregroundStyle(Palette.ink3)
                     .lineLimit(1)
                 }
-              } else {
-                Text(verbatim: ch.shownDescription(locale: locale) ?? BotDisplay.channelStateLabel(ch.state))
-                  .foregroundStyle(Palette.ink3)
-                  .lineLimit(1)
               }
+              .font(Typography.scaled(12.5, relativeTo: .footnote))
             }
-            .font(Typography.scaled(12.5, relativeTo: .footnote))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
           }
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .contentShape(Rectangle())
-        }
-      }
-      .buttonStyle(.plain)
-
-      if needsSetup {
-        Button(action: onTap) {
-          HStack(spacing: 2) {
-            Text("Setup")
-            Image(icon: .chevronRight).font(Typography.icon(11, .semibold))
-          }
-          .font(Typography.scaled(12.5, .medium, relativeTo: .footnote))
-          .foregroundStyle(Palette.primaryInk)
-          .padding(.horizontal, 10)
-          .frame(height: 28)
-          .background(Palette.primaryBg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
-      } else {
-        Toggle(
-          "Channel enabled",
-          isOn: Binding(
-            get: { liveBot != nil ? binding.enabled : ch.config.enabled },
-            set: { next in toggleChannel(enabled: next) }
+
+        if needsSetup {
+          Button(action: onTap) {
+            HStack(spacing: 2) {
+              Text("Setup")
+              Image(icon: .chevronRight).font(Typography.icon(11, .semibold))
+            }
+            .font(Typography.scaled(12.5, .medium, relativeTo: .footnote))
+            .foregroundStyle(Palette.primaryInk)
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .background(Palette.primaryBg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+          }
+          .buttonStyle(.plain)
+        } else {
+          Toggle(
+            "Channel enabled",
+            isOn: Binding(
+              get: { liveBot != nil ? binding.enabled : ch.config.enabled },
+              set: { next in toggleChannel(enabled: next) }
+            )
           )
-        )
-        .kettuLabelsHidden()
-        .toggleStyle(.soft)
-        .disabled(!host.state.isConnected || busy)
+          .kettuLabelsHidden()
+          .toggleStyle(.soft)
+          .disabled(!host.state.isConnected || busy)
+        }
       }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .frame(minHeight: 58)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 10)
-    .frame(minHeight: 58)
   }
 
   private func statusDotColor(_ ch: BotChannelView) -> Color {

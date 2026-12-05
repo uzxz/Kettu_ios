@@ -25,11 +25,11 @@ struct PluginMentionGroup: Identifiable {
 
 /// Asks the plugins' sources while the user types an `@` word, after a short pause, and keeps the
 /// answers that came for the latest word.
-@Observable
+@Perceptible
 @MainActor
 final class PluginMentionSearch {
   private(set) var groups: [PluginMentionGroup] = []
-  @ObservationIgnored private var task: Task<Void, Never>?
+  @PerceptionIgnored private var task: Task<Void, Never>?
 
   func search(_ query: String, host: HostModel) {
     task?.cancel()

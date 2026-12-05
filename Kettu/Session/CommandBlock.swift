@@ -67,7 +67,7 @@ enum ShellBlock {
 }
 
 /// The session's runs of reply blocks: which terminal each block went to, by its command.
-@Observable
+@Perceptible
 final class ReplyRuns {
   struct Run: Equatable {
     let terminalId: String
@@ -78,13 +78,13 @@ final class ReplyRuns {
 
   unowned let model: SessionModel
   /// Opens the session's terminal page on a terminal.
-  @ObservationIgnored var openTerminal: (String) -> Void = { _ in }
+  @PerceptionIgnored var openTerminal: (String) -> Void = { _ in }
   private(set) var runs: [String: Run] = [:]
   private(set) var starting: Set<String> = []
   private(set) var problems: [String: String] = [:]
-  @ObservationIgnored private var sawBusy: Set<String> = []
-  @ObservationIgnored private var seen: Set<String> = []
-  @ObservationIgnored private var watching = false
+  @PerceptionIgnored private var sawBusy: Set<String> = []
+  @PerceptionIgnored private var seen: Set<String> = []
+  @PerceptionIgnored private var watching = false
 
   init(model: SessionModel) {
     self.model = model
@@ -130,7 +130,7 @@ final class ReplyRuns {
   /// A run ends when its command leaves the terminal's foreground, it exits or it closes; watched
   /// here rather than by the block, which may be off screen.
   private func watch() {
-    withObservationTracking {
+    withPerceptionTracking {
       for run in runs.values where run.endedAt == nil {
         let info = terminals?.terminals(in: nil).first { $0.id == run.terminalId }
         _ = (info?.busy, info?.exitCode)
@@ -189,12 +189,14 @@ struct CodeFrame: View {
   @Environment(\.replyRuns) private var runs
 
   var body: some View {
-    if let runs, let language = fence.language, fence.title == nil,
-      ShellBlock.isCommand(language, onWindows: runs.onWindows)
-    {
-      CommandBlockView(code: code, language: language, incomplete: incomplete, runs: runs)
-    } else {
-      CodeBlockView(code: code, fence: fence, incomplete: incomplete)
+    WithPerceptionTracking {
+      if let runs, let language = fence.language, fence.title == nil,
+        ShellBlock.isCommand(language, onWindows: runs.onWindows)
+      {
+        CommandBlockView(code: code, language: language, incomplete: incomplete, runs: runs)
+      } else {
+        CodeBlockView(code: code, fence: fence, incomplete: incomplete)
+      }
     }
   }
 }
@@ -213,53 +215,55 @@ private struct CommandBlockView: View {
   private var command: String { ShellBlock.command(code, language: language) }
 
   var body: some View {
-    let command = command
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    let run = runs.runs[command]
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .top, spacing: 10) {
-        VStack(alignment: .leading, spacing: 3) {
-          ForEach(Array(command.split(separator: "\n", omittingEmptySubsequences: false).enumerated()), id: \.offset) {
-            _, line in
-            // A wrapped line goes on under the command, not under its `$`.
-            HStack(alignment: .firstTextBaseline, spacing: 9) {
-              Text(verbatim: "$").foregroundStyle(.quaternary)
-              Text(verbatim: String(line)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+    WithPerceptionTracking {
+      let command = command
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      let run = runs.runs[command]
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 10) {
+          VStack(alignment: .leading, spacing: 3) {
+            ForEach(Array(command.split(separator: "\n", omittingEmptySubsequences: false).enumerated()), id: \.offset) {
+              _, line in
+              // A wrapped line goes on under the command, not under its `$`.
+              HStack(alignment: .firstTextBaseline, spacing: 9) {
+                Text(verbatim: "$").foregroundStyle(.quaternary)
+                Text(verbatim: String(line)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+              }
             }
           }
+          .font(Typography.mono(13.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, 7)
+          Button {
+            UIPasteboard.general.string = command
+            copied = true
+          } label: {
+            Image(icon: copied ? .check : .copy).font(Typography.icon(13))
+              .foregroundStyle(copied ? Palette.ok : Palette.threadMuted)
+              .frame(width: 30, height: 30)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(copied ? "Copied" : "Copy the command")
+          .kettuSensoryFeedback(.selection, trigger: copied)
+          if run == nil, runs.canRun, !incomplete, ShellBlock.runnable(command) { runButton(command) }
         }
-        .font(Typography.mono(13.5, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 7)
-        Button {
-          UIPasteboard.general.string = command
-          copied = true
-        } label: {
-          Image(icon: copied ? .check : .copy).font(Typography.icon(13))
-            .foregroundStyle(copied ? Palette.ok : Palette.threadMuted)
-            .frame(width: 30, height: 30)
-            .contentShape(Rectangle())
+        .padding(.leading, 13)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        if let run {
+          Rectangle().fill(Palette.lineSubtle).frame(height: 0.5)
+          RunState(runs: runs, command: command, run: run).padding(12)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(copied ? "Copied" : "Copy the command")
-        .kettuSensoryFeedback(.selection, trigger: copied)
-        if run == nil, runs.canRun, !incomplete, ShellBlock.runnable(command) { runButton(command) }
+        if let problem = runs.problems[command] {
+          Text(problem).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.horizontal, 13).padding(
+            .bottom, 10)
+        }
       }
-      .padding(.leading, 13)
-      .padding(.trailing, 8)
-      .padding(.vertical, 8)
-      if let run {
-        Rectangle().fill(Palette.lineSubtle).frame(height: 0.5)
-        RunState(runs: runs, command: command, run: run).padding(12)
-      }
-      if let problem = runs.problems[command] {
-        Text(problem).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.horizontal, 13).padding(
-          .bottom, 10)
-      }
+      .background(Palette.codeBlock, in: shape)
+      .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
     }
-    .background(Palette.codeBlock, in: shape)
-    .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
   }
 
   // Two controls in one capsule: a Menu's primaryAction never fires inside a List row.
@@ -333,77 +337,79 @@ private struct RunState: View {
   let run: ReplyRuns.Run
 
   var body: some View {
-    let info = runs.terminals?.terminals(in: nil).first { $0.id == run.terminalId }
-    let name = info.map { runs.terminals?.name($0) ?? $0.title } ?? ""
-    let phase: Phase =
-      if let info {
-        info.waiting == "password" ? .password : run.endedAt != nil || info.exitCode != nil ? .ended : .running
-      } else { run.endedAt == nil ? .running : .gone }
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        switch phase {
-        case .password:
-          Image(icon: .lock).font(Typography.icon(13)).foregroundStyle(Palette.fox)
-          Text(
-            "\(Text("Waiting for your password").fontWeight(.semibold)) \(Text(verbatim: "·").foregroundStyle(.tertiary)) \(Text(verbatim: name).foregroundStyle(.secondary))"
-          )
-          .lineLimit(1)
-        case .running:
-          ProgressView().controlSize(.mini)
-          TimelineView(.periodic(from: run.startedAt, by: 1)) { context in
+    WithPerceptionTracking {
+      let info = runs.terminals?.terminals(in: nil).first { $0.id == run.terminalId }
+      let name = info.map { runs.terminals?.name($0) ?? $0.title } ?? ""
+      let phase: Phase =
+        if let info {
+          info.waiting == "password" ? .password : run.endedAt != nil || info.exitCode != nil ? .ended : .running
+        } else { run.endedAt == nil ? .running : .gone }
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 6) {
+          switch phase {
+          case .password:
+            Image(icon: .lock).font(Typography.icon(13)).foregroundStyle(Palette.fox)
             Text(
-              "\(Text("Running").fontWeight(.semibold)) \(Text(verbatim: Elapsed.text(context.date.timeIntervalSince(run.startedAt))).foregroundStyle(.secondary).monospacedDigit()) \(Text(verbatim: "·").foregroundStyle(.tertiary)) \(Text(verbatim: name).foregroundStyle(.secondary))"
+              "\(Text("Waiting for your password").fontWeight(.semibold)) \(Text(verbatim: "·").foregroundStyle(.tertiary)) \(Text(verbatim: name).foregroundStyle(.secondary))"
             )
             .lineLimit(1)
-          }
-        case .ended:
-          if let code = info?.exitCode {
+          case .running:
+            ProgressView().controlSize(.mini)
+            TimelineView(.periodic(from: run.startedAt, by: 1)) { context in
+              Text(
+                "\(Text("Running").fontWeight(.semibold)) \(Text(verbatim: Elapsed.text(context.date.timeIntervalSince(run.startedAt))).foregroundStyle(.secondary).monospacedDigit()) \(Text(verbatim: "·").foregroundStyle(.tertiary)) \(Text(verbatim: name).foregroundStyle(.secondary))"
+              )
+              .lineLimit(1)
+            }
+          case .ended:
+            if let code = info?.exitCode {
+              Image(icon: .terminal).font(Typography.icon(13)).foregroundStyle(.secondary)
+              Text("Shell exited with code \(code)").fontWeight(.semibold)
+            } else {
+              Image(icon: .checkCircle).font(Typography.icon(13)).foregroundStyle(
+                Palette.ok)
+              Text("Ended").fontWeight(.semibold)
+              if let end = run.endedAt {
+                Text(verbatim: Elapsed.text(end.timeIntervalSince(run.startedAt))).foregroundStyle(.secondary)
+                  .monospacedDigit()
+              }
+            }
+          case .gone:
             Image(icon: .terminal).font(Typography.icon(13)).foregroundStyle(.secondary)
-            Text("Shell exited with code \(code)").fontWeight(.semibold)
-          } else {
-            Image(icon: .checkCircle).font(Typography.icon(13)).foregroundStyle(
-              Palette.ok)
-            Text("Ended").fontWeight(.semibold)
-            if let end = run.endedAt {
-              Text(verbatim: Elapsed.text(end.timeIntervalSince(run.startedAt))).foregroundStyle(.secondary)
-                .monospacedDigit()
-            }
+            Text("Terminal closed")
           }
-        case .gone:
-          Image(icon: .terminal).font(Typography.icon(13)).foregroundStyle(.secondary)
-          Text("Terminal closed")
+          Spacer(minLength: 0)
         }
-        Spacer(minLength: 0)
-      }
-      .font(.system(size: 13.5))
-      .foregroundStyle(Palette.ink)
-      HStack(spacing: 8) {
-        switch phase {
-        case .running, .password:
-          if phase == .password {
-            ActionPill(title: Text("Type password"), icon: .keyboard, ink: true) {
-              runs.openTerminal(run.terminalId)
+        .font(.system(size: 13.5))
+        .foregroundStyle(Palette.ink)
+        HStack(spacing: 8) {
+          switch phase {
+          case .running, .password:
+            if phase == .password {
+              ActionPill(title: Text("Type password"), icon: .keyboard, ink: true) {
+                runs.openTerminal(run.terminalId)
+              }
+            } else {
+              ActionPill(title: Text("Open terminal"), icon: .openLink) {
+                runs.openTerminal(run.terminalId)
+              }
             }
-          } else {
-            ActionPill(title: Text("Open terminal"), icon: .openLink) {
-              runs.openTerminal(run.terminalId)
+            DangerStop { runs.stop(run.terminalId) }
+          case .ended, .gone:
+            if phase == .ended {
+              ActionPill(title: Text("Open terminal"), icon: .openLink) {
+                runs.openTerminal(run.terminalId)
+              }
+            }
+            if runs.canRun {
+              ActionPill(title: Text("Run again"), icon: .refresh, busy: runs.starting.contains(command)) {
+                Task { await runs.start(command, notify: run.notify) }
+              }
+              .disabled(runs.starting.contains(command))
             }
           }
-          DangerStop { runs.stop(run.terminalId) }
-        case .ended, .gone:
-          if phase == .ended {
-            ActionPill(title: Text("Open terminal"), icon: .openLink) {
-              runs.openTerminal(run.terminalId)
-            }
-          }
-          if runs.canRun {
-            ActionPill(title: Text("Run again"), icon: .refresh, busy: runs.starting.contains(command)) {
-              Task { await runs.start(command, notify: run.notify) }
-            }
-            .disabled(runs.starting.contains(command))
-          }
+          Spacer(minLength: 0)
         }
-        Spacer(minLength: 0)
       }
     }
   }
@@ -418,32 +424,34 @@ struct RunNoticeChip: View {
   @Environment(\.replyRuns) private var runs
 
   var body: some View {
-    let lines = command.split(separator: "\n", omittingEmptySubsequences: false)
-    let terminals = TerminalsModel.of(host)
-    let alive = terminals?.terminals(in: nil).contains { $0.id == terminalId } == true
-    Button {
-      runs?.openTerminal(terminalId)
-    } label: {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Image(icon: .play).font(Typography.icon(13)).foregroundStyle(Palette.ok)
-        Text(
-          "Ran \(Text(verbatim: String(lines.first ?? "")).font(Typography.mono(14, relativeTo: .subheadline))) in a terminal"
-        )
-        .lineLimit(1)
-        .truncationMode(.tail)
-        if lines.count > 1 {
-          Text("and ^[\(lines.count - 1) more line](inflect: true)").foregroundStyle(.secondary).fixedSize()
+    WithPerceptionTracking {
+      let lines = command.split(separator: "\n", omittingEmptySubsequences: false)
+      let terminals = TerminalsModel.of(host)
+      let alive = terminals?.terminals(in: nil).contains { $0.id == terminalId } == true
+      Button {
+        runs?.openTerminal(terminalId)
+      } label: {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Image(icon: .play).font(Typography.icon(13)).foregroundStyle(Palette.ok)
+          Text(
+            "Ran \(Text(verbatim: String(lines.first ?? "")).font(Typography.mono(14, relativeTo: .subheadline))) in a terminal"
+          )
+          .lineLimit(1)
+          .truncationMode(.tail)
+          if lines.count > 1 {
+            Text("and ^[\(lines.count - 1) more line](inflect: true)").foregroundStyle(.secondary).fixedSize()
+          }
         }
+        .font(.system(size: 15))
+        .foregroundStyle(Palette.ink)
+        .contentShape(Rectangle())
       }
-      .font(.system(size: 15))
-      .foregroundStyle(Palette.ink)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .disabled(!alive || runs == nil)
-    .accessibilityHint(alive ? Text("Open its terminal") : Text("Its terminal is closed"))
-    .task {
-      if let terminals, !terminals.loaded { await terminals.reload() }
+      .buttonStyle(.plain)
+      .disabled(!alive || runs == nil)
+      .accessibilityHint(alive ? Text("Open its terminal") : Text("Its terminal is closed"))
+      .task {
+        if let terminals, !terminals.loaded { await terminals.reload() }
+      }
     }
   }
 }

@@ -10,7 +10,7 @@ struct SessionListView: View {
   /// One computer's sessions, from its page; nil for the sidebar, which follows the computer filter.
   var hostId: String?
   var filter = HostSessionFilter.all
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var projectFilter: String?
   /// Tracks the latest selection whose parent was auto-expanded so manual collapses stick until
   /// the user selects a different child session or sub-agent.
@@ -72,10 +72,12 @@ struct SessionListView: View {
   }
 
   var body: some View {
-    SwiftUI.Group {
-      if let sidebar { sidebarList(sidebar) } else { page }
+    WithPerceptionTracking {
+      SwiftUI.Group {
+        if let sidebar { sidebarList(sidebar) } else { page }
+      }
+      .kettuOnChange(of: app.hostFilter) { projectFilter = nil }
     }
-    .kettuOnChange(of: app.hostFilter) { projectFilter = nil }
   }
 
   // MARK: Sidebar
@@ -333,27 +335,29 @@ private struct SidebarChildRow: View {
   }
 
   var body: some View {
-    HStack(spacing: 8) {
-      Image(icon: child.isSubagent ? .bot : .subsession)
-        .font(Typography.icon(11.5))
-        .foregroundStyle(child.isSubagent ? Palette.ink3 : Palette.faint)
-        .frame(width: 13)
-        .accessibilityHidden(true)
-      Bubble(size: 22) {
-        AgentMark(summary.agentId, size: AgentMark.harness(summary.agentId) == "codex" ? 13 : 12)
+    WithPerceptionTracking {
+      HStack(spacing: 8) {
+        Image(icon: child.isSubagent ? .bot : .subsession)
+          .font(Typography.icon(11.5))
+          .foregroundStyle(child.isSubagent ? Palette.ink3 : Palette.faint)
+          .frame(width: 13)
+          .accessibilityHidden(true)
+        Bubble(size: 22) {
+          AgentMark(summary.agentId, size: AgentMark.harness(summary.agentId) == "codex" ? 13 : 12)
+        }
+        Text(verbatim: title)
+          .font(.subheadline)
+          .fontWeight(active ? .medium : .regular)
+          .foregroundStyle(active ? Palette.ink : Palette.ink.opacity(0.88))
+          .lineLimit(1)
+        Spacer(minLength: 4)
+        SubSessionStateMark(summary: summary, size: 11)
       }
-      Text(verbatim: title)
-        .font(.subheadline)
-        .fontWeight(active ? .medium : .regular)
-        .foregroundStyle(active ? Palette.ink : Palette.ink.opacity(0.88))
-        .lineLimit(1)
-      Spacer(minLength: 4)
-      SubSessionStateMark(summary: summary, size: 11)
+      .padding(.leading, child.depth >= 2 ? 30 : 14)
+      .padding(.vertical, 3)
+      .opacity(host.isOffline ? 0.45 : 1)
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(child.isSubagent ? Text("Sub-agent, \(title)") : Text(verbatim: title))
     }
-    .padding(.leading, child.depth >= 2 ? 30 : 14)
-    .padding(.vertical, 3)
-    .opacity(host.isOffline ? 0.45 : 1)
-    .accessibilityElement(children: .combine)
-    .accessibilityLabel(child.isSubagent ? Text("Sub-agent, \(title)") : Text(verbatim: title))
   }
 }

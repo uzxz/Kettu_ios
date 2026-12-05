@@ -19,35 +19,37 @@ struct DiffPage: View {
   private var file: ChangedFile? { index.map { changes.files[$0] } }
 
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        summary
-        if let file { DiffBody(changes: changes, file: file) }
+    WithPerceptionTracking {
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          summary
+          if let file { DiffBody(changes: changes, file: file) }
+        }
+        .padding(.bottom, 24)
       }
-      .padding(.bottom, 24)
+      .id(path)
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 40).onEnded { drag in
+          let x = drag.translation.width
+          guard abs(x) > abs(drag.translation.height) * 2, abs(x) > 80 else { return }
+          step(x < 0 ? 1 : -1)
+        }
+      )
+      .panelPage(Text(verbatim: FilePath.name(path)), subtitle: subtitle, gradient: false)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Previous file", icon: .chevronUp) { step(-1) }
+            .disabled((index ?? 0) == 0)
+        }
+        KettuToolbarSpacer(placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Next file", icon: .chevronDown) { step(1) }
+            .disabled((index ?? changes.files.count) >= changes.files.count - 1)
+        }
+      }
+      .kettuOnChange(of: path, initial: true) { if let file { changes.open(file) } }
+      .kettuSensoryFeedback(.selection, trigger: path)
     }
-    .id(path)
-    .simultaneousGesture(
-      DragGesture(minimumDistance: 40).onEnded { drag in
-        let x = drag.translation.width
-        guard abs(x) > abs(drag.translation.height) * 2, abs(x) > 80 else { return }
-        step(x < 0 ? 1 : -1)
-      }
-    )
-    .panelPage(Text(verbatim: FilePath.name(path)), subtitle: subtitle, gradient: false)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Button("Previous file", icon: .chevronUp) { step(-1) }
-          .disabled((index ?? 0) == 0)
-      }
-      KettuToolbarSpacer(placement: .topBarTrailing)
-      ToolbarItem(placement: .topBarTrailing) {
-        Button("Next file", icon: .chevronDown) { step(1) }
-          .disabled((index ?? changes.files.count) >= changes.files.count - 1)
-      }
-    }
-    .kettuOnChange(of: path, initial: true) { if let file { changes.open(file) } }
-    .kettuSensoryFeedback(.selection, trigger: path)
   }
 
   /// The file's folder, the commit when the change is one's, and which file of the change it is.
@@ -96,23 +98,25 @@ struct CommitDiffPage: View {
   }
 
   var body: some View {
-    Group {
-      if let first = changes.files.first {
-        DiffPage(changes: changes, path: changes.files.first { $0.path == path }?.path ?? first.path)
-      } else if changes.loaded {
-        PanelEmpty(
-          icon: .branch, title: Text(changes.commit?.subject ?? ""),
-          detail: Text("This commit changes no files."))
-      } else if let failure = changes.failure {
-        PanelEmpty(
-          icon: .alert, title: Text("Couldn't read this commit"), detail: Text(failure))
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+    WithPerceptionTracking {
+      Group {
+        if let first = changes.files.first {
+          DiffPage(changes: changes, path: changes.files.first { $0.path == path }?.path ?? first.path)
+        } else if changes.loaded {
+          PanelEmpty(
+            icon: .branch, title: Text(changes.commit?.subject ?? ""),
+            detail: Text("This commit changes no files."))
+        } else if let failure = changes.failure {
+          PanelEmpty(
+            icon: .alert, title: Text("Couldn't read this commit"), detail: Text(failure))
+        } else {
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+      .background(Palette.app)
+      .task { await changes.loadCommit() }
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    .background(Palette.app)
-    .task { await changes.loadCommit() }
   }
 }
 
@@ -122,19 +126,21 @@ private struct DiffBody: View {
   let file: ChangedFile
 
   var body: some View {
-    switch changes.diffs[file.path] {
-    case .ready(let document):
-      UnifiedDiffRows(document: document, revealed: changes.revealed[file.path] ?? []) {
-        changes.reveal($0, in: file.path)
+    WithPerceptionTracking {
+      switch changes.diffs[file.path] {
+      case .ready(let document):
+        UnifiedDiffRows(document: document, revealed: changes.revealed[file.path] ?? []) {
+          changes.reveal($0, in: file.path)
+        }
+      case .binary:
+        message(Text("A binary file's change is not shown."))
+      case .tooLarge:
+        message(Text("One side of this change is over 1 MB, so it is only described here."))
+      case .failed(let text):
+        message(Text(verbatim: String(localized: "Couldn't show this change") + ": " + text))
+      case .loading, nil:
+        ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
       }
-    case .binary:
-      message(Text("A binary file's change is not shown."))
-    case .tooLarge:
-      message(Text("One side of this change is over 1 MB, so it is only described here."))
-    case .failed(let text):
-      message(Text(verbatim: String(localized: "Couldn't show this change") + ": " + text))
-    case .loading, nil:
-      ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 60)
     }
   }
 

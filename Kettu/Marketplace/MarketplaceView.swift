@@ -91,7 +91,7 @@ enum MarketSheet: Identifiable {
 /// A computer's Marketplace, reached from its page: the line under the title is that computer,
 /// since everything installs there.
 struct MarketplaceView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var hostId: String
   private let tab: MarketTab
 
@@ -101,8 +101,10 @@ struct MarketplaceView: View {
   }
 
   var body: some View {
-    if let host = app.host(hostId) {
-      MarketplacePage(host: host, hostId: $hostId, tab: tab).id(host.id)
+    WithPerceptionTracking {
+      if let host = app.host(hostId) {
+        MarketplacePage(host: host, hostId: $hostId, tab: tab).id(host.id)
+      }
     }
   }
 }
@@ -110,7 +112,7 @@ struct MarketplaceView: View {
 private struct MarketplacePage: View {
   let host: HostModel
   @Binding var hostId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var model: MarketplaceModel
   @State private var sheet: MarketSheet?
   /// The sheet that follows the one closing, such as a server's sign-in after Add.
@@ -139,148 +141,152 @@ private struct MarketplacePage: View {
   }
 
   var body: some View {
-    ScrollViewReader { reader in
-      Form {
-        Section {
-          MarketTop(model: model)
-        }
-        ForEach(model.finishingOnComputer, id: \.self) { id in
+    WithPerceptionTracking {
+      ScrollViewReader { reader in
+        Form {
           Section {
-            Banner(tone: .warn, icon: .alert) {
-              Text(
-                "\(Text(verbatim: model.keptServer(id)?.title ?? id).fontWeight(.medium)) finishes in a browser on \(host.displayName). Not connected yet."
-              )
+            MarketTop(model: model)
+          }
+          ForEach(model.finishingOnComputer, id: \.self) { id in
+            Section {
+              Banner(tone: .warn, icon: .alert) {
+                Text(
+                  "\(Text(verbatim: model.keptServer(id)?.title ?? id).fontWeight(.medium)) finishes in a browser on \(host.displayName). Not connected yet."
+                )
+              }
+              // 14 under the tabs, as the frame has it, inside the section's own spacing.
+              .padding(.top, -8)
+              .formBareRow()
             }
-            // 14 under the tabs, as the frame has it, inside the section's own spacing.
-            .padding(.top, -8)
-            .formBareRow()
+          }
+          if !host.state.isConnected {
+            Section {
+              MarketNote(text: Text("\(host.displayName) is offline. The Marketplace shows once it is back."))
+                .padding(.top, 14)
+            }
+          } else if model.tab == .installed {
+            InstalledList(model: model, sheet: $sheet)
+          } else if model.tab == .published {
+            PublishedSections(model: model, sheet: $sheet)
+          } else if model.tab == .workflows {
+            WorkflowSections(model: model, library: library, sheet: $sheet)
+          } else {
+            directory
           }
         }
-        if !host.state.isConnected {
-          Section {
-            MarketNote(text: Text("\(host.displayName) is offline. The Marketplace shows once it is back."))
-              .padding(.top, 14)
+        #if DEBUG
+          .task(id: host.state.isConnected) {
+            guard host.state.isConnected, let anchor = McpLaunch.scroll else { return }
+            try? await Task.sleep(for: .seconds(2))
+            reader.scrollTo(anchor, anchor: .top)
           }
-        } else if model.tab == .installed {
-          InstalledList(model: model, sheet: $sheet)
-        } else if model.tab == .published {
-          PublishedSections(model: model, sheet: $sheet)
-        } else if model.tab == .workflows {
-          WorkflowSections(model: model, library: library, sheet: $sheet)
-        } else {
-          directory
+        #endif
+      }
+      .deskForm()
+      // The search sits just under the bar, as the frame has it.
+      .kettuContentMargins(.top, -11, for: .scrollContent)
+      .scrollDismissesKeyboard(.immediately)
+      .navigationTitle(Text("Marketplace"))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .principal) { hostMenu }
+        ToolbarItem(placement: .topBarTrailing) {
+          if model.tab == .published { PublishMenu(model: model, sheet: $sheet) } else { addButton }
         }
       }
+      .allowsHitTesting(!adding)
+      .overlay {
+        // A tap or drag outside the open menu closes it and does not reach what is under it.
+        if adding {
+          Color.black.opacity(0.06).ignoresSafeArea()
+            .onTapGesture { withAnimation(.kettuSnappy) { adding = false } }
+            .simultaneousGesture(
+              DragGesture(minimumDistance: 6).onChanged { _ in withAnimation(.kettuSnappy) { adding = false } }
+            )
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+      }
+      .overlay(alignment: .topTrailing) {
+        if adding {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 0
+            )
+            MarketAddMenu(host: host, maxHeight: maxHeight) { choice in
+              withAnimation(.kettuSnappy) { adding = false }
+              sheet = choice
+            }
+            // Right under the bar's buttons, over the search.
+            .padding(.top, -4)
+            .padding(.trailing, 16)
+            .frame(maxWidth: .infinity, alignment: .topTrailing)
+          }
+          .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+        }
+      }
+      .sheet(item: $sheet) {
+        WithPerceptionTracking {
+          if let next = nextSheet {
+            nextSheet = nil
+            sheet = next
+          }
+        }
+      } content: {
+        MarketSheetView(model: model, sheet: $0) { nextSheet = $0 }
+      }
+      .kettuOnChange(of: sheet != nil) { _, open in if open { adding = false } }
+      .onDisappear { adding = false }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
+      }
+      .animation(.kettuSnappy, value: model.toast)
+      .animation(.kettuSnappy, value: model.finishingOnComputer)
+      .refreshable { await model.refresh() }
+      .task(id: host.state.isConnected) {
+        guard host.state.isConnected else { return }
+        host.admin.start()
+        await model.open()
+      }
+      .task(id: "\(model.query)/\(model.tab)") { await model.find() }
+      // Again once the computer connects, which may come after the page opens.
+      .task(id: "\(model.communityScope(model.tab))/\(host.state.isConnected)") {
+        guard host.state.isConnected, model.tab != .installed, model.tab != .published else { return }
+        // A search waits for the typing to settle before the host asks the Kettu Marketplace.
+        if model.communityScope(model.tab).query != nil { try? await Task.sleep(for: .milliseconds(350)) }
+        guard !Task.isCancelled else { return }
+        await model.loadCommunity(model.communityScope(model.tab))
+      }
+      .task { await library.follow() }
+      .task(id: host.id) { await McpLibrary.of(host).follow() }
       #if DEBUG
+        .kettuNavigationDestination(item: $launchServer) { McpServerPage(model: model, serverId: $0) }
         .task(id: host.state.isConnected) {
-          guard host.state.isConnected, let anchor = McpLaunch.scroll else { return }
+          guard host.state.isConnected,
+            UserDefaults.standard.string(forKey: "KettuMcpServer") != nil
+              || UserDefaults.standard.string(forKey: "KettuMcpSheet") != nil
+          else { return }
+          for _ in 0..<40 where model.kept == nil || McpLibrary.of(host).terminal == nil {
+            try? await Task.sleep(for: .milliseconds(250))
+          }
+          // A push while the Marketplace's own push still runs is dropped.
           try? await Task.sleep(for: .seconds(2))
-          reader.scrollTo(anchor, anchor: .top)
+          if let name = McpLaunch.server {
+            launchServer = model.kept?.mcp.first { $0.name == name || $0.title == name }?.id
+          } else if let next = McpLaunch.sheet(in: model) {
+            sheet = next
+          }
         }
       #endif
+      .task { await model.kettuPlugins.follow() }
+      .onDisappear { if showsHarnessNote { harnessNoteSeen = true } }
     }
-    .deskForm()
-    // The search sits just under the bar, as the frame has it.
-    .kettuContentMargins(.top, -11, for: .scrollContent)
-    .scrollDismissesKeyboard(.immediately)
-    .navigationTitle(Text("Marketplace"))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .principal) { hostMenu }
-      ToolbarItem(placement: .topBarTrailing) {
-        if model.tab == .published { PublishMenu(model: model, sheet: $sheet) } else { addButton }
-      }
-    }
-    .allowsHitTesting(!adding)
-    .overlay {
-      // A tap or drag outside the open menu closes it and does not reach what is under it.
-      if adding {
-        Color.black.opacity(0.06).ignoresSafeArea()
-          .onTapGesture { withAnimation(.kettuSnappy) { adding = false } }
-          .simultaneousGesture(
-            DragGesture(minimumDistance: 6).onChanged { _ in withAnimation(.kettuSnappy) { adding = false } }
-          )
-          .accessibilityHidden(true)
-          .transition(.opacity)
-      }
-    }
-    .overlay(alignment: .topTrailing) {
-      if adding {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 0
-          )
-          MarketAddMenu(host: host, maxHeight: maxHeight) { choice in
-            withAnimation(.kettuSnappy) { adding = false }
-            sheet = choice
-          }
-          // Right under the bar's buttons, over the search.
-          .padding(.top, -4)
-          .padding(.trailing, 16)
-          .frame(maxWidth: .infinity, alignment: .topTrailing)
-        }
-        .transition(.scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
-      }
-    }
-    .sheet(item: $sheet) {
-      if let next = nextSheet {
-        nextSheet = nil
-        sheet = next
-      }
-    } content: {
-      MarketSheetView(model: model, sheet: $0) { nextSheet = $0 }
-    }
-    .kettuOnChange(of: sheet != nil) { _, open in if open { adding = false } }
-    .onDisappear { adding = false }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 8)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
-      }
-    }
-    .animation(.kettuSnappy, value: model.toast)
-    .animation(.kettuSnappy, value: model.finishingOnComputer)
-    .refreshable { await model.refresh() }
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected else { return }
-      host.admin.start()
-      await model.open()
-    }
-    .task(id: "\(model.query)/\(model.tab)") { await model.find() }
-    // Again once the computer connects, which may come after the page opens.
-    .task(id: "\(model.communityScope(model.tab))/\(host.state.isConnected)") {
-      guard host.state.isConnected, model.tab != .installed, model.tab != .published else { return }
-      // A search waits for the typing to settle before the host asks the Kettu Marketplace.
-      if model.communityScope(model.tab).query != nil { try? await Task.sleep(for: .milliseconds(350)) }
-      guard !Task.isCancelled else { return }
-      await model.loadCommunity(model.communityScope(model.tab))
-    }
-    .task { await library.follow() }
-    .task(id: host.id) { await McpLibrary.of(host).follow() }
-    #if DEBUG
-      .kettuNavigationDestination(item: $launchServer) { McpServerPage(model: model, serverId: $0) }
-      .task(id: host.state.isConnected) {
-        guard host.state.isConnected,
-          UserDefaults.standard.string(forKey: "KettuMcpServer") != nil
-            || UserDefaults.standard.string(forKey: "KettuMcpSheet") != nil
-        else { return }
-        for _ in 0..<40 where model.kept == nil || McpLibrary.of(host).terminal == nil {
-          try? await Task.sleep(for: .milliseconds(250))
-        }
-        // A push while the Marketplace's own push still runs is dropped.
-        try? await Task.sleep(for: .seconds(2))
-        if let name = McpLaunch.server {
-          launchServer = model.kept?.mcp.first { $0.name == name || $0.title == name }?.id
-        } else if let next = McpLaunch.sheet(in: model) {
-          sheet = next
-        }
-      }
-    #endif
-    .task { await model.kettuPlugins.follow() }
-    .onDisappear { if showsHarnessNote { harnessNoteSeen = true } }
   }
 
   // MARK: Bar
@@ -451,20 +457,22 @@ private struct MarketAddMenu: View {
   }
 
   var body: some View {
-    MenuCard(maxHeight: maxHeight) {
-      MenuHead(text: Text("Add your own"))
-      row(.addServer, MarketTileArt.server, Text("An MCP server…"), Text("A URL, or a command on \(host.displayName)"))
-      row(.skillFolder, .folder, Text("A skill from a folder…"), Text("A SKILL.md folder on \(host.displayName)"))
-      row(.addSkill, .github, Text("A skill from GitHub…"), Text("A repository, or a folder in one"))
-      row(.addPlugin, MarketTileArt.plugin, Text("A plugin from GitHub…"), Text("A repository, or a folder in one"))
-      MenuRule()
-      row(
-        .addWorkflow, MarketTileArt.workflow, Text("A workflow someone shared…"),
-        Text("A GitHub file URL, or a .yaml file"))
+    WithPerceptionTracking {
+      MenuCard(maxHeight: maxHeight) {
+        MenuHead(text: Text("Add your own"))
+        row(.addServer, MarketTileArt.server, Text("An MCP server…"), Text("A URL, or a command on \(host.displayName)"))
+        row(.skillFolder, .folder, Text("A skill from a folder…"), Text("A SKILL.md folder on \(host.displayName)"))
+        row(.addSkill, .github, Text("A skill from GitHub…"), Text("A repository, or a folder in one"))
+        row(.addPlugin, MarketTileArt.plugin, Text("A plugin from GitHub…"), Text("A repository, or a folder in one"))
+        MenuRule()
+        row(
+          .addWorkflow, MarketTileArt.workflow, Text("A workflow someone shared…"),
+          Text("A GitHub file URL, or a .yaml file"))
+      }
+      // 300 wide as drawn, wider where a computer's name needs it.
+      .fixedSize(horizontal: true, vertical: false)
+      .frame(minWidth: 300)
     }
-    // 300 wide as drawn, wider where a computer's name needs it.
-    .fixedSize(horizontal: true, vertical: false)
-    .frame(minWidth: 300)
   }
 
   private func row(_ sheet: MarketSheet, _ icon: ImageResource, _ title: Text, _ note: Text) -> some View {
@@ -492,55 +500,57 @@ private struct MarketAddMenu: View {
 /// The top of a tab (`.mk-top`): the search, then the tabs as chips that scroll sideways, fading
 /// at the edge that has more.
 private struct MarketTop: View {
-  @Bindable var model: MarketplaceModel
+  @Perception.Bindable var model: MarketplaceModel
   @State private var start = true
   @State private var end = false
 
   var body: some View {
-    VStack(spacing: 10) {
-      SearchField(prompt: Text(prompt), text: $model.query, desk: true)
-        .submitLabel(.search)
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.never)
-        .padding(.horizontal, 16)
-      ScrollViewReader { reader in
-        ScrollView(.horizontal, showsIndicators: false) {
-          HStack(spacing: 8) {
-            ForEach(model.tabs, id: \.self) { tab in
-              FilterChip(title: Text(tab.name), on: model.tab == tab, desk: true) { model.tab = tab }
-                .id(tab)
+    WithPerceptionTracking {
+      VStack(spacing: 10) {
+        SearchField(prompt: Text(prompt), text: $model.query, desk: true)
+          .submitLabel(.search)
+          .autocorrectionDisabled()
+          .textInputAutocapitalization(.never)
+          .padding(.horizontal, 16)
+        ScrollViewReader { reader in
+          ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+              ForEach(model.tabs, id: \.self) { tab in
+                FilterChip(title: Text(tab.name), on: model.tab == tab, desk: true) { model.tab = tab }
+                  .id(tab)
+              }
+            }
+            .padding(.horizontal, 16)
+          }
+          .kettuOnScrollGeometryChange(for: [Bool].self) { geometry in
+            [
+              geometry.contentOffset.x <= 1,
+              geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 1,
+            ]
+          } action: { _, edges in
+            start = edges[0]
+            end = edges[1]
+          }
+          .mask {
+            HStack(spacing: 0) {
+              LinearGradient(colors: [start ? .black : .clear, .black], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 36)
+              Color.black
+              LinearGradient(colors: [.black, end ? .black : .clear], startPoint: .leading, endPoint: .trailing)
+                .frame(width: 36)
             }
           }
-          .padding(.horizontal, 16)
-        }
-        .kettuOnScrollGeometryChange(for: [Bool].self) { geometry in
-          [
-            geometry.contentOffset.x <= 1,
-            geometry.contentOffset.x + geometry.containerSize.width >= geometry.contentSize.width - 1,
-          ]
-        } action: { _, edges in
-          start = edges[0]
-          end = edges[1]
-        }
-        .mask {
-          HStack(spacing: 0) {
-            LinearGradient(colors: [start ? .black : .clear, .black], startPoint: .leading, endPoint: .trailing)
-              .frame(width: 36)
-            Color.black
-            LinearGradient(colors: [.black, end ? .black : .clear], startPoint: .leading, endPoint: .trailing)
-              .frame(width: 36)
+          .onAppear { reader.scrollTo(model.tab, anchor: .center) }
+          // Published joins once the account reads, after the row first appears.
+          .kettuOnChange(of: model.tabs) { reader.scrollTo(model.tab, anchor: .center) }
+          .kettuOnChange(of: model.tab) { _, tab in
+            withAnimation(.kettuSnappy) { reader.scrollTo(tab, anchor: .center) }
           }
         }
-        .onAppear { reader.scrollTo(model.tab, anchor: .center) }
-        // Published joins once the account reads, after the row first appears.
-        .kettuOnChange(of: model.tabs) { reader.scrollTo(model.tab, anchor: .center) }
-        .kettuOnChange(of: model.tab) { _, tab in
-          withAnimation(.kettuSnappy) { reader.scrollTo(tab, anchor: .center) }
-        }
+        .kettuSensoryFeedback(.selection, trigger: model.tab)
       }
-      .kettuSensoryFeedback(.selection, trigger: model.tab)
+      .marketEdgeRow()
     }
-    .marketEdgeRow()
   }
 
   private var prompt: String {
@@ -571,23 +581,25 @@ private struct MarketFeatured: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(alignment: .top, spacing: 10) {
-        ForEach(items) { item in
-          NavigationLink {
-            MarketItemPage(model: model, item: item)
-          } label: {
-            card(item)
+    WithPerceptionTracking {
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(alignment: .top, spacing: 10) {
+          ForEach(items) { item in
+            NavigationLink {
+              MarketItemPage(model: model, item: item)
+            } label: {
+              card(item)
+            }
+            .buttonStyle(.plain)
           }
-          .buttonStyle(.plain)
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 1)
+        .padding(.bottom, 3)
       }
-      .padding(.horizontal, 16)
-      .padding(.top, 1)
-      .padding(.bottom, 3)
+      .kettuScrollClipDisabled()
+      .marketEdgeRow()
     }
-    .kettuScrollClipDisabled()
-    .marketEdgeRow()
   }
 
   private func card(_ item: MarketItem) -> some View {
@@ -627,19 +639,21 @@ struct MarketItemRow: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    NavigationLink {
-      MarketItemPage(model: model, item: item)
-    } label: {
-      MarketRow(tile: MarketTile(art: model.art(item), size: .list), title: item.title, description: item.line) {
-        MarketFacts(kind: MarketKind.of(item), parts: model.facts(item))
-      } trailing: {
-        MarketRowAction(model: model, item: item, sheet: $sheet)
+    WithPerceptionTracking {
+      NavigationLink {
+        MarketItemPage(model: model, item: item)
+      } label: {
+        MarketRow(tile: MarketTile(art: model.art(item), size: .list), title: item.title, description: item.line) {
+          MarketFacts(kind: MarketKind.of(item), parts: model.facts(item))
+        } trailing: {
+          MarketRowAction(model: model, item: item, sheet: $sheet)
+        }
       }
-    }
-    .navigationLinkIndicatorVisibility(.hidden)
-    .marketRowInsets()
-    .task {
-      if let url = model.siteURL(item) { await SiteIcons.shared.load([url]) }
+      .navigationLinkIndicatorVisibility(.hidden)
+      .marketRowInsets()
+      .task {
+        if let url = model.siteURL(item) { await SiteIcons.shared.load([url]) }
+      }
     }
   }
 }
@@ -652,28 +666,30 @@ struct MarketRowAction: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    if model.busy.contains(busyKey) {
-      ProgressView().frame(width: 30, height: 30)
-    } else {
-      switch item {
-      case .server(let server):
-        if let kept = model.keptServer(server.id) {
-          keptAction(kept)
-        } else if server.spec.oauthFlow != nil {
-          Button("Connect") { sheet = model.connect(server) }.marketAction()
-        } else if !server.spec.inputs.isEmpty {
-          Button("Set up") { sheet = .install(server) }.marketAction()
-        } else {
-          Button("Install") { sheet = .install(server) }.marketAction()
+    WithPerceptionTracking {
+      if model.busy.contains(busyKey) {
+        ProgressView().frame(width: 30, height: 30)
+      } else {
+        switch item {
+        case .server(let server):
+          if let kept = model.keptServer(server.id) {
+            keptAction(kept)
+          } else if server.spec.oauthFlow != nil {
+            Button("Connect") { sheet = model.connect(server) }.marketAction()
+          } else if !server.spec.inputs.isEmpty {
+            Button("Set up") { sheet = .install(server) }.marketAction()
+          } else {
+            Button("Install") { sheet = .install(server) }.marketAction()
+          }
+        case .kept(let kept): keptAction(kept)
+        case .skill(let skill):
+          if model.keptSkill(skill.id) != nil {
+            MarketDone()
+          } else {
+            Button("Install") { sheet = .installSkill(skill) }.marketAction()
+          }
+        case .keptSkill: MarketDone()
         }
-      case .kept(let kept): keptAction(kept)
-      case .skill(let skill):
-        if model.keptSkill(skill.id) != nil {
-          MarketDone()
-        } else {
-          Button("Install") { sheet = .installSkill(skill) }.marketAction()
-        }
-      case .keptSkill: MarketDone()
       }
     }
   }

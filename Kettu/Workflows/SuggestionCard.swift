@@ -106,7 +106,7 @@ struct SuggestionCard: View {
   let model: SessionModel
   let cards: SuggestionCards
   @Environment(\.answersInDock) private var inDock
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var details = false
 
   private var host: HostModel { model.host }
@@ -114,27 +114,29 @@ struct SuggestionCard: View {
   private var save: Bool { card.purpose == .save }
 
   var body: some View {
-    Group {
-      switch card.answer {
-      case .started(let taskId, _): started(taskId)
-      case .declined: declined
-      case .saved(let workflowId):
-        answered(
-          icon: .checkCircle, tint: Palette.success, Text("Saved as your workflow “\(SuggestionText.name(card))”"),
-          action: Text("Open")
-        ) {
-          app.open(.workflow(hostId: host.id, workflowId: workflowId))
+    WithPerceptionTracking {
+      Group {
+        switch card.answer {
+        case .started(let taskId, _): started(taskId)
+        case .declined: declined
+        case .saved(let workflowId):
+          answered(
+            icon: .checkCircle, tint: Palette.success, Text("Saved as your workflow “\(SuggestionText.name(card))”"),
+            action: Text("Open")
+          ) {
+            app.open(.workflow(hostId: host.id, workflowId: workflowId))
+          }
+        case .notSaved:
+          answered(icon: .flow, Text("Did not save “\(SuggestionText.name(card))”"))
+        case .waiting, .starting, .failed:
+          if card.purpose != .unknown { pending }
+        case .unknown:
+          EmptyView()
         }
-      case .notSaved:
-        answered(icon: .flow, Text("Did not save “\(SuggestionText.name(card))”"))
-      case .waiting, .starting, .failed:
-        if card.purpose != .unknown { pending }
-      case .unknown:
-        EmptyView()
       }
-    }
-    .sheet(isPresented: $details) {
-      SuggestionDetails(card: card, model: model, cards: cards)
+      .sheet(isPresented: $details) {
+        SuggestionDetails(card: card, model: model, cards: cards)
+      }
     }
   }
 
@@ -476,54 +478,56 @@ struct SuggestionAnswers: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      if let error {
-        Text(verbatim: error).font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.dangerStrong)
-          .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.bottom, 8)
-      }
-      DockActions {
-        Button {
-          answer(save ? .save : .start)
-        } label: {
-          Label {
-            primaryTitle
-          } icon: {
-            if starting || busy == .start || busy == .save {
-              ProgressView().controlSize(.small).tint(Palette.primaryInk)
-            } else {
-              Image(icon: save ? .save : card.answer.isFailed ? .refresh : .play)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        if let error {
+          Text(verbatim: error).font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.dangerStrong)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4).padding(.bottom, 8)
+        }
+        DockActions {
+          Button {
+            answer(save ? .save : .start)
+          } label: {
+            Label {
+              primaryTitle
+            } icon: {
+              if starting || busy == .start || busy == .save {
+                ProgressView().controlSize(.small).tint(Palette.primaryInk)
+              } else {
+                Image(icon: save ? .save : card.answer.isFailed ? .refresh : .play)
+              }
             }
           }
-        }
-        .buttonStyle(inCard ? .card(.primary) : .dock(.primary))
-        .tint(Palette.primaryInk)
-        .disabled(!blocked.isEmpty)
-      } others: {
-        if !save, let replyInstead {
-          Button("Edit") {
-            // The card keeps waiting while the user tells the agent what to change.
-            model.focusComposer = true
-            replyInstead()
+          .buttonStyle(inCard ? .card(.primary) : .dock(.primary))
+          .tint(Palette.primaryInk)
+          .disabled(!blocked.isEmpty)
+        } others: {
+          if !save, let replyInstead {
+            Button("Edit") {
+              // The card keeps waiting while the user tells the agent what to change.
+              model.focusComposer = true
+              replyInstead()
+            }
+              .buttonStyle(inCard ? .card(.ghost) : .dock(.ghost))
+              .tint(Palette.ink)
           }
-            .buttonStyle(inCard ? .card(.ghost) : .dock(.ghost))
-            .tint(Palette.ink)
+          Button {
+            answer(save ? .notSave : .decline)
+          } label: {
+            save ? Text("Not now") : Text("Do it here")
+          }
+          .buttonStyle(inCard ? .card(.secondary) : .dock(.secondary))
+          .tint(Palette.ink)
         }
-        Button {
-          answer(save ? .notSave : .decline)
-        } label: {
-          save ? Text("Not now") : Text("Do it here")
+        .disabled(starting || busy != nil || !model.host.state.isConnected)
+        if let note {
+          note
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(blocked.isEmpty ? Palette.ink3 : Palette.warning)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 20)
+            .padding(.top, 8)
         }
-        .buttonStyle(inCard ? .card(.secondary) : .dock(.secondary))
-        .tint(Palette.ink)
-      }
-      .disabled(starting || busy != nil || !model.host.state.isConnected)
-      if let note {
-        note
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(blocked.isEmpty ? Palette.ink3 : Palette.warning)
-          .multilineTextAlignment(.center)
-          .frame(maxWidth: .infinity, minHeight: 20)
-          .padding(.top, 8)
       }
     }
   }
@@ -568,36 +572,38 @@ struct SuggestionDock: View {
   let replyInstead: () -> Void
 
   var body: some View {
-    let starting = card.answer.isStarting
-    AnswerDock(waiting: !starting) {
-      DockHead(icon: .flow) {
-        // A long name gives way before its step count.
-        HStack(spacing: 0) {
-          Text(verbatim: SuggestionText.name(card)).fontWeight(.medium).foregroundStyle(Palette.ink)
-          Text(verbatim: " · \(SuggestionText.steps(card))").fixedSize()
-        }
-      } trail: {
-        if !starting {
-          Button(action: replyInstead) {
-            HStack(spacing: 6) {
-              Image(icon: .keyboard).font(Typography.icon(16))
-              Text("Reply instead")
-            }
-            .font(Typography.scaled(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
+    WithPerceptionTracking {
+      let starting = card.answer.isStarting
+      AnswerDock(waiting: !starting) {
+        DockHead(icon: .flow) {
+          // A long name gives way before its step count.
+          HStack(spacing: 0) {
+            Text(verbatim: SuggestionText.name(card)).fontWeight(.medium).foregroundStyle(Palette.ink)
+            Text(verbatim: " · \(SuggestionText.steps(card))").fixedSize()
           }
-          .buttonStyle(.plain)
+        } trail: {
+          if !starting {
+            Button(action: replyInstead) {
+              HStack(spacing: 6) {
+                Image(icon: .keyboard).font(Typography.icon(16))
+                Text("Reply instead")
+              }
+              .font(Typography.scaled(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+              .frame(minHeight: 32)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
         }
+      } content: {
+        EmptyView()
+      } actions: {
+        SuggestionAnswers(card: card, model: model, cards: cards, replyInstead: replyInstead)
       }
-    } content: {
-      EmptyView()
-    } actions: {
-      SuggestionAnswers(card: card, model: model, cards: cards, replyInstead: replyInstead)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Workflow suggestion"))
     }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("Workflow suggestion"))
   }
 }
 
@@ -616,72 +622,74 @@ private struct SuggestionDetails: View {
   private var agent: String { model.host.harnessName(card.agentId) }
 
   var body: some View {
-    FittedSheet {
-      SheetHeader(
-        title: Text("Details"),
-        note: Text(verbatim: "\(SuggestionText.name(card)) · \(SuggestionText.steps(card))"))
-    } content: {
-      VStack(alignment: .leading, spacing: 0) {
-        Text(verbatim: SuggestionText.source(card, agent: agent))
-          .font(Typography.scaled(14.5, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink2)
-          .lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 4)
-          .padding(.bottom, 12)
-        if case .marketplace(_, let version, let handle, _, let official, let installs) = card.source {
-          row(Text("Publisher")) {
-            HStack(spacing: 5) {
-              if official {
-                Image(icon: .badgeCheck).font(Typography.icon(16)).foregroundStyle(Palette.control)
-                Text("Kettu official")
-              } else {
-                Text(verbatim: "@\(handle)")
+    WithPerceptionTracking {
+      FittedSheet {
+        SheetHeader(
+          title: Text("Details"),
+          note: Text(verbatim: "\(SuggestionText.name(card)) · \(SuggestionText.steps(card))"))
+      } content: {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(verbatim: SuggestionText.source(card, agent: agent))
+            .font(Typography.scaled(14.5, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink2)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 12)
+          if case .marketplace(_, let version, let handle, _, let official, let installs) = card.source {
+            row(Text("Publisher")) {
+              HStack(spacing: 5) {
+                if official {
+                  Image(icon: .badgeCheck).font(Typography.icon(16)).foregroundStyle(Palette.control)
+                  Text("Kettu official")
+                } else {
+                  Text(verbatim: "@\(handle)")
+                }
+              }
+              Text(
+                verbatim: [
+                  installs.map { $0 == 1 ? String(localized: "1 add") : String(localized: "\(UsageFormat.count($0)) adds") },
+                  String(localized: "version \(version)"),
+                ].compactMap(\.self).joined(separator: " · ")
+              )
+              .font(Typography.scaled(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+            }
+          }
+          row(Text("Lets agents")) { Text(verbatim: SuggestionText.may(card)) }
+          if card.purpose != .save {
+            row(Text("Pace")) {
+              PaceControl(pace: .constant(card.pace)).allowsHitTesting(false)
+                .accessibilityValue(Text(verbatim: card.pace.name))
+              if let reason = card.paceReason {
+                Text(verbatim: reason)
+                  .font(Typography.scaled(13.5, relativeTo: .footnote))
+                  .foregroundStyle(Palette.ink3)
+                  .padding(.top, 7)
               }
             }
-            Text(
-              verbatim: [
-                installs.map { $0 == 1 ? String(localized: "1 add") : String(localized: "\(UsageFormat.count($0)) adds") },
-                String(localized: "version \(version)"),
-              ].compactMap(\.self).joined(separator: " · ")
-            )
-            .font(Typography.scaled(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
+            steps
           }
-        }
-        row(Text("Lets agents")) { Text(verbatim: SuggestionText.may(card)) }
-        if card.purpose != .save {
-          row(Text("Pace")) {
-            PaceControl(pace: .constant(card.pace)).allowsHitTesting(false)
-              .accessibilityValue(Text(verbatim: card.pace.name))
-            if let reason = card.paceReason {
-              Text(verbatim: reason)
-                .font(Typography.scaled(13.5, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink3)
-                .padding(.top, 7)
-            }
-          }
-          steps
-        }
-        link(icon: .sourceCode, Text("View workflow file")) { file = true }
-        if card.purpose == .start && card.answer.isWaiting {
-          link(icon: .flow, Text("Another way")) {
-            dismiss()
-            Task {
-              do {
-                try await cards.answer(card, .another, session: model.session)
-              } catch {
-                model.host.actionError = model.host.words(for: error)
+          link(icon: .sourceCode, Text("View workflow file")) { file = true }
+          if card.purpose == .start && card.answer.isWaiting {
+            link(icon: .flow, Text("Another way")) {
+              dismiss()
+              Task {
+                do {
+                  try await cards.answer(card, .another, session: model.session)
+                } catch {
+                  model.host.actionError = model.host.words(for: error)
+                }
               }
             }
+            .disabled(!model.host.state.isConnected)
           }
-          .disabled(!model.host.state.isConnected)
         }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
       }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 16)
+      .sheet(isPresented: $file) { WithPerceptionTracking { SuggestionFileSheet(host: model.host, card: card) } }
     }
-    .sheet(isPresented: $file) { SuggestionFileSheet(host: model.host, card: card) }
   }
 
   private func row<Content: View>(_ label: Text, @ViewBuilder content: () -> Content) -> some View {
@@ -780,28 +788,30 @@ private struct SuggestionFileSheet: View {
   @State private var failure: String?
 
   var body: some View {
-    NavigationStack {
-      Group {
-        if let text {
-          CodeView(code: CodeLines(text, language: CodeLanguage(path: "workflow.yaml")))
-        } else if let failure {
-          KettuContentUnavailableView("Couldn't read the file", image: .alert, description: Text(verbatim: failure))
-        } else {
-          ProgressView()
+    WithPerceptionTracking {
+      NavigationStack {
+        Group {
+          if let text {
+            CodeView(code: CodeLines(text, language: CodeLanguage(path: "workflow.yaml")))
+          } else if let failure {
+            KettuContentUnavailableView("Couldn't read the file", image: .alert, description: Text(verbatim: failure))
+          } else {
+            ProgressView()
+          }
+        }
+        .navigationTitle(Text(verbatim: SuggestionText.name(card)))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
         }
       }
-      .navigationTitle(Text(verbatim: SuggestionText.name(card)))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
-      }
-    }
-    .task(id: card.hash) {
-      do {
-        text = try await host.client.workflowSuggestionFile(card.id)
-        failure = nil
-      } catch {
-        failure = error.localizedDescription
+      .task(id: card.hash) {
+        do {
+          text = try await host.client.workflowSuggestionFile(card.id)
+          failure = nil
+        } catch {
+          failure = error.localizedDescription
+        }
       }
     }
   }

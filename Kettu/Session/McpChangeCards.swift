@@ -11,38 +11,40 @@ struct McpChangeCard: View {
   @State private var busy: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .top, spacing: 9) {
-        Image(icon: .mcp).font(Typography.icon(19)).foregroundStyle(Palette.ink2).padding(.top, 2)
-          .accessibilityHidden(true)
-        VStack(alignment: .leading, spacing: 1) {
-          title.threadFont(16, .semibold, relativeTo: .callout).foregroundStyle(Palette.ink)
-          who.threadFont(14, relativeTo: .subheadline).foregroundStyle(Palette.threadMuted)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.horizontal, 14)
-      .padding(.top, 13)
-      .padding(.bottom, answersInDock ? 14 : 10)
-      if !answersInDock {
-        McpChangeDock(entry: entry, host: model.host).padding(.horizontal, 12).padding(.bottom, 12)
-        CardRule()
-        AnswerButtons(answers: answers, busy: busy) { item in
-          busy = item.id
-          Task {
-            await model.answerMcpChange(entry.id, item.id == "confirm" ? .confirm : .decline)
-            busy = nil
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 9) {
+          Image(icon: .mcp).font(Typography.icon(19)).foregroundStyle(Palette.ink2).padding(.top, 2)
+            .accessibilityHidden(true)
+          VStack(alignment: .leading, spacing: 1) {
+            title.threadFont(16, .semibold, relativeTo: .callout).foregroundStyle(Palette.ink)
+            who.threadFont(14, relativeTo: .subheadline).foregroundStyle(Palette.threadMuted)
+              .fixedSize(horizontal: false, vertical: true)
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, answersInDock ? 14 : 10)
+        if !answersInDock {
+          McpChangeDock(entry: entry, host: model.host).padding(.horizontal, 12).padding(.bottom, 12)
+          CardRule()
+          AnswerButtons(answers: answers, busy: busy) { item in
+            busy = item.id
+            Task {
+              await model.answerMcpChange(entry.id, item.id == "confirm" ? .confirm : .decline)
+              busy = nil
+            }
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
+        }
       }
+      .requestCard()
+      .waitingCard(true)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("MCP server request"))
     }
-    .requestCard()
-    .waitingCard(true)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("MCP server request"))
   }
 
   private var answers: [AnswerButtons.Answer] {
@@ -75,79 +77,81 @@ struct McpChangeCard: View {
 struct McpChangeLine: View {
   let entry: McpChangeEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var open = false
   @State private var undoing = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 7) {
-        Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color)
-          .frame(width: Typography.iconSpace(14))
-          .accessibilityHidden(true)
-        if entry.items.count > 1 {
-          Button {
-            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
-          } label: {
-            HStack(spacing: 7) {
-              words.lineLimit(1)
-              Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
-                .foregroundStyle(Palette.threadFaint)
-                .accessibilityHidden(true)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(spacing: 7) {
+          Image(icon: mark.icon).font(Typography.icon(14)).foregroundStyle(mark.color)
+            .frame(width: Typography.iconSpace(14))
+            .accessibilityHidden(true)
+          if entry.items.count > 1 {
+            Button {
+              withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
+            } label: {
+              HStack(spacing: 7) {
+                words.lineLimit(1)
+                Image(icon: open ? .chevronUp : .chevronDown).font(Typography.icon(12))
+                  .foregroundStyle(Palette.threadFaint)
+                  .accessibilityHidden(true)
+              }
+              .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+          } else {
+            words.lineLimit(1).truncationMode(.tail)
           }
-          .buttonStyle(.plain)
-          .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
-        } else {
-          words.lineLimit(1).truncationMode(.tail)
-        }
-        Spacer(minLength: 8)
-        if let device = model.otherDevice(entry.device) {
-          Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
-        }
-        if entry.canUndo {
-          Button {
-            undo()
-          } label: {
-            if undoing { ProgressView().controlSize(.mini) } else { Text("Undo").fontWeight(.medium) }
+          Spacer(minLength: 8)
+          if let device = model.otherDevice(entry.device) {
+            Text(verbatim: device).threadFont(13, relativeTo: .footnote).lineLimit(1).fixedSize()
           }
-          .buttonStyle(.plain)
-          .foregroundStyle(Palette.control)
-          .disabled(undoing || !model.host.state.isConnected)
-          .fixedSize()
-          .accessibilityLabel(Text("Undo the change to \(entry.items.first?.title ?? "")"))
-        } else if entry.action == .add, case .done? = outcomeKind {
-          Button {
-            app.open(.marketplace(hostId: model.host.id, tab: .mcp))
-          } label: {
-            HStack(spacing: 3) {
-              Text("Open").fontWeight(.medium)
-              Image(icon: .chevronRight).font(Typography.icon(12))
+          if entry.canUndo {
+            Button {
+              undo()
+            } label: {
+              if undoing { ProgressView().controlSize(.mini) } else { Text("Undo").fontWeight(.medium) }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.control)
+            .disabled(undoing || !model.host.state.isConnected)
+            .fixedSize()
+            .accessibilityLabel(Text("Undo the change to \(entry.items.first?.title ?? "")"))
+          } else if entry.action == .add, case .done? = outcomeKind {
+            Button {
+              app.open(.marketplace(hostId: model.host.id, tab: .mcp))
+            } label: {
+              HStack(spacing: 3) {
+                Text("Open").fontWeight(.medium)
+                Image(icon: .chevronRight).font(Typography.icon(12))
+              }
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(Palette.control)
+            .fixedSize()
+          }
+        }
+        .threadFont(13.5, relativeTo: .footnote)
+        .foregroundStyle(Palette.threadMuted)
+        .frame(minHeight: 24)
+        if open {
+          VStack(alignment: .leading, spacing: 5) {
+            ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
+              row(item).threadFont(13.5, relativeTo: .footnote).foregroundStyle(Palette.threadText)
             }
           }
-          .buttonStyle(.plain)
-          .foregroundStyle(Palette.control)
-          .fixedSize()
+          .padding(.horizontal, 12)
+          .padding(.top, 9)
+          .padding(.bottom, 10)
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .padding(.leading, 21)
+          .padding(.top, 2)
+          .transition(.opacity)
         }
-      }
-      .threadFont(13.5, relativeTo: .footnote)
-      .foregroundStyle(Palette.threadMuted)
-      .frame(minHeight: 24)
-      if open {
-        VStack(alignment: .leading, spacing: 5) {
-          ForEach(Array(entry.items.enumerated()), id: \.offset) { _, item in
-            row(item).threadFont(13.5, relativeTo: .footnote).foregroundStyle(Palette.threadText)
-          }
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 9)
-        .padding(.bottom, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .padding(.leading, 21)
-        .padding(.top, 2)
-        .transition(.opacity)
       }
     }
   }

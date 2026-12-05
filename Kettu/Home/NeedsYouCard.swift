@@ -91,23 +91,25 @@ struct NeedsYouCard: View {
   let views: TaskViews
 
   var body: some View {
-    let open = items.first { $0.id == openId } ?? items.first
-    VStack(spacing: 0) {
-      ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-        let isOpen = item.id == open?.id
-        NeedRow(item: item, open: isOpen, asks: asks, view: view(item)) {
-          withAnimation(.kettuSmooth(duration: 0.32)) { openId = item.id }
-        }
-        .overlay(alignment: .top) {
-          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 54) }
+    WithPerceptionTracking {
+      let open = items.first { $0.id == openId } ?? items.first
+      VStack(spacing: 0) {
+        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+          let isOpen = item.id == open?.id
+          NeedRow(item: item, open: isOpen, asks: asks, view: view(item)) {
+            withAnimation(.kettuSmooth(duration: 0.32)) { openId = item.id }
+          }
+          .overlay(alignment: .top) {
+            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 54) }
+          }
         }
       }
+      .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+      .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
+      .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+      .padding(.horizontal, 8)
+      .padding(.top, 8)
     }
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-    .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
-    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-    .padding(.horizontal, 8)
-    .padding(.top, 8)
   }
 
   private func view(_ item: NeedItem) -> TaskView? {
@@ -124,24 +126,26 @@ private struct NeedRow: View {
   let asks: PendingAsks
   let view: TaskView?
   let choose: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var host: HostModel { item.host }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button(action: open ? openTarget : choose) { head }
-        .buttonStyle(RowPressStyle())
-      if open {
-        body(for: item)
-          .padding(.horizontal, 12)
-          .padding(.bottom, 13)
-          .disabled(!host.state.isConnected)
-          .transition(.opacity.combined(with: .move(edge: .top)))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        Button(action: open ? openTarget : choose) { head }
+          .buttonStyle(RowPressStyle())
+        if open {
+          body(for: item)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 13)
+            .disabled(!host.state.isConnected)
+            .transition(.opacity.combined(with: .move(edge: .top)))
+        }
       }
+      .clipped()
     }
-    .clipped()
   }
 
   private var head: some View {
@@ -311,49 +315,51 @@ private struct NeedRow: View {
   // MARK: Open
 
   @ViewBuilder private func body(for item: NeedItem) -> some View {
-    switch item.kind {
-    case .session(let summary):
-      if let suggestion = asks.suggestion(host, summary.id) {
-        SuggestionBody(suggestion: suggestion, open: openTarget)
-      } else if let ask {
-        RequestCard(
-          request: ask, answerer: asks.answerer(host, summary.id),
-          computer: host.displayName, folder: summary.projectPath, drafts: asks.drafts,
-          connected: host.state.isConnected, failure: asks.failure(host, summary.id), open: openTarget
-        )
-        .id(ask.id)
-      } else {
-        VStack(alignment: .leading, spacing: 0) {
-          RequestLead(icon: .clock, text: line)
-          CardAnswers {
-            Button(action: openTarget) {
-              Label("Open session", icon: .external)
+    WithPerceptionTracking {
+      switch item.kind {
+      case .session(let summary):
+        if let suggestion = asks.suggestion(host, summary.id) {
+          SuggestionBody(suggestion: suggestion, open: openTarget)
+        } else if let ask {
+          RequestCard(
+            request: ask, answerer: asks.answerer(host, summary.id),
+            computer: host.displayName, folder: summary.projectPath, drafts: asks.drafts,
+            connected: host.state.isConnected, failure: asks.failure(host, summary.id), open: openTarget
+          )
+          .id(ask.id)
+        } else {
+          VStack(alignment: .leading, spacing: 0) {
+            RequestLead(icon: .clock, text: line)
+            CardAnswers {
+              Button(action: openTarget) {
+                Label("Open session", icon: .external)
+              }
+              .buttonStyle(.card(.primary))
             }
-            .buttonStyle(.card(.primary))
+            .padding(.top, 4)
           }
-          .padding(.top, 4)
         }
-      }
-    case .task(let task):
-      TaskNeedBody(need: taskNeed, view: view, task: task, host: host)
-    case .run(let need):
-      if let ask {
-        RequestCard(
-          request: ask, answerer: asks.answerer(host, need.sessionId),
-          computer: host.displayName, folder: need.routine.projectPath, drafts: asks.drafts,
-          connected: host.state.isConnected, failure: asks.failure(host, need.sessionId), open: openTarget
-        )
-        .id(ask.id)
-      } else {
-        VStack(alignment: .leading, spacing: 0) {
-          RequestLead(icon: .clock, text: line)
-          CardAnswers {
-            Button(action: openTarget) {
-              Label("Open run", icon: .external)
+      case .task(let task):
+        TaskNeedBody(need: taskNeed, view: view, task: task, host: host)
+      case .run(let need):
+        if let ask {
+          RequestCard(
+            request: ask, answerer: asks.answerer(host, need.sessionId),
+            computer: host.displayName, folder: need.routine.projectPath, drafts: asks.drafts,
+            connected: host.state.isConnected, failure: asks.failure(host, need.sessionId), open: openTarget
+          )
+          .id(ask.id)
+        } else {
+          VStack(alignment: .leading, spacing: 0) {
+            RequestLead(icon: .clock, text: line)
+            CardAnswers {
+              Button(action: openTarget) {
+                Label("Open run", icon: .external)
+              }
+              .buttonStyle(.card(.primary))
             }
-            .buttonStyle(.card(.primary))
+            .padding(.top, 4)
           }
-          .padding(.top, 4)
         }
       }
     }
@@ -426,35 +432,37 @@ private struct TaskNeedBody: View {
   let view: TaskView?
   let task: TaskSummary
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      RequestLead(icon: .review, text: lead)
-      if let document {
-        HStack(spacing: 6) {
-          Image(icon: .doc).font(Typography.icon(15)).foregroundStyle(Palette.ink2)
-          Text(verbatim: document.title).fontWeight(.medium).foregroundStyle(Palette.ink).lineLimit(1)
-          Text("Document").font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
-            .fixedSize()
-        }
-        .font(Typography.scaled(14, relativeTo: .subheadline))
-        .padding(.leading, 9)
-        .padding(.trailing, 10)
-        .frame(minHeight: 30)
-        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-      }
-      CardAnswers {
-        Button(action: go) {
-          Label {
-            button.title
-          } icon: {
-            Image(icon: button.icon)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        RequestLead(icon: .review, text: lead)
+        if let document {
+          HStack(spacing: 6) {
+            Image(icon: .doc).font(Typography.icon(15)).foregroundStyle(Palette.ink2)
+            Text(verbatim: document.title).fontWeight(.medium).foregroundStyle(Palette.ink).lineLimit(1)
+            Text("Document").font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
+              .fixedSize()
           }
+          .font(Typography.scaled(14, relativeTo: .subheadline))
+          .padding(.leading, 9)
+          .padding(.trailing, 10)
+          .frame(minHeight: 30)
+          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
-        .buttonStyle(.card(.primary))
+        CardAnswers {
+          Button(action: go) {
+            Label {
+              button.title
+            } icon: {
+              Image(icon: button.icon)
+            }
+          }
+          .buttonStyle(.card(.primary))
+        }
+        .padding(.top, 12)
       }
-      .padding(.top, 12)
     }
   }
 

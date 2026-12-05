@@ -24,7 +24,7 @@ struct KettuApp: App {
         if UserDefaults.standard.string(forKey: "KettuGallery") == "requests" {
           RequestGallery().preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.string(forKey: "KettuGallery") == "mcp" {
-          McpGallery().environment(app).preferredColorScheme(appearance.colorScheme)
+          McpGallery().environment(\.appModel, app).preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.string(forKey: "KettuGallery") == "thread" {
           ThreadGallery().preferredColorScheme(appearance.colorScheme)
         } else if UserDefaults.standard.bool(forKey: "KettuGallery") {
@@ -41,7 +41,7 @@ struct KettuApp: App {
   private var root: some View {
     RootView()
       .modifier(LanguageStage())
-      .environment(app)
+      .environment(\.appModel, app)
       .preferredColorScheme(appearance.colorScheme)
       .toggleStyle(.soft)
       .tint(Palette.control)
@@ -59,30 +59,32 @@ struct KettuApp: App {
 /// Draws the interface again in a newly chosen language: it fades out, changes and rises back, its
 /// pages and their stacks as they were.
 private struct LanguageStage: ViewModifier {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var shown: String?
   @State private var hidden = false
 
   func body(content: Content) -> some View {
-    content
-      .environment(\.locale, ShownLanguage.locale)
-      .id(shown)
-      .opacity(hidden ? 0 : 1)
-      .blur(radius: hidden && !reduceMotion ? 4 : 0)
-      .offset(y: hidden && !reduceMotion ? 4 : 0)
-      .background(Palette.app.ignoresSafeArea())
-      .kettuOnChange(of: app.language) { _, next in
-        let code = next.localization
-        guard code != (shown ?? ShownLanguage.code ?? Bundle.main.preferredLocalizations.first) else { return }
-        kettuWithAnimation(.easeOut(duration: 0.14), duration: 0.14) {
-          hidden = true
-        } completion: {
-          ShownLanguage.show(code)
-          shown = code
-          withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.32)) { hidden = false }
+    WithPerceptionTracking {
+      content
+        .environment(\.locale, ShownLanguage.locale)
+        .id(shown)
+        .opacity(hidden ? 0 : 1)
+        .blur(radius: hidden && !reduceMotion ? 4 : 0)
+        .offset(y: hidden && !reduceMotion ? 4 : 0)
+        .background(Palette.app.ignoresSafeArea())
+        .kettuOnChange(of: app.language) { _, next in
+          let code = next.localization
+          guard code != (shown ?? ShownLanguage.code ?? Bundle.main.preferredLocalizations.first) else { return }
+          kettuWithAnimation(.easeOut(duration: 0.14), duration: 0.14) {
+            hidden = true
+          } completion: {
+            ShownLanguage.show(code)
+            shown = code
+            withAnimation(.timingCurve(0.22, 1, 0.36, 1, duration: 0.32)) { hidden = false }
+          }
         }
-      }
+    }
   }
 }
 
@@ -109,31 +111,33 @@ enum Appearance: String, CaseIterable, Identifiable {
 }
 
 struct RootView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.scenePhase) private var scenePhase
 
   var body: some View {
-    Group {
-      switch app.phase {
-      case .welcome: WelcomeView()
-      case .main: MainView()
+    WithPerceptionTracking {
+      Group {
+        switch app.phase {
+        case .welcome: WelcomeView()
+        case .main: MainView()
+        }
       }
-    }
-    .kettuOnChange(of: app.phase == .main, initial: true) { _, main in app.lock.showsMain(main) }
-    // Its first phase counts too: the model starts in the background until the scene says otherwise.
-    .kettuOnChange(of: scenePhase, initial: true) { old, new in
-      if old == .active && new == .inactive {
-        // Refresh the Live Activity as soon as the app begins leaving the foreground so the
-        // Dynamic Island already reflects the focused session before the swipe-up transition ends.
-        NotificationsModel.shared.syncLiveActivitiesNow(force: true)
+      .kettuOnChange(of: app.phase == .main, initial: true) { _, main in app.lock.showsMain(main) }
+      // Its first phase counts too: the model starts in the background until the scene says otherwise.
+      .kettuOnChange(of: scenePhase, initial: true) { old, new in
+        if old == .active && new == .inactive {
+          // Refresh the Live Activity as soon as the app begins leaving the foreground so the
+          // Dynamic Island already reflects the focused session before the swipe-up transition ends.
+          NotificationsModel.shared.syncLiveActivitiesNow(force: true)
+        }
+        app.setForeground(new != .background)
+        app.lock.sceneChanged(from: old, to: new)
       }
-      app.setForeground(new != .background)
-      app.lock.sceneChanged(from: old, to: new)
+      .localNetworkNote(isPresented: Binding(get: { app.needsLocalNetworkNote }, set: { _ in })) {
+        app.continueAfterLocalNetworkNote()
+      }
+      .linkConfirmation()
     }
-    .localNetworkNote(isPresented: Binding(get: { app.needsLocalNetworkNote }, set: { _ in })) {
-      app.continueAfterLocalNetworkNote()
-    }
-    .linkConfirmation()
   }
 }
 

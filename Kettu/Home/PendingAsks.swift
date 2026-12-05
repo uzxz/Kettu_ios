@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A request waiting in a session: a tool's permission, a question or a plan to approve, an
@@ -39,7 +38,7 @@ struct AskSource {
 
 /// The requests waiting on Home, read for each waiting session, since the session list says only
 /// how many there are.
-@Observable
+@Perceptible
 final class PendingAsks {
   private var asks: [SessionRef: OpenRequest] = [:]
   /// When each session's request began to wait, and its workflow suggestion, from hosts that say.
@@ -47,18 +46,18 @@ final class PendingAsks {
   private var suggestions: [SessionRef: KettuKit.WorkflowSuggestion] = [:]
   /// What each waiting session was last read at, so only the sessions that changed since are read
   /// again, coming back to Home too.
-  @ObservationIgnored private var readKeys: [SessionRef: String] = [:]
+  @PerceptionIgnored private var readKeys: [SessionRef: String] = [:]
   /// How many sessions' requests are read at once.
   private static let parallelReads = 4
   /// What a card hid as it was answered, until the requests are read again, to put back if the
   /// answer fails.
-  @ObservationIgnored private var hidden: [SessionRef: (ask: OpenRequest?, suggestion: KettuKit.WorkflowSuggestion?)] =
+  @PerceptionIgnored private var hidden: [SessionRef: (ask: OpenRequest?, suggestion: KettuKit.WorkflowSuggestion?)] =
     [:]
   /// Why the last answer on a session's card failed, with the request it was for.
   private var failures: [SessionRef: (requestId: String, words: String)] = [:]
 
   /// What is picked and written so far for the questions and plans on the card.
-  @ObservationIgnored let drafts = RequestDrafts()
+  @PerceptionIgnored let drafts = RequestDrafts()
 
   /// The request a session's dock would show, the oldest still open, while its host is online.
   func ask(_ host: HostModel, _ sessionId: String) -> OpenRequest? {
@@ -191,7 +190,7 @@ final class PendingAsks {
 
 /// The whole of the tasks Home shows more than a summary of: what one in Needs you waits for, and
 /// the rounds of one whose steps hang open. Read again whenever the task's summary changes.
-@Observable
+@Perceptible
 final class TaskViews {
   private var views: [TaskRef: TaskView] = [:]
 

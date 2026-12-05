@@ -74,7 +74,9 @@ struct PublishCard: View {
   }
 
   var body: some View {
-    if dock { dockBody } else { card }
+    WithPerceptionTracking {
+      if dock { dockBody } else { card }
+    }
   }
 
   private var card: some View {
@@ -412,7 +414,7 @@ struct PublishCard: View {
 
 /// What the user changed on a waiting card, by the request's id, shared by the card in the thread
 /// and the dock that sends it.
-@MainActor @Observable final class PublishDrafts {
+@MainActor @Perceptible final class PublishDrafts {
   struct Draft {
     var visibility: MarketPublishEntry.Visibility
     var notes: String
@@ -601,46 +603,48 @@ struct PublishLine: View {
   @State private var open = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      AnsweredRequestLine(mark: mark, answer: title, subject: subject, device: model.otherDevice(entry.device)) {
-        if case .failed(_, let problems) = entry.outcome, !problems.isEmpty {
-          Button {
-            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
-          } label: {
-            HStack(spacing: 4) {
-              Text(open ? "Hide problems" : "Show ^[\(problems.count) problem](inflect: true)")
-              Image(icon: .chevronDown).font(Typography.icon(13))
-                .rotationEffect(.degrees(open ? 180 : 0))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 6) {
+        AnsweredRequestLine(mark: mark, answer: title, subject: subject, device: model.otherDevice(entry.device)) {
+          if case .failed(_, let problems) = entry.outcome, !problems.isEmpty {
+            Button {
+              withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
+            } label: {
+              HStack(spacing: 4) {
+                Text(open ? "Hide problems" : "Show ^[\(problems.count) problem](inflect: true)")
+                Image(icon: .chevronDown).font(Typography.icon(13))
+                  .rotationEffect(.degrees(open ? 180 : 0))
+              }
+              .threadFont(13, .medium, relativeTo: .footnote)
+              .foregroundStyle(.secondary)
             }
-            .threadFont(13, .medium, relativeTo: .footnote)
-            .foregroundStyle(.secondary)
+            .buttonStyle(.plain)
+            .fixedSize()
           }
-          .buttonStyle(.plain)
-          .fixedSize()
         }
-      }
-      if let heldNote {
-        Text(verbatim: heldNote).threadFont(13.5, relativeTo: .footnote).foregroundStyle(.secondary)
-          .padding(.leading, Typography.iconSpace(16) + 7)
-      }
-      if case .failed(let message, let problems) = entry.outcome {
-        VStack(alignment: .leading, spacing: 8) {
-          if !message.isEmpty {
-            Text(verbatim: message).threadFont(13.5, relativeTo: .footnote).foregroundStyle(.secondary)
-          }
-          if open {
-            ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
-              VStack(alignment: .leading, spacing: 2) {
-                if let path = problem.path {
-                  Text(verbatim: path).font(Typography.mono(12.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+        if let heldNote {
+          Text(verbatim: heldNote).threadFont(13.5, relativeTo: .footnote).foregroundStyle(.secondary)
+            .padding(.leading, Typography.iconSpace(16) + 7)
+        }
+        if case .failed(let message, let problems) = entry.outcome {
+          VStack(alignment: .leading, spacing: 8) {
+            if !message.isEmpty {
+              Text(verbatim: message).threadFont(13.5, relativeTo: .footnote).foregroundStyle(.secondary)
+            }
+            if open {
+              ForEach(Array(problems.enumerated()), id: \.offset) { _, problem in
+                VStack(alignment: .leading, spacing: 2) {
+                  if let path = problem.path {
+                    Text(verbatim: path).font(Typography.mono(12.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+                  }
+                  Text(verbatim: problem.message).threadFont(14, relativeTo: .subheadline).foregroundStyle(Palette.ink)
                 }
-                Text(verbatim: problem.message).threadFont(14, relativeTo: .subheadline).foregroundStyle(Palette.ink)
               }
             }
           }
+          .textSelection(.enabled)
+          .padding(.leading, 46)
         }
-        .textSelection(.enabled)
-        .padding(.leading, 46)
       }
     }
   }

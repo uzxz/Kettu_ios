@@ -7,7 +7,7 @@ import SwiftUI
 /// start of its result. The + starts a new sub-session.
 struct SubSessionsPage: View {
   let session: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var details = SubSessionDetails()
   @State private var asks = PendingAsks()
 
@@ -15,56 +15,58 @@ struct SubSessionsPage: View {
   private var ref: SessionRef { SessionRef(hostId: host.id, sessionId: session.id) }
 
   var body: some View {
-    let all = host.subSessionList(of: session.id)
-    let waiting = all.filter(\.needsAnswer)
-    let running = all.filter { !$0.needsAnswer && $0.runs }
-    let done = all.filter { !$0.needsAnswer && !$0.runs }
-    let sources = waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) }
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        if all.isEmpty {
-          PanelEmpty(
-            icon: .subsession, title: Text("No sub-sessions"),
-            detail: Text("Sessions its agent starts, the ones you start from it and its sub-agents show here.")
-          ) {
-            Button("New sub-session") { app.open(.newSubSession(ref)) }
-          }
-        }
-        if !waiting.isEmpty {
-          SectionTitle(text: Text("Needs you"), count: waiting.count) { EmptyView() }.padding(.top, -10)
-          VStack(spacing: 0) {
-            ForEach(Array(waiting.enumerated()), id: \.element.id) { index, summary in
-              SubSessionNeed(host: host, summary: summary, kind: kind(summary), asks: asks) {
-                details.answered(summary.id)
-              }
-              .overlay(alignment: .top) {
-                if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 54) }
-              }
+    WithPerceptionTracking {
+      let all = host.subSessionList(of: session.id)
+      let waiting = all.filter(\.needsAnswer)
+      let running = all.filter { !$0.needsAnswer && $0.runs }
+      let done = all.filter { !$0.needsAnswer && !$0.runs }
+      let sources = waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if all.isEmpty {
+            PanelEmpty(
+              icon: .subsession, title: Text("No sub-sessions"),
+              detail: Text("Sessions its agent starts, the ones you start from it and its sub-agents show here.")
+            ) {
+              Button("New sub-session") { app.open(.newSubSession(ref)) }
             }
           }
-          .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
-          .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-          .padding(.horizontal, 8)
+          if !waiting.isEmpty {
+            SectionTitle(text: Text("Needs you"), count: waiting.count) { EmptyView() }.padding(.top, -10)
+            VStack(spacing: 0) {
+              ForEach(Array(waiting.enumerated()), id: \.element.id) { index, summary in
+                SubSessionNeed(host: host, summary: summary, kind: kind(summary), asks: asks) {
+                  details.answered(summary.id)
+                }
+                .overlay(alignment: .top) {
+                  if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 54) }
+                }
+              }
+            }
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: .black.opacity(0.06), radius: 12, y: 4)
+            .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+            .padding(.horizontal, 8)
+          }
+          group(Text("Running"), running, first: waiting.isEmpty)
+          group(Text("Done"), done, first: waiting.isEmpty && running.isEmpty)
         }
-        group(Text("Running"), running, first: waiting.isEmpty)
-        group(Text("Done"), done, first: waiting.isEmpty && running.isEmpty)
+        .padding(.bottom, 24)
       }
-      .padding(.bottom, 24)
-    }
-    .panelPage(Text("Sub-sessions"), subtitle: Self.summary(all))
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Button {
-          app.open(.newSubSession(ref))
-        } label: {
-          Image(icon: .plus)
+      .panelPage(Text("Sub-sessions"), subtitle: Self.summary(all))
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            app.open(.newSubSession(ref))
+          } label: {
+            Image(icon: .plus)
+          }
+          .accessibilityLabel("New sub-session")
         }
-        .accessibilityLabel("New sub-session")
       }
+      .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
+      .task(id: asks.key(sources)) { await asks.refresh(sources) }
     }
-    .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
-    .task(id: asks.key(sources)) { await asks.refresh(sources) }
   }
 
   /// "1 needs you · 2 running", under the title.
@@ -120,39 +122,41 @@ private struct SubSessionNeed: View {
   let kind: Text?
   let asks: PendingAsks
   let answered: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   private var ask: OpenRequest? { asks.ask(host, summary.id) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Button(action: open) { head }.buttonStyle(RowPressStyle())
-      Group {
-        if let ask {
-          RequestCard(
-            request: ask, answerer: asks.answerer(host, summary.id, sent: { answered() }),
-            computer: host.displayName, folder: summary.projectPath, drafts: asks.drafts,
-            connected: host.state.isConnected, failure: asks.failure(host, summary.id), open: open
-          )
-          .id(ask.id)
-        } else {
-          VStack(alignment: .leading, spacing: 0) {
-            RequestLead(
-              icon: .clock, text: host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you"))
-            CardAnswers {
-              Button(action: open) {
-                Label("Open session", icon: .external)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        Button(action: open) { head }.buttonStyle(RowPressStyle())
+        Group {
+          if let ask {
+            RequestCard(
+              request: ask, answerer: asks.answerer(host, summary.id, sent: { answered() }),
+              computer: host.displayName, folder: summary.projectPath, drafts: asks.drafts,
+              connected: host.state.isConnected, failure: asks.failure(host, summary.id), open: open
+            )
+            .id(ask.id)
+          } else {
+            VStack(alignment: .leading, spacing: 0) {
+              RequestLead(
+                icon: .clock, text: host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you"))
+              CardAnswers {
+                Button(action: open) {
+                  Label("Open session", icon: .external)
+                }
+                .buttonStyle(.card(.primary))
               }
-              .buttonStyle(.card(.primary))
+              .padding(.top, 4)
             }
-            .padding(.top, 4)
           }
         }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 13)
+        .disabled(!host.state.isConnected)
       }
-      .padding(.horizontal, 12)
-      .padding(.bottom, 13)
-      .disabled(!host.state.isConnected)
     }
   }
 
@@ -203,31 +207,33 @@ struct SubSessionRow: View {
   var result = true
 
   var body: some View {
-    TimelineView(.periodic(from: .now, by: summary.runs ? 1 : 60)) { context in
-      Row(
-        title: Text(verbatim: summary.shownTitle), note: kind, time: time(at: context.date), plan: plan,
-        timeMark: ended
-      ) {
-        Bubble { summary.subMark }
-          .overlay(alignment: .bottomTrailing) {
-            if summary.runs { TypingBadge(live: host.state.isConnected).offset(x: 7, y: 4) }
+    WithPerceptionTracking {
+      TimelineView(.periodic(from: .now, by: summary.runs ? 1 : 60)) { context in
+        Row(
+          title: Text(verbatim: summary.shownTitle), note: kind, time: time(at: context.date), plan: plan,
+          timeMark: ended
+        ) {
+          Bubble { summary.subMark }
+            .overlay(alignment: .bottomTrailing) {
+              if summary.runs { TypingBadge(live: host.state.isConnected).offset(x: 7, y: 4) }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(summary.runs ? Text("Running") : Text(verbatim: host.agentName(summary.agentId)))
+        } trail: {
+          EmptyView()
+        } extra: {
+          if result, !summary.runs, let result = detail?.result {
+            Text(Self.plain(result))
+              .font(Typography.facts)
+              .foregroundStyle(Palette.ink2)
+              .lineLimit(2)
+              .multilineTextAlignment(.leading)
+              .padding(.top, 1)
           }
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(summary.runs ? Text("Running") : Text(verbatim: host.agentName(summary.agentId)))
-      } trail: {
-        EmptyView()
-      } extra: {
-        if result, !summary.runs, let result = detail?.result {
-          Text(Self.plain(result))
-            .font(Typography.facts)
-            .foregroundStyle(Palette.ink2)
-            .lineLimit(2)
-            .multilineTextAlignment(.leading)
-            .padding(.top, 1)
         }
       }
+      .opacity(host.isOffline ? 0.45 : 1)
     }
-    .opacity(host.isOffline ? 0.45 : 1)
   }
 
   /// The plan's ring and step while it runs.
@@ -303,16 +309,18 @@ struct SubSessionsPanelValue: View {
   let sessionId: String
 
   var body: some View {
-    let waiting = host.subSessionList(of: sessionId).count(where: \.needsAnswer)
-    HStack(spacing: 3) {
-      if waiting > 0 {
-        WaitDot(still: true).padding(.horizontal, -4)
-        Text("\(waiting) needs you").foregroundStyle(Palette.att).lineLimit(1)
-      } else if let detail = Self.detail(host, sessionId: sessionId) {
-        Text(verbatim: detail).lineLimit(1)
+    WithPerceptionTracking {
+      let waiting = host.subSessionList(of: sessionId).count(where: \.needsAnswer)
+      HStack(spacing: 3) {
+        if waiting > 0 {
+          WaitDot(still: true).padding(.horizontal, -4)
+          Text("\(waiting) needs you").foregroundStyle(Palette.att).lineLimit(1)
+        } else if let detail = Self.detail(host, sessionId: sessionId) {
+          Text(verbatim: detail).lineLimit(1)
+        }
       }
+      .font(Typography.scaled(13.5, relativeTo: .footnote))
     }
-    .font(Typography.scaled(13.5, relativeTo: .footnote))
   }
 
   static func detail(_ host: HostModel, sessionId: String) -> String? {

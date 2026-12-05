@@ -32,66 +32,68 @@ struct CommitSheet: View {
   }
 
   var body: some View {
-    FittedSheet {
-      SheetHeader(title: Text("Commit to \(status?.head.branch ?? "")"))
-    } content: {
-      VStack(alignment: .leading, spacing: 0) {
-        field.padding(.horizontal, 16)
-        draftNote.padding(.leading, 18).padding(.top, 8)
-        HStack {
-          Text("Files")
-          Spacer()
-          Text("\(model.ticked.count) of \(model.files.count) files").fontWeight(.regular)
-        }
-        .font(Typography.section)
-        .foregroundStyle(Palette.ink3)
-        .padding(.horizontal, 20)
-        .padding(.top, 16)
-        .padding(.bottom, 6)
-        ForEach(model.files) { file in
-          Button {
-            model.tick(file.path)
-          } label: {
-            HStack(spacing: 10) {
-              TickBox(on: !model.unticked.contains(file.path))
-              TickedFileRow(file: file, counts: model.uncommitted.counts(file))
-            }
-            .padding(.horizontal, 20)
+    WithPerceptionTracking {
+      FittedSheet {
+        SheetHeader(title: Text("Commit to \(status?.head.branch ?? "")"))
+      } content: {
+        VStack(alignment: .leading, spacing: 0) {
+          field.padding(.horizontal, 16)
+          draftNote.padding(.leading, 18).padding(.top, 8)
+          HStack {
+            Text("Files")
+            Spacer()
+            Text("\(model.ticked.count) of \(model.files.count) files").fontWeight(.regular)
           }
-          .buttonStyle(.plain)
-          .accessibilityAddTraits(model.unticked.contains(file.path) ? [] : .isSelected)
-        }
-        HStack(spacing: 8) {
-          if canPush {
+          .font(Typography.section)
+          .foregroundStyle(Palette.ink3)
+          .padding(.horizontal, 20)
+          .padding(.top, 16)
+          .padding(.bottom, 6)
+          ForEach(model.files) { file in
             Button {
-              commit(push: true)
+              model.tick(file.path)
             } label: {
-              HStack(spacing: 7) {
-                if model.moving == .push || model.moving == .publish {
-                  ProgressView().controlSize(.small)
-                } else {
-                  Image(icon: .arrowUp).font(Typography.icon(16))
-                }
-                Text(status?.upstream == nil ? "Commit and publish branch" : "Commit and push").lineLimit(1)
+              HStack(spacing: 10) {
+                TickBox(on: !model.unticked.contains(file.path))
+                TickedFileRow(file: file, counts: model.uncommitted.counts(file))
               }
+              .padding(.horizontal, 20)
             }
-            .buttonStyle(KettuButtonStyle(kind: andPush ? .primary : .secondary, size: .large, fill: true))
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(model.unticked.contains(file.path) ? [] : .isSelected)
           }
-          Button {
-            commit(push: false)
-          } label: {
-            if model.moving == .commit && !andPush { ProgressView().controlSize(.small) } else { Text("Commit") }
+          HStack(spacing: 8) {
+            if canPush {
+              Button {
+                commit(push: true)
+              } label: {
+                HStack(spacing: 7) {
+                  if model.moving == .push || model.moving == .publish {
+                    ProgressView().controlSize(.small)
+                  } else {
+                    Image(icon: .arrowUp).font(Typography.icon(16))
+                  }
+                  Text(status?.upstream == nil ? "Commit and publish branch" : "Commit and push").lineLimit(1)
+                }
+              }
+              .buttonStyle(KettuButtonStyle(kind: andPush ? .primary : .secondary, size: .large, fill: true))
+            }
+            Button {
+              commit(push: false)
+            } label: {
+              if model.moving == .commit && !andPush { ProgressView().controlSize(.small) } else { Text("Commit") }
+            }
+            .buttonStyle(KettuButtonStyle(kind: andPush && canPush ? .secondary : .primary, size: .large, fill: true))
           }
-          .buttonStyle(KettuButtonStyle(kind: andPush && canPush ? .secondary : .primary, size: .large, fill: true))
+          .disabled(!ready)
+          .padding(.horizontal, 16)
+          .padding(.top, 16)
+          .padding(.bottom, 8)
         }
-        .disabled(!ready)
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 8)
       }
+      .interactiveDismissDisabled(model.moving != nil)
+      .task { await draft() }
     }
-    .interactiveDismissDisabled(model.moving != nil)
-    .task { await draft() }
   }
 
   /// The message in one field: the summary line over the description, and Draft again at its corner.
@@ -212,58 +214,60 @@ struct CreatePullRequestSheet: View {
   private var unpushed: Int { model.status?.upstream?.ahead ?? 0 }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          TextField("Title", text: $title)
-          TextField("Description", text: $details, axis: .vertical).lineLimit(3...8)
-        } footer: {
-          if drafting || drafted.map({ $0.title == title && $0.body == details }) == true {
-            HStack(spacing: 5) {
-              Image(icon: .sparkles).font(Typography.icon(13))
-              Text(drafting ? "Drafting…" : "Drafted from the branch's commits")
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          Section {
+            TextField("Title", text: $title)
+            TextField("Description", text: $details, axis: .vertical).lineLimit(3...8)
+          } footer: {
+            if drafting || drafted.map({ $0.title == title && $0.body == details }) == true {
+              HStack(spacing: 5) {
+                Image(icon: .sparkles).font(Typography.icon(13))
+                Text(drafting ? "Drafting…" : "Drafted from the branch's commits")
+              }
+            }
+          }
+          Section {
+            Picker("Base", selection: $base) {
+              ForEach(Array(Set(branches + [base])).filter { !$0.isEmpty }.sorted(), id: \.self) {
+                Text(verbatim: $0).tag($0)
+              }
+            }
+            .pickerStyle(.menu)
+            Toggle("Open as a draft", isOn: $draft).toggleStyle(SoftToggleStyle())
+          } footer: {
+            FormFootnoteMark {
+              footer
             }
           }
         }
-        Section {
-          Picker("Base", selection: $base) {
-            ForEach(Array(Set(branches + [base])).filter { !$0.isEmpty }.sorted(), id: \.self) {
-              Text(verbatim: $0).tag($0)
-            }
-          }
-          .pickerStyle(.menu)
-          Toggle("Open as a draft", isOn: $draft).toggleStyle(SoftToggleStyle())
-        } footer: {
-          FormFootnoteMark {
-            footer
+        .deskForm()
+        .navigationTitle("Create pull request")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close) { dismiss() }
           }
         }
-      }
-      .deskForm()
-      .navigationTitle("Create pull request")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close) { dismiss() }
+        .safeAreaInset(edge: .bottom) {
+          ActionPill(title: Text("Create pull request"), ink: true, height: 50, wide: true, busy: busy, action: create)
+            .disabled(
+              busy || title.trimmingCharacters(in: .whitespaces).isEmpty || base.isEmpty
+                || base == model.status?.head.branch
+            )
+            .padding(.horizontal, 20)
+            .padding(.bottom, 4)
         }
+        .task {
+          let list = try? await model.host.client.gitBranches(model.projectPath)
+          branches = (list?.branches.map(\.name) ?? []).filter { $0 != model.status?.head.branch }
+        }
+        .task(id: base) { await draft() }
       }
-      .safeAreaInset(edge: .bottom) {
-        ActionPill(title: Text("Create pull request"), ink: true, height: 50, wide: true, busy: busy, action: create)
-          .disabled(
-            busy || title.trimmingCharacters(in: .whitespaces).isEmpty || base.isEmpty
-              || base == model.status?.head.branch
-          )
-          .padding(.horizontal, 20)
-          .padding(.bottom, 4)
-      }
-      .task {
-        let list = try? await model.host.client.gitBranches(model.projectPath)
-        branches = (list?.branches.map(\.name) ?? []).filter { $0 != model.status?.head.branch }
-      }
-      .task(id: base) { await draft() }
+      .presentationDetents([.large])
+      .interactiveDismissDisabled(busy)
     }
-    .presentationDetents([.large])
-    .interactiveDismissDisabled(busy)
   }
 
   /// Asks the host's lightweight model for the title and description against the base, replacing
@@ -315,76 +319,78 @@ struct BranchSheet: View {
   private var current: String? { model.status?.head.branch }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        let branches = (list?.branches ?? []).filter {
-          query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
-        }
-        let typed = query.trimmingCharacters(in: .whitespaces)
-        if !typed.isEmpty, !(list?.branches ?? []).contains(where: { $0.name == typed }) {
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          let branches = (list?.branches ?? []).filter {
+            query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)
+          }
+          let typed = query.trimmingCharacters(in: .whitespaces)
+          if !typed.isEmpty, !(list?.branches ?? []).contains(where: { $0.name == typed }) {
+            Section {
+              Button {
+                switchTo(typed, create: true)
+              } label: {
+                Label {
+                  Text("Create \(Text(verbatim: typed).fontWeight(.semibold)) from here")
+                } icon: {
+                  Image(icon: .plus)
+                }
+              }
+            }
+          }
+          if let sessionBranch, let own = branches.first(where: { $0.name == sessionBranch }) {
+            Section("This session") { row(own) }
+          }
+          let recent = branches.filter { $0.name != sessionBranch }
+          if !recent.isEmpty {
+            Section {
+              ForEach(recent, id: \.name) { row($0) }
+            } header: {
+              Text("Recent")
+            } footer: {
+              FormFootnoteMark {
+                if let held = recent.first(where: { $0.worktree != nil && !$0.current }), let folder = held.worktree {
+                  Text("\(held.name) is checked out in \(folder)")
+                }
+              }
+            }
+          }
           Section {
             Button {
-              switchTo(typed, create: true)
+              newName = ""
+              naming = true
             } label: {
-              Label {
-                Text("Create \(Text(verbatim: typed).fontWeight(.semibold)) from here")
-              } icon: {
-                Image(icon: .plus)
-              }
+              Label("New branch from here…", icon: .plus)
             }
           }
         }
-        if let sessionBranch, let own = branches.first(where: { $0.name == sessionBranch }) {
-          Section("This session") { row(own) }
+        .deskForm()
+        .overlay {
+          if list == nil { ProgressView() }
         }
-        let recent = branches.filter { $0.name != sessionBranch }
-        if !recent.isEmpty {
-          Section {
-            ForEach(recent, id: \.name) { row($0) }
-          } header: {
-            Text("Recent")
-          } footer: {
-            FormFootnoteMark {
-              if let held = recent.first(where: { $0.worktree != nil && !$0.current }), let folder = held.worktree {
-                Text("\(held.name) is checked out in \(folder)")
-              }
-            }
+        .searchable(
+          text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or create a branch"
+        )
+        .navigationTitle("Switch branch")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Close", icon: .close) { dismiss() }
           }
         }
-        Section {
-          Button {
-            newName = ""
-            naming = true
-          } label: {
-            Label("New branch from here…", icon: .plus)
-          }
+        .alert("New branch", isPresented: $naming) {
+          TextField("Name", text: $newName).textInputAutocapitalization(.never).autocorrectionDisabled()
+          Button("Create branch") { switchTo(newName.trimmingCharacters(in: .whitespaces), create: true) }
+            .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
+          Button("Cancel", role: .cancel) {}
+        } message: {
+          Text("Starts from \(current ?? "") and switches to it; uncommitted changes come along.")
         }
+        .task { list = try? await model.host.client.gitBranches(model.projectPath) }
       }
-      .deskForm()
-      .overlay {
-        if list == nil { ProgressView() }
-      }
-      .searchable(
-        text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find or create a branch"
-      )
-      .navigationTitle("Switch branch")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Close", icon: .close) { dismiss() }
-        }
-      }
-      .alert("New branch", isPresented: $naming) {
-        TextField("Name", text: $newName).textInputAutocapitalization(.never).autocorrectionDisabled()
-        Button("Create branch") { switchTo(newName.trimmingCharacters(in: .whitespaces), create: true) }
-          .disabled(newName.trimmingCharacters(in: .whitespaces).isEmpty)
-        Button("Cancel", role: .cancel) {}
-      } message: {
-        Text("Starts from \(current ?? "") and switches to it; uncommitted changes come along.")
-      }
-      .task { list = try? await model.host.client.gitBranches(model.projectPath) }
+      .presentationDetents([.large])
     }
-    .presentationDetents([.large])
   }
 
   private func row(_ branch: BranchInfo) -> some View {

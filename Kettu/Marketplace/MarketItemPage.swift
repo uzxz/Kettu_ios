@@ -60,42 +60,44 @@ struct MarketItemPage: View {
   }
 
   var body: some View {
-    Form {
-      switch item {
-      case .server, .kept: serverBody
-      case .skill, .keptSkill: skillBody
-      }
-    }
-    .deskForm()
-    .kettuContentMargins(.top, -16, for: .scrollContent)
-    .navigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if let link = shareLink {
-        ToolbarItem(placement: .topBarTrailing) {
-          ShareLink(item: link) { Image(icon: .share) }
-            .accessibilityLabel("Share")
+    WithPerceptionTracking {
+      Form {
+        switch item {
+        case .server, .kept: serverBody
+        case .skill, .keptSkill: skillBody
         }
       }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) { bar }
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 80)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
+      .deskForm()
+      .kettuContentMargins(.top, -16, for: .scrollContent)
+      .navigationTitle(Text(verbatim: ""))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if let link = shareLink {
+          ToolbarItem(placement: .topBarTrailing) {
+            ShareLink(item: link) { Image(icon: .share) }
+              .accessibilityLabel("Share")
+          }
+        }
       }
-    }
-    .animation(.kettuSnappy, value: model.toast)
-    .confirmationDialog(uninstallTitle, isPresented: $confirming, titleVisibility: .visible) {
-      Button(uninstallVerb, role: .destructive) { Task { await uninstall() } }
-    } message: {
-      Text(uninstallBody)
-    }
-    .task {
-      if let url = model.siteURL(catalogServer.map(MarketItem.server) ?? item) { await SiteIcons.shared.load([url]) }
+      .safeAreaInset(edge: .bottom, spacing: 0) { bar }
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 80)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
+      }
+      .animation(.kettuSnappy, value: model.toast)
+      .confirmationDialog(uninstallTitle, isPresented: $confirming, titleVisibility: .visible) {
+        Button(uninstallVerb, role: .destructive) { Task { await uninstall() } }
+      } message: {
+        Text(uninstallBody)
+      }
+      .task {
+        if let url = model.siteURL(catalogServer.map(MarketItem.server) ?? item) { await SiteIcons.shared.load([url]) }
+      }
     }
   }
 
@@ -452,23 +454,25 @@ struct MarketPublisherPage: View {
   @State private var sheet: MarketSheet?
 
   var body: some View {
-    let needle = publisher.lowercased()
-    let items: [MarketItem] =
-      (model.catalog?.sections.flatMap(\.items) ?? []).filter { $0.publisher.lowercased() == needle }
-      .reduce(into: [CatalogServer]()) { list, server in
-        if !list.contains(where: { $0.id == server.id }) { list.append(server) }
+    WithPerceptionTracking {
+      let needle = publisher.lowercased()
+      let items: [MarketItem] =
+        (model.catalog?.sections.flatMap(\.items) ?? []).filter { $0.publisher.lowercased() == needle }
+        .reduce(into: [CatalogServer]()) { list, server in
+          if !list.contains(where: { $0.id == server.id }) { list.append(server) }
+        }
+        .map(MarketItem.server)
+        + (model.skills?.catalog ?? []).filter { $0.publisher.lowercased() == needle }.map(MarketItem.skill)
+      Form {
+        Section {
+          ForEach(items) { MarketItemRow(model: model, item: $0, sheet: $sheet) }
+        } header: {
+          MarketCountHeader(title: Text(verbatim: publisher), count: items.count)
+        }
       }
-      .map(MarketItem.server)
-      + (model.skills?.catalog ?? []).filter { $0.publisher.lowercased() == needle }.map(MarketItem.skill)
-    Form {
-      Section {
-        ForEach(items) { MarketItemRow(model: model, item: $0, sheet: $sheet) }
-      } header: {
-        MarketCountHeader(title: Text(verbatim: publisher), count: items.count)
-      }
+      .formPage(Text(verbatim: publisher))
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
     }
-    .formPage(Text(verbatim: publisher))
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
   }
 }
 

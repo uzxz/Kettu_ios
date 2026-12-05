@@ -84,86 +84,88 @@ struct MediaViewer: View {
   }
 
   var body: some View {
-    let shown = visibleItems
-    ZStack {
-      ViewerPalette.background.ignoresSafeArea()
-      MediaPager(
-        items: shown,
-        current: current,
-        pictures: pictures,
-        videos: videos,
-        insets: pageInsets,
-        zoomCommand: zoom,
-        reduceMotion: reduceMotion,
-        onSelect: { selected in
-          if current != selected {
-            current = selected
+    WithPerceptionTracking {
+      let shown = visibleItems
+      ZStack {
+        ViewerPalette.background.ignoresSafeArea()
+        MediaPager(
+          items: shown,
+          current: current,
+          pictures: pictures,
+          videos: videos,
+          insets: pageInsets,
+          zoomCommand: zoom,
+          reduceMotion: reduceMotion,
+          onSelect: { selected in
+            if current != selected {
+              current = selected
+            }
+          },
+          onReveal: { revealed in
+            ensurePictureLoaded(revealed)
+          },
+          onRetryPicture: { failedItem in
+            retryPicture(failedItem)
+          },
+          onRetryVideo: { failedItem in
+            retryVideo(failedItem)
           }
-        },
-        onReveal: { revealed in
-          ensurePictureLoaded(revealed)
-        },
-        onRetryPicture: { failedItem in
-          retryPicture(failedItem)
-        },
-        onRetryVideo: { failedItem in
-          retryVideo(failedItem)
+        )
+        .ignoresSafeArea()
+      }
+      .overlay(alignment: .top) {
+        topBar.onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: { next in
+          if abs(topBarHeight - next) > 0.5 {
+            topBarHeight = next
+          }
         }
-      )
-      .ignoresSafeArea()
-    }
-    .overlay(alignment: .top) {
-      topBar.onGeometryChange(for: CGFloat.self) {
-        $0.size.height
+      }
+      .overlay(alignment: .bottom) {
+        bottomBar(shown: shown).onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: { next in
+          if abs(bottomBarHeight - next) > 0.5 {
+            bottomBarHeight = next
+          }
+        }
+      }
+      .onGeometryChange(for: EdgeInsets.self) {
+        $0.safeAreaInsets
       } action: { next in
-        if abs(topBarHeight - next) > 0.5 {
-          topBarHeight = next
+        if abs(safeArea.top - next.top) > 0.5 || abs(safeArea.bottom - next.bottom) > 0.5
+          || abs(safeArea.leading - next.leading) > 0.5 || abs(safeArea.trailing - next.trailing) > 0.5
+        {
+          safeArea = next
         }
       }
-    }
-    .overlay(alignment: .bottom) {
-      bottomBar(shown: shown).onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: { next in
-        if abs(bottomBarHeight - next) > 0.5 {
-          bottomBarHeight = next
-        }
+      .environment(\.colorScheme, .dark)
+      .task {
+        await probeConversationFiles()
       }
-    }
-    .onGeometryChange(for: EdgeInsets.self) {
-      $0.safeAreaInsets
-    } action: { next in
-      if abs(safeArea.top - next.top) > 0.5 || abs(safeArea.bottom - next.bottom) > 0.5
-        || abs(safeArea.leading - next.leading) > 0.5 || abs(safeArea.trailing - next.trailing) > 0.5
-      {
-        safeArea = next
+      // Activate only the current video and schedule current/neighbor picture loads.
+      .kettuOnChange(of: current, initial: true) {
+        syncActiveVideo()
+        preloadAdjacentIfNeeded()
+        pruneDistantPictures()
       }
-    }
-    .environment(\.colorScheme, .dark)
-    .task {
-      await probeConversationFiles()
-    }
-    // Activate only the current video and schedule current/neighbor picture loads.
-    .kettuOnChange(of: current, initial: true) {
-      syncActiveVideo()
-      preloadAdjacentIfNeeded()
-      pruneDistantPictures()
-    }
-    .kettuOnChange(of: gone) {
-      preloadAdjacentIfNeeded()
-      pruneDistantPictures()
-    }
-    .onDisappear {
-      pictureTasks.values.forEach { $0.task.cancel() }
-      pictureTasks = [:]
-      videos.values.forEach { $0.stop() }
-      videos = [:]
-      videoTimes = [:]
-      let folders = tempFolders
-      tempFolders = []
-      if !folders.isEmpty {
-        Task.detached(priority: .utility) {
-          for folder in folders { try? FileManager.default.removeItem(at: folder) }
+      .kettuOnChange(of: gone) {
+        preloadAdjacentIfNeeded()
+        pruneDistantPictures()
+      }
+      .onDisappear {
+        pictureTasks.values.forEach { $0.task.cancel() }
+        pictureTasks = [:]
+        videos.values.forEach { $0.stop() }
+        videos = [:]
+        videoTimes = [:]
+        let folders = tempFolders
+        tempFolders = []
+        if !folders.isEmpty {
+          Task.detached(priority: .utility) {
+            for folder in folders { try? FileManager.default.removeItem(at: folder) }
+          }
         }
       }
     }
@@ -1141,29 +1143,31 @@ private struct MediaVideoPageView: View {
   let onRetry: () -> Void
 
   var body: some View {
-    ZStack {
-      Color.clear
-      if let video {
-        if let failure = video.failure {
-          VStack(spacing: 14) {
-            Text(failure.message)
-              .font(.subheadline)
-              .foregroundStyle(ViewerPalette.secondary)
-              .multilineTextAlignment(.center)
-              .padding(32)
-            if failure.retries {
-              Button("Try again", action: onRetry)
-                .foregroundStyle(ViewerPalette.text)
+    WithPerceptionTracking {
+      ZStack {
+        Color.clear
+        if let video {
+          if let failure = video.failure {
+            VStack(spacing: 14) {
+              Text(failure.message)
+                .font(.subheadline)
+                .foregroundStyle(ViewerPalette.secondary)
+                .multilineTextAlignment(.center)
+                .padding(32)
+              if failure.retries {
+                Button("Try again", action: onRetry)
+                  .foregroundStyle(ViewerPalette.text)
+              }
             }
+          } else {
+            VideoPlayer(player: video.player)
+              .accessibilityLabel(Text(item.name))
           }
         } else {
-          VideoPlayer(player: video.player)
-            .accessibilityLabel(Text(item.name))
+          ProgressView().tint(ViewerPalette.text)
         }
-      } else {
-        ProgressView().tint(ViewerPalette.text)
       }
+      .environment(\.colorScheme, .dark)
     }
-    .environment(\.colorScheme, .dark)
   }
 }

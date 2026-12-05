@@ -1,22 +1,21 @@
 import KettuKit
-import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 
 /// The pictures and files that go with a draft, each added on the host as it is picked: a
 /// session's composer holds one, and New session one for the host it starts on.
-@Observable
+@Perceptible
 final class DraftAttachments {
   /// In the order they were added.
   private(set) var items: [DraftAttachment] = [] {
     didSet { changed?() }
   }
   /// Weak, since a session's model holds these and the host holds the model.
-  @ObservationIgnored private(set) weak var host: HostModel?
+  @PerceptionIgnored private(set) weak var host: HostModel?
   /// Told whenever what the draft holds changes, so a session can keep it on disk.
-  @ObservationIgnored var changed: (() -> Void)?
+  @PerceptionIgnored var changed: (() -> Void)?
   /// The tiles put back from a saved draft that the host has not said it still holds.
-  @ObservationIgnored private var unconfirmed: Set<UUID> = []
+  @PerceptionIgnored private var unconfirmed: Set<UUID> = []
   /// A draft this device keeps on disk, whose attachments the host keeps for it when this goes.
   private let kept: Bool
 

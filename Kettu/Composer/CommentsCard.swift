@@ -1,3 +1,4 @@
+import KettuKit
 import SwiftUI
 
 /// The comments on passages waiting in the composer, numbered, each removable; they go with the
@@ -6,28 +7,30 @@ struct CommentsCard: View {
   let model: SessionModel
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      HStack {
-        Text("\(model.comments.count) comments · sent with your message below")
-          .font(.system(size: 13))
-          .foregroundStyle(Palette.ink3)
-        Spacer(minLength: 8)
-        Button("Remove all") { withAnimation(.easeOut(duration: 0.18)) { model.comments = [] } }
-          .font(.system(size: 13.5, weight: .medium))
-          .foregroundStyle(Palette.primaryInk)
-          .buttonStyle(.plain)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack {
+          Text("\(model.comments.count) comments · sent with your message below")
+            .font(.system(size: 13))
+            .foregroundStyle(Palette.ink3)
+          Spacer(minLength: 8)
+          Button("Remove all") { withAnimation(.easeOut(duration: 0.18)) { model.comments = [] } }
+            .font(.system(size: 13.5, weight: .medium))
+            .foregroundStyle(Palette.primaryInk)
+            .buttonStyle(.plain)
+        }
+        .padding(.bottom, 6)
+        ForEach(Array(model.comments.enumerated()), id: \.element.id) { index, comment in
+          if index > 0 { Divider() }
+          row(index + 1, comment)
+        }
       }
-      .padding(.bottom, 6)
-      ForEach(Array(model.comments.enumerated()), id: \.element.id) { index, comment in
-        if index > 0 { Divider() }
-        row(index + 1, comment)
-      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 9)
+      .background(Palette.control.opacity(0.08), in: shape)
+      .overlay(shape.strokeBorder(Palette.control.opacity(0.22), lineWidth: 0.5))
     }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 9)
-    .background(Palette.control.opacity(0.08), in: shape)
-    .overlay(shape.strokeBorder(Palette.control.opacity(0.22), lineWidth: 0.5))
   }
 
   private func row(_ number: Int, _ comment: PassageComment) -> some View {

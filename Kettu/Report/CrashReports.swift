@@ -1,11 +1,11 @@
 import Foundation
+import KettuKit
 import MetricKit
-import Observation
 import os
 
 /// The crash reports iOS hands this app at its next launch, kept until they are sent or a week has
 /// passed: where Kettu stopped, with no messages, code or keys. Home says once that it quit.
-@Observable
+@Perceptible
 final class CrashReports: NSObject, MXMetricManagerSubscriber {
   static let shared = CrashReports()
 

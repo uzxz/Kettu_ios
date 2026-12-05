@@ -12,26 +12,28 @@ struct PluginSettingsGroup: View {
   private var plugins: HostPlugins { HostPlugins.of(host) }
 
   var body: some View {
-    Group {
-      if !plugins.installed.isEmpty {
-        Section {
-          ForEach(plugins.installed) { plugin in
-            NavigationLink {
-              PluginSettingsPage(host: host, pluginId: plugin.id)
-            } label: {
-              LabeledContent {
-                plugin.stateText.lineLimit(1)
+    WithPerceptionTracking {
+      Group {
+        if !plugins.installed.isEmpty {
+          Section {
+            ForEach(plugins.installed) { plugin in
+              NavigationLink {
+                PluginSettingsPage(host: host, pluginId: plugin.id)
               } label: {
-                Label {
-                  Text(verbatim: title(plugin))
-                } icon: {
-                  Image(icon: .puzzle)
+                LabeledContent {
+                  plugin.stateText.lineLimit(1)
+                } label: {
+                  Label {
+                    Text(verbatim: title(plugin))
+                  } icon: {
+                    Image(icon: .puzzle)
+                  }
                 }
               }
             }
+          } header: {
+            Text("Plugins")
           }
-        } header: {
-          Text("Plugins")
         }
       }
     }
@@ -55,32 +57,34 @@ struct PluginSettingsPage: View {
   private var plugin: InstalledKettuPlugin? { plugins.plugin(pluginId) }
 
   var body: some View {
-    Form {
-      if let plugin {
-        content(plugin)
-      } else {
-        Section {
-          MarketNote(text: Text("This plugin isn't installed on \(host.displayName)."))
+    WithPerceptionTracking {
+      Form {
+        if let plugin {
+          content(plugin)
+        } else {
+          Section {
+            MarketNote(text: Text("This plugin isn't installed on \(host.displayName)."))
+          }
         }
       }
+      .formPage(
+        Text(verbatim: plugin?.contents.shownTitle(locale: WorkflowLocale.code) ?? ""), computer: host, density: .compact
+      )
+      .failureAlert($failure)
+      .alert(
+        Text("Uninstall \(plugin?.contents.shownTitle(locale: WorkflowLocale.code) ?? "")?"),
+        isPresented: $confirmRemove
+      ) {
+        Button("Cancel", role: .cancel) {}
+        Button("Uninstall", role: .destructive) { uninstall() }
+      } message: {
+        Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
+      }
+      .sheet(item: $secret) { setting in
+        PluginSecretSheet(host: host, pluginId: pluginId, setting: setting)
+      }
+      .task { await plugins.follow() }
     }
-    .formPage(
-      Text(verbatim: plugin?.contents.shownTitle(locale: WorkflowLocale.code) ?? ""), computer: host, density: .compact
-    )
-    .failureAlert($failure)
-    .alert(
-      Text("Uninstall \(plugin?.contents.shownTitle(locale: WorkflowLocale.code) ?? "")?"),
-      isPresented: $confirmRemove
-    ) {
-      Button("Cancel", role: .cancel) {}
-      Button("Uninstall", role: .destructive) { uninstall() }
-    } message: {
-      Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
-    }
-    .sheet(item: $secret) { setting in
-      PluginSecretSheet(host: host, pluginId: pluginId, setting: setting)
-    }
-    .task { await plugins.follow() }
   }
 
   @ViewBuilder private func content(_ plugin: InstalledKettuPlugin) -> some View {
@@ -286,20 +290,22 @@ private struct PluginTextRow<Label: View>: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    LabeledContent {
-      TextField(setting.title, text: $draft)
-        .multilineTextAlignment(.trailing)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .focused($focused)
-        .onSubmit(save)
-        .frame(maxWidth: 190)
-    } label: {
-      label
+    WithPerceptionTracking {
+      LabeledContent {
+        TextField(setting.title, text: $draft)
+          .multilineTextAlignment(.trailing)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .focused($focused)
+          .onSubmit(save)
+          .frame(maxWidth: 190)
+      } label: {
+        label
+      }
+      .onAppear { draft = current }
+      .kettuOnChange(of: current) { if !focused { draft = current } }
+      .kettuOnChange(of: focused) { _, now in if !now { save() } }
     }
-    .onAppear { draft = current }
-    .kettuOnChange(of: current) { if !focused { draft = current } }
-    .kettuOnChange(of: focused) { _, now in if !now { save() } }
   }
 
   private var current: String {
@@ -342,65 +348,67 @@ private struct PluginSecretSheet: View {
   private var trimmed: String { value.trimmingCharacters(in: .whitespacesAndNewlines) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(title: Text(verbatim: setting.title), note: Text(verbatim: host.displayName))
-      Form {
-        Section {
-          HStack(spacing: 8) {
-            Group {
-              if shown {
-                TextField(setting.title, text: $value)
-              } else {
-                SecureField(setting.title, text: $value)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(title: Text(verbatim: setting.title), note: Text(verbatim: host.displayName))
+        Form {
+          Section {
+            HStack(spacing: 8) {
+              Group {
+                if shown {
+                  TextField(setting.title, text: $value)
+                } else {
+                  SecureField(setting.title, text: $value)
+                }
               }
+              .font(Typography.scaled(16, relativeTo: .body))
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+              .privacySensitive()
+              Button {
+                shown.toggle()
+              } label: {
+                Image(icon: shown ? .eye : .eyeOff).font(Typography.icon(17)).foregroundStyle(Palette.faint)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(shown ? "Hide the value" : "Show the value")
             }
-            .font(Typography.scaled(16, relativeTo: .body))
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .privacySensitive()
-            Button {
-              shown.toggle()
-            } label: {
-              Image(icon: shown ? .eye : .eyeOff).font(Typography.icon(17)).foregroundStyle(Palette.faint)
+            if isSet {
+              Button(role: .destructive) {
+                save(nil)
+              } label: {
+                Text("Clear it").foregroundStyle(Palette.dangerStrong)
+              }
+              .disabled(saving)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(shown ? "Hide the value" : "Show the value")
-          }
-          if isSet {
-            Button(role: .destructive) {
-              save(nil)
-            } label: {
-              Text("Clear it").foregroundStyle(Palette.dangerStrong)
-            }
-            .disabled(saving)
-          }
-        } footer: {
-          FormFootnoteMark {
-            Label {
-              Text(
-                "Sent to \(host.displayName) over the encrypted channel and kept in its keychain. This \(UIDevice.current.model) keeps nothing, and the value is never shown again."
-              )
-            } icon: {
-              Image(icon: .lock)
+          } footer: {
+            FormFootnoteMark {
+              Label {
+                Text(
+                  "Sent to \(host.displayName) over the encrypted channel and kept in its keychain. This \(UIDevice.current.model) keeps nothing, and the value is never shown again."
+                )
+              } icon: {
+                Image(icon: .lock)
+              }
             }
           }
         }
+        .deskForm()
+        SheetFooter {
+          Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
+          Button(isSet ? "Change" : "Save", action: { save(trimmed) })
+            .buttonStyle(.primary(.large, fill: true))
+            .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
+            .disabled(trimmed.isEmpty || saving)
+        }
       }
-      .deskForm()
-      SheetFooter {
-        Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
-        Button(isSet ? "Change" : "Save", action: { save(trimmed) })
-          .buttonStyle(.primary(.large, fill: true))
-          .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
-          .disabled(trimmed.isEmpty || saving)
-      }
+      .background(Palette.desk.ignoresSafeArea())
+      .failureAlert($failure)
+      .interactiveDismissDisabled(saving)
+      .onDisappear { value = "" }
+      .presentationDetents([.height(340), .large])
+      .kettuSheet(desk: true)
     }
-    .background(Palette.desk.ignoresSafeArea())
-    .failureAlert($failure)
-    .interactiveDismissDisabled(saving)
-    .onDisappear { value = "" }
-    .presentationDetents([.height(340), .large])
-    .kettuSheet(desk: true)
   }
 
   private func save(_ next: String?) {

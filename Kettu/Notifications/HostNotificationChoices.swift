@@ -14,21 +14,23 @@ struct HostNotificationChoices: View {
   private static let kinds: [NotificationKind] = [.permission, .turnEnded, .errors, .routines]
 
   var body: some View {
-    let state = NotificationsModel.shared.states[host.id]
-    let choices = state?.choices ?? NotificationChoices()
-    VStack(spacing: 0) {
-      ForEach(Self.kinds, id: \.self) { kind in
-        Row(title: Text(kind.title), note: Self.detail(kind)) {
-          Bubble { Image(icon: kind.icon).font(Typography.icon(16)).foregroundStyle(Palette.iconInk) }
-            .accessibilityHidden(true)
-        } trail: {
-          Toggle(isOn: binding(kind, choices)) { Text(kind.title) }
-            .kettuLabelsHidden()
-            .toggleStyle(.soft)
+    WithPerceptionTracking {
+      let state = NotificationsModel.shared.states[host.id]
+      let choices = state?.choices ?? NotificationChoices()
+      VStack(spacing: 0) {
+        ForEach(Self.kinds, id: \.self) { kind in
+          Row(title: Text(kind.title), note: Self.detail(kind)) {
+            Bubble { Image(icon: kind.icon).font(Typography.icon(16)).foregroundStyle(Palette.iconInk) }
+              .accessibilityHidden(true)
+          } trail: {
+            Toggle(isOn: binding(kind, choices)) { Text(kind.title) }
+              .kettuLabelsHidden()
+              .toggleStyle(.soft)
+          }
         }
       }
+      .disabled(state == nil)
     }
-    .disabled(state == nil)
   }
 
   /// The first page's shorter lines, said of the moment rather than of the setting.

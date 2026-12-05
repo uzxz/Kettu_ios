@@ -7,7 +7,7 @@ import os
 /// code on the computer, and the pairing link pasted instead. Dark in both themes, as a camera view
 /// reads best; reading a code starts pairing at once.
 struct ScannerView: View {
-  @Bindable var model: PairingModel
+  @Perception.Bindable var model: PairingModel
   let close: () -> Void
   @State private var camera = CameraAccess.checking
   @State private var torch = false
@@ -15,40 +15,42 @@ struct ScannerView: View {
   @State private var manualInput = ""
 
   var body: some View {
-    ZStack {
-      ViewerPalette.background.ignoresSafeArea()
-      switch camera {
-      case .ready:
-        QRScanner(scans: model.scans) { model.read($0) }
-          .ignoresSafeArea()
-          .accessibilityLabel("Camera")
-        ScanFrame()
-      case .denied, .unsupported, .checking:
-        EmptyView()
+    WithPerceptionTracking {
+      ZStack {
+        ViewerPalette.background.ignoresSafeArea()
+        switch camera {
+        case .ready:
+          QRScanner(scans: model.scans) { model.read($0) }
+            .ignoresSafeArea()
+            .accessibilityLabel("Camera")
+          ScanFrame()
+        case .denied, .unsupported, .checking:
+          EmptyView()
+        }
       }
-    }
-    .overlay(alignment: .top) { topBar }
-    .overlay { guide }
-    .overlay(alignment: .bottom) { bottomBar }
-    .environment(\.colorScheme, .dark)
-    .task { camera = await CameraAccess.request() }
-    .kettuOnChange(of: torch) { Torch.set(torch) }
-    .onDisappear { if torch { Torch.set(false) } }
-    .localNetworkNote(isPresented: $model.showsLocalNetworkNote) { model.continueAfterLocalNetworkNote() }
-    .alert("Enter pairing code", isPresented: $showsManualEntry) {
-      TextField("K7M9-P4X2 or https://kettu.sh/pair#…", text: $manualInput)
-        .autocorrectionDisabled()
-        .textInputAutocapitalization(.characters)
-      Button("Cancel", role: .cancel) {
-        manualInput = ""
+      .overlay(alignment: .top) { topBar }
+      .overlay { guide }
+      .overlay(alignment: .bottom) { bottomBar }
+      .environment(\.colorScheme, .dark)
+      .task { camera = await CameraAccess.request() }
+      .kettuOnChange(of: torch) { Torch.set(torch) }
+      .onDisappear { if torch { Torch.set(false) } }
+      .localNetworkNote(isPresented: $model.showsLocalNetworkNote) { model.continueAfterLocalNetworkNote() }
+      .alert("Enter pairing code", isPresented: $showsManualEntry) {
+        TextField("K7M9-P4X2 or https://kettu.sh/pair#…", text: $manualInput)
+          .autocorrectionDisabled()
+          .textInputAutocapitalization(.characters)
+        Button("Cancel", role: .cancel) {
+          manualInput = ""
+        }
+        Button("Connect") {
+          let submitted = manualInput
+          manualInput = ""
+          model.read(submitted)
+        }
+      } message: {
+        Text("Enter the 8-character code or pairing link shown in Add a device or `kettu pair`.")
       }
-      Button("Connect") {
-        let submitted = manualInput
-        manualInput = ""
-        model.read(submitted)
-      }
-    } message: {
-      Text("Enter the 8-character code or pairing link shown in Add a device or `kettu pair`.")
     }
   }
 

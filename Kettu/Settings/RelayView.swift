@@ -19,10 +19,10 @@ extension RelayUse {
 /// What the relay regions say for the screens: the regions of this device's list and its round
 /// trip to each, kept current from the region service. Settings' Connection row and the Connection
 /// page read it.
-@Observable
+@Perceptible
 final class RelayRegionStatus {
   private(set) var snapshot = RelayRegionService.Snapshot()
-  @ObservationIgnored private var watching: Task<Void, Never>?
+  @PerceptionIgnored private var watching: Task<Void, Never>?
 
   init(_ service: RelayRegionService) {
     let changes = service.changes()
@@ -44,7 +44,7 @@ final class RelayRegionStatus {
   }
 
   #if DEBUG
-    @ObservationIgnored private var gallery = false
+    @PerceptionIgnored private var gallery = false
 
     /// A gallery's regions and round trips, in place of the service's.
     func showGallery(_ snapshot: RelayRegionService.Snapshot) {
@@ -140,7 +140,7 @@ final class RelayRegionStatus {
 /// official relay region selector opening a pure-official picker sheet, connected computer route
 /// summary, and end-to-end encryption details.
 struct ConnectionView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var showingRegionPicker = false
 
   private var main: String { app.account.services.relay }
@@ -156,140 +156,142 @@ struct ConnectionView: View {
   }
 
   var body: some View {
-    let use = RelayUse(app: app)
-    let device = UIDevice.current.model
-    let signedIn = app.account.isSignedIn
-    let showOfficialNodes = signedIn && app.account.relayOn
-    let ownRelayHostNames = app.hosts.filter { $0.ownRelayEndpoint != nil }.map(\.displayName)
+    WithPerceptionTracking {
+      let use = RelayUse(app: app)
+      let device = UIDevice.current.model
+      let signedIn = app.account.isSignedIn
+      let showOfficialNodes = signedIn && app.account.relayOn
+      let ownRelayHostNames = app.hosts.filter { $0.ownRelayEndpoint != nil }.map(\.displayName)
 
-    Form {
-      Section {
-        if signedIn {
-          Toggle(isOn: Binding(get: { app.account.relayOn }, set: { app.setRelay($0) })) {
-            TwoLineLabel(
-              title: Text("Use official Kettu relay"),
-              note: officialToggleNote(use: use),
-              icon: .relay)
-          }
-          Button {
-            showingRegionPicker = true
-          } label: {
-            HStack(spacing: 10) {
+      Form {
+        Section {
+          if signedIn {
+            Toggle(isOn: Binding(get: { app.account.relayOn }, set: { app.setRelay($0) })) {
               TwoLineLabel(
-                title: Text("Official relay region"),
-                note: Text(verbatim: officialPreferenceSummary(use: use)),
-                icon: .globe)
-                .foregroundStyle(Palette.ink)
-              Spacer(minLength: 8)
-              HStack(spacing: 4) {
-                Text("Choose")
-                Image(icon: .chevronRight).font(Typography.icon(13, .semibold))
+                title: Text("Use official Kettu relay"),
+                note: officialToggleNote(use: use),
+                icon: .relay)
+            }
+            Button {
+              showingRegionPicker = true
+            } label: {
+              HStack(spacing: 10) {
+                TwoLineLabel(
+                  title: Text("Official relay region"),
+                  note: Text(verbatim: officialPreferenceSummary(use: use)),
+                  icon: .globe)
+                  .foregroundStyle(Palette.ink)
+                Spacer(minLength: 8)
+                HStack(spacing: 4) {
+                  Text("Choose")
+                  Image(icon: .chevronRight).font(Typography.icon(13, .semibold))
+                }
+                .font(Typography.scaled(14, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize()
               }
-              .font(Typography.scaled(14, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink3)
-              .fixedSize()
+              .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .opacity(showOfficialNodes ? 1 : 0.45)
-          .disabled(!showOfficialNodes)
-        } else {
-          LabeledContent {
-            Text("Needs an account")
-          } label: {
-            TwoLineLabel(
-              title: Text("Official Kettu relay"),
-              note: Text("Reach computers without your own relay and enable one-tap discovery"),
-              icon: .relay)
-          }
-        }
-      } header: {
-        Text("Official relay")
-      } footer: {
-        if !signedIn {
-          FormFootnoteMark {
-            if use.hasOwnRelay {
-              Text(
-                "The official Kettu relay needs a Kettu account. Computers on your own relay still connect without one."
-              )
-            } else {
-              Text(
-                "The official Kettu relay needs a Kettu account. Without one this \(device) reaches your computers on your local network or VPN only."
-              )
+            .buttonStyle(.plain)
+            .opacity(showOfficialNodes ? 1 : 0.45)
+            .disabled(!showOfficialNodes)
+          } else {
+            LabeledContent {
+              Text("Needs an account")
+            } label: {
+              TwoLineLabel(
+                title: Text("Official Kettu relay"),
+                note: Text("Reach computers without your own relay and enable one-tap discovery"),
+                icon: .relay)
             }
           }
-        } else if showOfficialNodes && use.kettuUnreachable && use.kettuOrigins.isEmpty {
-          FormFootnoteMark {
-            Text("Kettu keeps trying. On your local network, computers are still reached directly.")
-          }
-        }
-      }
-
-      if signedIn && !app.account.relayOn {
-        Section {
-          Banner(tone: .blue, icon: .shieldCheck) {
-            if !ownRelayHostNames.isEmpty {
-              let names = ownRelayHostNames.formatted(.list(type: .and))
-              Text(
-                "Official relay is off. Official regional connections are disconnected, while your own relay connections for \(names) remain active and unaffected."
-              )
-            } else {
-              Text(
-                "Official relay is off. Official regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected."
-              )
-            }
-          }
-          .formBareRow()
-        }
-      }
-
-      if !app.hosts.isEmpty {
-        Section {
-          ForEach(app.hosts) { computerRouteRow($0) }
         } header: {
-          Text("Each computer now")
+          Text("Official relay")
+        } footer: {
+          if !signedIn {
+            FormFootnoteMark {
+              if use.hasOwnRelay {
+                Text(
+                  "The official Kettu relay needs a Kettu account. Computers on your own relay still connect without one."
+                )
+              } else {
+                Text(
+                  "The official Kettu relay needs a Kettu account. Without one this \(device) reaches your computers on your local network or VPN only."
+                )
+              }
+            }
+          } else if showOfficialNodes && use.kettuUnreachable && use.kettuOrigins.isEmpty {
+            FormFootnoteMark {
+              Text("Kettu keeps trying. On your local network, computers are still reached directly.")
+            }
+          }
+        }
+
+        if signedIn && !app.account.relayOn {
+          Section {
+            Banner(tone: .blue, icon: .shieldCheck) {
+              if !ownRelayHostNames.isEmpty {
+                let names = ownRelayHostNames.formatted(.list(type: .and))
+                Text(
+                  "Official relay is off. Official regional connections are disconnected, while your own relay connections for \(names) remain active and unaffected."
+                )
+              } else {
+                Text(
+                  "Official relay is off. Official regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected."
+                )
+              }
+            }
+            .formBareRow()
+          }
+        }
+
+        if !app.hosts.isEmpty {
+          Section {
+            ForEach(app.hosts) { computerRouteRow($0) }
+          } header: {
+            Text("Each computer now")
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "Owner-hosted relays are configured per computer. Open any computer's page to adjust its relay route preference."
+              )
+            }
+          }
+        }
+
+        Section {
+          HStack(alignment: .top, spacing: 0) {
+            sees(
+              Text("The relay sees"), .eye,
+              [Text("Your account"), Text("Which computer"), Text("When you connect"), Text("How much data")])
+            Rectangle().fill(Palette.line).frame(width: 0.5)
+            sees(
+              Text("It never sees"), .eyeOff,
+              [
+                Text("Sessions and prompts"), Text("Code and files"), Text("Sign-ins and keys"),
+                Text("Anything you send"),
+              ])
+          }
+          .formRowInsets(EdgeInsets())
         } footer: {
           FormFootnoteMark {
-            Text(
-              "Owner-hosted relays are configured per computer. Open any computer's page to adjust its relay route preference."
-            )
+            Text("Those are end-to-end encrypted between this \(device) and each computer.")
           }
         }
       }
-
-      Section {
-        HStack(alignment: .top, spacing: 0) {
-          sees(
-            Text("The relay sees"), .eye,
-            [Text("Your account"), Text("Which computer"), Text("When you connect"), Text("How much data")])
-          Rectangle().fill(Palette.line).frame(width: 0.5)
-          sees(
-            Text("It never sees"), .eyeOff,
-            [
-              Text("Sessions and prompts"), Text("Code and files"), Text("Sign-ins and keys"),
-              Text("Anything you send"),
-            ])
-        }
-        .formRowInsets(EdgeInsets())
-      } footer: {
-        FormFootnoteMark {
-          Text("Those are end-to-end encrypted between this \(device) and each computer.")
+      .formPage(Text("Connection"))
+      .refreshable {
+        await app.refreshRelaySpeeds()
+      }
+      .task {
+        // Normalize any legacy global own-relay preference so global selection stays strictly official-only.
+        if case .own = app.account.preferredRelay {
+          app.setPreferredRelay(.automatic)
         }
       }
-    }
-    .formPage(Text("Connection"))
-    .refreshable {
-      await app.refreshRelaySpeeds()
-    }
-    .task {
-      // Normalize any legacy global own-relay preference so global selection stays strictly official-only.
-      if case .own = app.account.preferredRelay {
-        app.setPreferredRelay(.automatic)
+      .sheet(isPresented: $showingRegionPicker) {
+        OfficialRelayRegionSheet(use: use)
       }
-    }
-    .sheet(isPresented: $showingRegionPicker) {
-      OfficialRelayRegionSheet(use: use)
     }
   }
 
@@ -433,7 +435,7 @@ struct ConnectionView: View {
 /// displays raw official hostnames/IPs.
 private struct OfficialRelayRegionSheet: View {
   let use: RelayUse
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var measuring = false
 
@@ -448,60 +450,62 @@ private struct OfficialRelayRegionSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          automaticRow(isSelected: currentSelection == .automatic)
-          ForEach(officialRegionOrigins(), id: \.self) { origin in
-            let regionId = regions.regionId(for: origin, main: main)
-            officialRegionRow(
-              origin: origin,
-              regionId: regionId,
-              inUse: use.kettuOrigins.contains(origin),
-              isSelected: currentSelection == .official(id: regionId))
-          }
-        } header: {
-          Text("Official Kettu regions")
-        } footer: {
-          FormFootnoteMark {
-            Text(
-              "Only localized official Kettu regions are shown here. Owner-hosted relays are configured per computer."
-            )
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          Section {
+            automaticRow(isSelected: currentSelection == .automatic)
+            ForEach(officialRegionOrigins(), id: \.self) { origin in
+              let regionId = regions.regionId(for: origin, main: main)
+              officialRegionRow(
+                origin: origin,
+                regionId: regionId,
+                inUse: use.kettuOrigins.contains(origin),
+                isSelected: currentSelection == .official(id: regionId))
+            }
+          } header: {
+            Text("Official Kettu regions")
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "Only localized official Kettu regions are shown here. Owner-hosted relays are configured per computer."
+              )
+            }
           }
         }
-      }
-      .formPage(Text("Official relay regions"), density: .compact)
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button {
-            guard !measuring else { return }
-            measuring = true
-            Task {
-              await app.refreshRelaySpeeds()
-              measuring = false
-            }
-          } label: {
-            HStack(spacing: 6) {
-              if measuring {
-                DotMatrix(phase: .fetch, size: 13, tint: Palette.primaryInk)
-                Text("Testing…")
-              } else {
-                Image(icon: .refresh).font(Typography.icon(15))
-                Text("Test speeds")
+        .formPage(Text("Official relay regions"), density: .compact)
+        .toolbar {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              guard !measuring else { return }
+              measuring = true
+              Task {
+                await app.refreshRelaySpeeds()
+                measuring = false
               }
+            } label: {
+              HStack(spacing: 6) {
+                if measuring {
+                  DotMatrix(phase: .fetch, size: 13, tint: Palette.primaryInk)
+                  Text("Testing…")
+                } else {
+                  Image(icon: .refresh).font(Typography.icon(15))
+                  Text("Test speeds")
+                }
+              }
+              .font(Typography.scaled(14.5, .medium, relativeTo: .subheadline))
+              .foregroundStyle(Palette.primaryInk)
             }
-            .font(Typography.scaled(14.5, .medium, relativeTo: .subheadline))
-            .foregroundStyle(Palette.primaryInk)
+            .disabled(measuring)
           }
-          .disabled(measuring)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") { dismiss() }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Done") { dismiss() }
+          }
         }
       }
+      .presentationDetents([.medium, .large])
+      .kettuSheet(desk: true)
     }
-    .presentationDetents([.medium, .large])
-    .kettuSheet(desk: true)
   }
 
   private func automaticRow(isSelected: Bool) -> some View {

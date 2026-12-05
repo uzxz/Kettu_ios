@@ -17,57 +17,59 @@ struct ConfirmOnComputerView: View {
   }
 
   var body: some View {
-    StartPage(floating: true) {
-      VStack(spacing: 0) {
-        StartCenterHead(
-          title: Text("Confirm on your computer"),
-          detail: verificationCode != nil
-            ? Text(
-              "Check that Kettu on your computer shows the same 6-digit code before adding this \(UIDevice.current.model)."
-            )
-            : Text(
-              "Connecting to your computer. A 6-digit verification code will appear once connected."
-            )
-        ) {
-          Bubble(size: 56) {
-            Image(icon: .computer).font(Typography.icon(22)).foregroundStyle(Palette.ink)
+    WithPerceptionTracking {
+      StartPage(floating: true) {
+        VStack(spacing: 0) {
+          StartCenterHead(
+            title: Text("Confirm on your computer"),
+            detail: verificationCode != nil
+              ? Text(
+                "Check that Kettu on your computer shows the same 6-digit code before adding this \(UIDevice.current.model)."
+              )
+              : Text(
+                "Connecting to your computer. A 6-digit verification code will appear once connected."
+              )
+          ) {
+            Bubble(size: 56) {
+              Image(icon: .computer).font(Typography.icon(22)).foregroundStyle(Palette.ink)
+            }
           }
-        }
-        PairCodeDigits(code: verificationCode)
+          PairCodeDigits(code: verificationCode)
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+          if verificationCode != nil {
+            Text("Only tap Add on your computer if the codes match. If they differ, cancel now.")
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .multilineTextAlignment(.center)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 28)
+              .padding(.top, 12)
+          }
+          HStack(spacing: 8) {
+            ProgressView().controlSize(.small)
+            Text(connecting ? "Connecting to your computer…" : "Waiting for your computer")
+          }
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .padding(.top, 16)
+          VStack(alignment: .leading, spacing: 12) {
+            StartFact(
+              icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
+              name: Text("This \(UIDevice.current.model)"), value: Text(verbatim: model.app.deviceName))
+            if let code = model.code {
+              StartFact(icon: .relay, name: Text("Connection"), value: reach(code))
+            }
+            StartFact(icon: .lock, name: Text("Encryption"), value: Text("End-to-end"))
+          }
           .padding(.horizontal, 24)
-          .padding(.top, 24)
-        if verificationCode != nil {
-          Text("Only tap Add on your computer if the codes match. If they differ, cancel now.")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 28)
-            .padding(.top, 12)
+          .padding(.top, 32)
         }
-        HStack(spacing: 8) {
-          ProgressView().controlSize(.small)
-          Text(connecting ? "Connecting to your computer…" : "Waiting for your computer")
-        }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .padding(.top, 16)
-        VStack(alignment: .leading, spacing: 12) {
-          StartFact(
-            icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone,
-            name: Text("This \(UIDevice.current.model)"), value: Text(verbatim: model.app.deviceName))
-          if let code = model.code {
-            StartFact(icon: .relay, name: Text("Connection"), value: reach(code))
-          }
-          StartFact(icon: .lock, name: Text("Encryption"), value: Text("End-to-end"))
-        }
-        .padding(.horizontal, 24)
-        .padding(.top, 32)
+        .padding(.top, 44)
+        .animation(.easeInOut(duration: 0.25), value: verificationCode)
+      } actions: {
+        Button("Cancel", action: cancel).buttonStyle(.secondary(.large, fill: true))
       }
-      .padding(.top, 44)
-      .animation(.easeInOut(duration: 0.25), value: verificationCode)
-    } actions: {
-      Button("Cancel", action: cancel).buttonStyle(.secondary(.large, fill: true))
     }
   }
 
@@ -98,37 +100,39 @@ struct PairingFailureView: View {
   private var device: String { UIDevice.current.model }
 
   var body: some View {
-    StartPage(floating: true) {
-      VStack(spacing: 0) {
-        StartCenterHead(title: title, detail: tag) {
-          Bubble(size: 56) {
-            Image(icon: icon).font(Typography.icon(26)).foregroundStyle(warn ? Palette.warning : Palette.dangerStrong)
-          }
-        }
-        Group {
-          if error == .unreachable {
-            VStack(alignment: .leading, spacing: 4) {
-              bullet(Text("Not on the local network or VPN"))
-              bullet(Text("Remote access is off on the computer"))
-              bullet(Text("Local network was denied for Kettu"))
+    WithPerceptionTracking {
+      StartPage(floating: true) {
+        VStack(spacing: 0) {
+          StartCenterHead(title: title, detail: tag) {
+            Bubble(size: 56) {
+              Image(icon: icon).font(Typography.icon(26)).foregroundStyle(warn ? Palette.warning : Palette.dangerStrong)
             }
-          } else {
-            detail.multilineTextAlignment(.center)
           }
+          Group {
+            if error == .unreachable {
+              VStack(alignment: .leading, spacing: 4) {
+                bullet(Text("Not on the local network or VPN"))
+                bullet(Text("Remote access is off on the computer"))
+                bullet(Text("Local network was denied for Kettu"))
+              }
+            } else {
+              detail.multilineTextAlignment(.center)
+            }
+          }
+          .foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 44)
+          .padding(.top, 22)
         }
-        .foregroundStyle(.secondary)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 44)
-        .padding(.top, 22)
+        .padding(.top, 44)
+      } actions: {
+        actions
       }
-      .padding(.top, 44)
-    } actions: {
-      actions
-    }
-    .overlay(alignment: .topLeading) {
-      StartCornerButton(icon: .close, label: "Close", action: close)
-        .padding(.leading, 20)
-        .padding(.top, 4)
+      .overlay(alignment: .topLeading) {
+        StartCornerButton(icon: .close, label: "Close", action: close)
+          .padding(.leading, 20)
+          .padding(.top, 4)
+      }
     }
   }
 

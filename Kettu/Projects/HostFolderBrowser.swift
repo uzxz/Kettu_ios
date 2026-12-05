@@ -47,17 +47,21 @@ struct HostFolderBrowser: View {
   }
 
   var body: some View {
-    NavigationStack(path: $path) {
-      page(rootFolder, isRoot: true)
-        .id(rootFolder)
-        .navigationDestination(for: String.self) { folder in page(folder, isRoot: false) }
-        .kettuNavigationDestination(item: $chosen) { folder in
-          next?(folder.path) { dismiss() }
-        }
-    }
-    .presentationDetents([.large])
-    .task(id: platform) {
-      await probeDrivesIfNeeded()
+    WithPerceptionTracking {
+      NavigationStack(path: $path) {
+        page(rootFolder, isRoot: true)
+          .id(rootFolder)
+          .navigationDestination(for: String.self) { folder in
+            WithPerceptionTracking { page(folder, isRoot: false) }
+          }
+          .kettuNavigationDestination(item: $chosen) { folder in
+            next?(folder.path) { dismiss() }
+          }
+      }
+      .presentationDetents([.large])
+      .task(id: platform) {
+        await probeDrivesIfNeeded()
+      }
     }
   }
 
@@ -230,61 +234,65 @@ private struct HostFolderPage: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 10) {
-        if let note {
-          note.font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 6)
-        }
-        shortcutsBar
-        if !shown.hasPrefix("~") {
-          breadcrumbsBar
-        }
-        HStack(spacing: 6) {
-          Text(atDrives ? "Drives" : "Folders")
-          if let itemCount { Text(itemCount, format: .number).monospacedDigit() }
-          if !atDrives {
-            Button {
-              showsNote = true
-            } label: {
-              Image(icon: .info).font(Typography.icon(16)).foregroundStyle(.tertiary)
+    WithPerceptionTracking {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 10) {
+          if let note {
+            note.font(.subheadline).foregroundStyle(.secondary).padding(.horizontal, 6)
+          }
+          shortcutsBar
+          if !shown.hasPrefix("~") {
+            breadcrumbsBar
+          }
+          HStack(spacing: 6) {
+            Text(atDrives ? "Drives" : "Folders")
+            if let itemCount { Text(itemCount, format: .number).monospacedDigit() }
+            if !atDrives {
+              Button {
+                showsNote = true
+              } label: {
+                Image(icon: .info).font(Typography.icon(16)).foregroundStyle(.tertiary)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(Text("Only folders are listed, with paths as \(host.displayName) writes them."))
+              .popover(isPresented: $showsNote) {
+                WithPerceptionTracking {
+                  Text("Only folders are listed, with paths as \(host.displayName) writes them.")
+                    .font(.subheadline)
+                    .padding()
+                    .presentationCompactAdaptation(.popover)
+                }
+              }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("Only folders are listed, with paths as \(host.displayName) writes them."))
-            .popover(isPresented: $showsNote) {
-              Text("Only folders are listed, with paths as \(host.displayName) writes them.")
-                .font(.subheadline)
-                .padding()
-                .presentationCompactAdaptation(.popover)
+          }
+          .font(.subheadline)
+          .foregroundStyle(.secondary)
+          .padding(.horizontal, 6)
+          .padding(.top, 4)
+          list
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 24)
+      }
+      .background(Palette.app.ignoresSafeArea())
+      .safeAreaInset(edge: .bottom, spacing: 0) { foot }
+      .kettuNavigationTitle(Text(verbatim: title), subtitle: atDrives ? host.displayName : shortPath(shown))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if isRoot {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close, action: cancel)
+          }
+          if let parent {
+            ToolbarItem(placement: .primaryAction) {
+              Button("Up one folder", icon: .arrowUp) { jumpTo(parent) }
             }
           }
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 6)
-        .padding(.top, 4)
-        list
       }
-      .padding(.horizontal, 16)
-      .padding(.top, 8)
-      .padding(.bottom, 24)
+      .task(id: "\(folder)#\(attempt)") { await list() }
     }
-    .background(Palette.app.ignoresSafeArea())
-    .safeAreaInset(edge: .bottom, spacing: 0) { foot }
-    .kettuNavigationTitle(Text(verbatim: title), subtitle: atDrives ? host.displayName : shortPath(shown))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if isRoot {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close, action: cancel)
-        }
-        if let parent {
-          ToolbarItem(placement: .primaryAction) {
-            Button("Up one folder", icon: .arrowUp) { jumpTo(parent) }
-          }
-        }
-      }
-    }
-    .task(id: "\(folder)#\(attempt)") { await list() }
   }
 
   /// Horizontal quick-access chips for Home, Volumes/Drives, and Root so users can reach external

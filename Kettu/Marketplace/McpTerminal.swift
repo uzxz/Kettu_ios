@@ -13,34 +13,36 @@ struct McpTerminalGroup: View {
   private var library: McpLibrary { McpLibrary.of(model.host) }
 
   var body: some View {
-    let rows = library.terminal ?? []
-    Section {
-      if library.terminalFailed {
-        McpLine(icon: .alertCircle, text: Text("Couldn’t read the agents’ and apps’ files.")) {
-          Button("Try again") { Task { await library.loadTerminal() } }.buttonStyle(.secondary(.small))
-        }
-      } else if library.terminal == nil {
-        FormLoadingRow().padding(.vertical, 12)
-      }
-      ForEach(rows) { row in
-        McpTerminalRowView(model: model, row: row, sheet: $sheet)
-      }
-    } header: {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 6) {
-          Text("Terminal and apps")
-          if library.terminal != nil {
-            Text("\(rows.filter(\.on).count) of \(rows.count) use Kettu’s servers")
-              .fontWeight(.regular).foregroundStyle(Palette.faint)
+    WithPerceptionTracking {
+      let rows = library.terminal ?? []
+      Section {
+        if library.terminalFailed {
+          McpLine(icon: .alertCircle, text: Text("Couldn’t read the agents’ and apps’ files.")) {
+            Button("Try again") { Task { await library.loadTerminal() } }.buttonStyle(.secondary(.small))
           }
+        } else if library.terminal == nil {
+          FormLoadingRow().padding(.vertical, 12)
         }
-        Text(
-          "Let the agents you run in a terminal, and the apps on this computer, use Kettu’s MCP servers. Kettu backs up each file first."
-        )
-        .font(Typography.scaled(13, relativeTo: .footnote)).fontWeight(.regular).foregroundStyle(Palette.ink3)
+        ForEach(rows) { row in
+          McpTerminalRowView(model: model, row: row, sheet: $sheet)
+        }
+      } header: {
+        VStack(alignment: .leading, spacing: 6) {
+          HStack(spacing: 6) {
+            Text("Terminal and apps")
+            if library.terminal != nil {
+              Text("\(rows.filter(\.on).count) of \(rows.count) use Kettu’s servers")
+                .fontWeight(.regular).foregroundStyle(Palette.faint)
+            }
+          }
+          Text(
+            "Let the agents you run in a terminal, and the apps on this computer, use Kettu’s MCP servers. Kettu backs up each file first."
+          )
+          .font(Typography.scaled(13, relativeTo: .footnote)).fontWeight(.regular).foregroundStyle(Palette.ink3)
+        }
       }
+      .id("mcp-terminal")
     }
-    .id("mcp-terminal")
   }
 }
 
@@ -55,60 +57,62 @@ struct McpTerminalRowView: View {
   private var name: String { McpWords.target(row.target, host: host) }
 
   var body: some View {
-    McpRow(tile: McpTiles.target(row.target), name: Text(verbatim: name)) {
-      state
-      McpPath(path: row.file)
-      if let shared = row.shared, !shared.isEmpty {
-        Text("\(shared.compactMap { McpTerminalApps.names[$0] }.formatted(.list(type: .and))) reads this file too")
-      }
-      if row.on, row.error == nil, let at = row.backedUpAt {
-        Text("Backed up \(McpTime.when(at))")
-      }
-    } actions: {
-      if row.changed > 0, row.on {
-        Button("Review") { sheet = .terminalDrift(row) }.buttonStyle(.secondary(.small))
-        McpTag(text: Text("\(row.changed) entries changed outside Kettu"))
-      }
-    } trailing: {
-      Toggle(
-        isOn: Binding(
-          get: { row.on },
-          set: { on in sheet = on ? .terminalOn(row.target) : .terminalOff(row) })
-      ) {
-        Text(
-          McpTerminalApps.app(of: row.target) == nil
-            ? "Use Kettu’s servers in \(name)’s terminal" : "Use Kettu’s servers in \(name)")
-      }
-      .kettuLabelsHidden()
-      .disabled(row.switchDisabled)
-      Menu {
-        Button {
-          UIPasteboard.general.string = row.file
-          model.show(String(localized: "Copied the path"))
-        } label: {
-          Label("Copy path", icon: .copy)
+    WithPerceptionTracking {
+      McpRow(tile: McpTiles.target(row.target), name: Text(verbatim: name)) {
+        state
+        McpPath(path: row.file)
+        if let shared = row.shared, !shared.isEmpty {
+          Text("\(shared.compactMap { McpTerminalApps.names[$0] }.formatted(.list(type: .and))) reads this file too")
         }
-        Button {
-          sheet = .terminalRestore(row)
-        } label: {
-          Label("Restore a backup…", icon: .history)
+        if row.on, row.error == nil, let at = row.backedUpAt {
+          Text("Backed up \(McpTime.when(at))")
         }
-        .disabled(row.backedUpAt == nil)
-        if row.on {
+      } actions: {
+        if row.changed > 0, row.on {
+          Button("Review") { sheet = .terminalDrift(row) }.buttonStyle(.secondary(.small))
+          McpTag(text: Text("\(row.changed) entries changed outside Kettu"))
+        }
+      } trailing: {
+        Toggle(
+          isOn: Binding(
+            get: { row.on },
+            set: { on in sheet = on ? .terminalOn(row.target) : .terminalOff(row) })
+        ) {
+          Text(
+            McpTerminalApps.app(of: row.target) == nil
+              ? "Use Kettu’s servers in \(name)’s terminal" : "Use Kettu’s servers in \(name)")
+        }
+        .kettuLabelsHidden()
+        .disabled(row.switchDisabled)
+        Menu {
           Button {
-            sheet = .terminalOff(row)
+            UIPasteboard.general.string = row.file
+            model.show(String(localized: "Copied the path"))
           } label: {
-            Label("Turn off", icon: .power)
+            Label("Copy path", icon: .copy)
           }
+          Button {
+            sheet = .terminalRestore(row)
+          } label: {
+            Label("Restore a backup…", icon: .history)
+          }
+          .disabled(row.backedUpAt == nil)
+          if row.on {
+            Button {
+              sheet = .terminalOff(row)
+            } label: {
+              Label("Turn off", icon: .power)
+            }
+          }
+        } label: {
+          Image(icon: .more).font(Typography.icon(18)).foregroundStyle(Palette.ink3)
+            .frame(width: 24, height: 30).contentShape(Rectangle())
         }
-      } label: {
-        Image(icon: .more).font(Typography.icon(18)).foregroundStyle(Palette.ink3)
-          .frame(width: 24, height: 30).contentShape(Rectangle())
+        .padding(.trailing, -4)
+        .accessibilityLabel(Text("More for \(name)"))
       }
-      .padding(.trailing, -4)
-      .accessibilityLabel(Text("More for \(name)"))
+      .mcpRowInsets()
     }
-    .mcpRowInsets()
   }
 
   @ViewBuilder private var state: some View {
@@ -320,26 +324,28 @@ struct McpTerminalOnSheet: View {
   private var app: String? { McpTerminalApps.app(of: target) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      TerminalHead(
-        target: target,
-        title: Text(
-          app == nil ? "Use Kettu’s MCP servers in \(name)’s terminal" : "Use Kettu’s MCP servers in \(name)"),
-        note: plan.map { Text("Kettu changes \($0.files.count) files:") })
-      ScrollView {
-        VStack(spacing: 0) {
-          if let error { SheetError(text: error) }
-          if plan == nil && error == nil { ProgressView().padding(.vertical, 40) }
-          if let plan { content(plan) }
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        TerminalHead(
+          target: target,
+          title: Text(
+            app == nil ? "Use Kettu’s MCP servers in \(name)’s terminal" : "Use Kettu’s MCP servers in \(name)"),
+          note: plan.map { Text("Kettu changes \($0.files.count) files:") })
+        ScrollView {
+          VStack(spacing: 0) {
+            if let error { SheetError(text: error) }
+            if plan == nil && error == nil { ProgressView().padding(.vertical, 40) }
+            if let plan { content(plan) }
+          }
+          .padding(.bottom, 24)
         }
-        .padding(.bottom, 24)
+        .scrollBounceBehavior(.basedOnSize)
+        McpSheetFoot(
+          note: Text(restartNote), cancel: Text("Cancel"), confirm: Text("Turn on"), busy: working,
+          disabled: plan == nil, onCancel: { dismiss() }, onConfirm: { Task { await turnOn() } })
       }
-      .scrollBounceBehavior(.basedOnSize)
-      McpSheetFoot(
-        note: Text(restartNote), cancel: Text("Cancel"), confirm: Text("Turn on"), busy: working,
-        disabled: plan == nil, onCancel: { dismiss() }, onConfirm: { Task { await turnOn() } })
+      .task { await read() }
     }
-    .task { await read() }
   }
 
   private var restartNote: String {
@@ -558,60 +564,62 @@ struct McpTerminalOffSheet: View {
   private var app: String? { McpTerminalApps.app(of: row.target) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      TerminalHead(
-        target: row.target,
-        title: Text(
-          app == nil ? "Stop using Kettu’s servers in \(name)’s terminal?" : "Stop using Kettu’s servers in \(name)?"),
-        note: Text("Kettu puts \(McpWords.short(row.file)) back as \(name) had it."))
-      ScrollView {
-        VStack(spacing: 0) {
-          if let error { SheetError(text: error) }
-          if plan == nil && error == nil { ProgressView().padding(.vertical, 40) }
-          if let plan {
-            if !plan.back.isEmpty {
-              SheetGroupTitle(title: Text("\(name)’s own entries come back"), count: plan.back.count)
-              McpSheetGroup {
-                ForEach(plan.back, id: \.name) { item in
-                  McpPlanLine(
-                    name: item.name, line: item.keys ? Text("With its key, as before") : Text(verbatim: item.command),
-                    tag: Text("Back"), tagTone: .ok)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        TerminalHead(
+          target: row.target,
+          title: Text(
+            app == nil ? "Stop using Kettu’s servers in \(name)’s terminal?" : "Stop using Kettu’s servers in \(name)?"),
+          note: Text("Kettu puts \(McpWords.short(row.file)) back as \(name) had it."))
+        ScrollView {
+          VStack(spacing: 0) {
+            if let error { SheetError(text: error) }
+            if plan == nil && error == nil { ProgressView().padding(.vertical, 40) }
+            if let plan {
+              if !plan.back.isEmpty {
+                SheetGroupTitle(title: Text("\(name)’s own entries come back"), count: plan.back.count)
+                McpSheetGroup {
+                  ForEach(plan.back, id: \.name) { item in
+                    McpPlanLine(
+                      name: item.name, line: item.keys ? Text("With its key, as before") : Text(verbatim: item.command),
+                      tag: Text("Back"), tagTone: .ok)
+                  }
                 }
               }
-            }
-            if !plan.removed.isEmpty {
-              SheetGroupTitle(title: Text("Entries Kettu added are removed"), count: plan.removed.count)
-              McpSheetGroup {
-                ForEach(plan.removed, id: \.self) { entry in
-                  McpPlanLine(
-                    name: entry,
-                    line: Text(app == nil ? "\(name) goes without it in a terminal" : "\(name) goes without it"),
-                    tag: Text("Removed"), tagTone: .bad)
+              if !plan.removed.isEmpty {
+                SheetGroupTitle(title: Text("Entries Kettu added are removed"), count: plan.removed.count)
+                McpSheetGroup {
+                  ForEach(plan.removed, id: \.self) { entry in
+                    McpPlanLine(
+                      name: entry,
+                      line: Text(app == nil ? "\(name) goes without it in a terminal" : "\(name) goes without it"),
+                      tag: Text("Removed"), tagTone: .bad)
+                  }
                 }
               }
+              Text(
+                plan.tools > 0
+                  ? "Kettu sessions keep every server as they are. The tools Kettu turned off in the file are turned on again."
+                  : "Kettu sessions keep every server as they are."
+              )
+              .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+              .padding(.horizontal, 32).padding(.top, 10)
+              .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text(
-              plan.tools > 0
-                ? "Kettu sessions keep every server as they are. The tools Kettu turned off in the file are turned on again."
-                : "Kettu sessions keep every server as they are."
-            )
-            .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
-            .padding(.horizontal, 32).padding(.top, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
           }
+          .padding(.bottom, 24)
         }
-        .padding(.bottom, 24)
+        .scrollBounceBehavior(.basedOnSize)
+        McpSheetFoot(
+          cancel: Text("Cancel"), confirm: Text("Turn off"), busy: working, disabled: plan == nil,
+          onCancel: { dismiss() }, onConfirm: { Task { await turnOff() } })
       }
-      .scrollBounceBehavior(.basedOnSize)
-      McpSheetFoot(
-        cancel: Text("Cancel"), confirm: Text("Turn off"), busy: working, disabled: plan == nil,
-        onCancel: { dismiss() }, onConfirm: { Task { await turnOff() } })
-    }
-    .task {
-      do {
-        plan = try await host.client.mcpTerminalOffPlan(row.target)
-      } catch {
-        self.error = error.localizedDescription
+      .task {
+        do {
+          plan = try await host.client.mcpTerminalOffPlan(row.target)
+        } catch {
+          self.error = error.localizedDescription
+        }
       }
     }
   }
@@ -651,51 +659,53 @@ struct McpTerminalDriftSheet: View {
   private var file: String { (row.file as NSString).lastPathComponent }
 
   var body: some View {
-    VStack(spacing: 0) {
-      TerminalHead(
-        target: row.target, title: Text("\(name)’s file changed"),
-        note: Text(
-          "In \(file), \(row.changed) entries Kettu wrote were changed outside Kettu. Kettu won’t change them back on its own."
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        TerminalHead(
+          target: row.target, title: Text("\(name)’s file changed"),
+          note: Text(
+            "In \(file), \(row.changed) entries Kettu wrote were changed outside Kettu. Kettu won’t change them back on its own."
+          )
         )
-      )
-      .onGeometryChange(for: CGFloat.self) {
-        GeometrySafety.nonNegativeFinite($0.size.height)
-      } action: { measured in
-        if GeometrySafety.valueChangedMeaningfully(from: fit.head, to: measured) { fit.head = measured }
-      }
-      ScrollView {
-        VStack(spacing: 10) {
-          if let error { SheetError(text: error) }
-          if drifts == nil && error == nil { ProgressView().padding(.vertical, 40) }
-          ForEach(drifts ?? []) { drift in entry(drift) }
-        }
-        .padding(.bottom, 24)
         .onGeometryChange(for: CGFloat.self) {
           GeometrySafety.nonNegativeFinite($0.size.height)
         } action: { measured in
-          if GeometrySafety.valueChangedMeaningfully(from: fit.content, to: measured) { fit.content = measured }
+          if GeometrySafety.valueChangedMeaningfully(from: fit.head, to: measured) { fit.head = measured }
+        }
+        ScrollView {
+          VStack(spacing: 10) {
+            if let error { SheetError(text: error) }
+            if drifts == nil && error == nil { ProgressView().padding(.vertical, 40) }
+            ForEach(drifts ?? []) { drift in entry(drift) }
+          }
+          .padding(.bottom, 24)
+          .onGeometryChange(for: CGFloat.self) {
+            GeometrySafety.nonNegativeFinite($0.size.height)
+          } action: { measured in
+            if GeometrySafety.valueChangedMeaningfully(from: fit.content, to: measured) { fit.content = measured }
+          }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        McpSheetFoot(
+          note: Text("Kettu backs up the file again before it writes."), cancel: Text("Decide later"),
+          confirm: Text("Apply"), busy: working, disabled: drifts == nil, onCancel: { dismiss() },
+          onConfirm: { Task { await apply() } }
+        )
+        .onGeometryChange(for: CGFloat.self) {
+          GeometrySafety.nonNegativeFinite($0.size.height)
+        } action: { measured in
+          if GeometrySafety.valueChangedMeaningfully(from: fit.foot, to: measured) { fit.foot = measured }
         }
       }
-      .scrollBounceBehavior(.basedOnSize)
-      McpSheetFoot(
-        note: Text("Kettu backs up the file again before it writes."), cancel: Text("Decide later"),
-        confirm: Text("Apply"), busy: working, disabled: drifts == nil, onCancel: { dismiss() },
-        onConfirm: { Task { await apply() } }
-      )
-      .onGeometryChange(for: CGFloat.self) {
-        GeometrySafety.nonNegativeFinite($0.size.height)
-      } action: { measured in
-        if GeometrySafety.valueChangedMeaningfully(from: fit.foot, to: measured) { fit.foot = measured }
-      }
-    }
-    .modifier(McpFitted(fit: fit))
-    .task {
-      do {
-        let read = try await host.client.mcpTerminalDrift(row.target)
-        drifts = read
-        choices = Dictionary(read.map { ($0.name, "file") }, uniquingKeysWith: { first, _ in first })
-      } catch {
-        self.error = error.localizedDescription
+      .modifier(McpFitted(fit: fit))
+      .task {
+        do {
+          let read = try await host.client.mcpTerminalDrift(row.target)
+          drifts = read
+          choices = Dictionary(read.map { ($0.name, "file") }, uniquingKeysWith: { first, _ in first })
+        } catch {
+          self.error = error.localizedDescription
+        }
       }
     }
   }
@@ -763,76 +773,78 @@ struct McpTerminalRestoreSheet: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    VStack(spacing: 0) {
-      TerminalHead(
-        target: row.target,
-        title: Text(
-          "Restore \(Text(verbatim: McpWords.short(row.file)).font(Typography.mono(16, relativeTo: .headline, weight: .semibold)))"
-        ),
-        note: Text("Kettu backed up the file before each change it made.")
-      )
-      .onGeometryChange(for: CGFloat.self) {
-        GeometrySafety.nonNegativeFinite($0.size.height)
-      } action: { measured in
-        if GeometrySafety.valueChangedMeaningfully(from: fit.head, to: measured) { fit.head = measured }
-      }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if let error { SheetError(text: error) }
-          if backups == nil && error == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40) }
-          if let backups {
-            McpSheetGroup {
-              ForEach(backups) { backup in
-                HStack(spacing: 12) {
-                  VStack(alignment: .leading, spacing: 2) {
-                    Text(title(backup)).font(Typography.scaled(15.5, .medium, relativeTo: .callout))
-                      .foregroundStyle(Palette.ink)
-                    Text(
-                      backup.first
-                        ? String(localized: "Its own servers, as you had them. Restoring this turns it off.")
-                        : String(localized: "\(backup.servers) servers through Kettu")
-                    )
-                    .font(Typography.scaled(12.5, relativeTo: .caption))
-                    .foregroundStyle(backup.first ? Palette.warning : Palette.ink3)
-                  }
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  Button {
-                    Task { await restore(backup) }
-                  } label: {
-                    if working == backup.id { ProgressView() } else { Text("Restore") }
-                  }
-                  .buttonStyle(.secondary(.small))
-                  .disabled(working != nil)
-                }
-                .padding(.horizontal, 14).padding(.vertical, 11)
-              }
-            }
-            Text("Changes made to the file since then are lost.")
-              .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.warning)
-              .padding(.horizontal, 32).padding(.top, 8)
-            HStack(spacing: 6) {
-              Image(icon: .lock).font(Typography.icon(13))
-              Text("Every backup is encrypted, its key kept in the keychain.")
-            }
-            .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
-            .padding(.horizontal, 32).padding(.top, 6)
-          }
-        }
-        .padding(.bottom, 24)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        TerminalHead(
+          target: row.target,
+          title: Text(
+            "Restore \(Text(verbatim: McpWords.short(row.file)).font(Typography.mono(16, relativeTo: .headline, weight: .semibold)))"
+          ),
+          note: Text("Kettu backed up the file before each change it made.")
+        )
         .onGeometryChange(for: CGFloat.self) {
           GeometrySafety.nonNegativeFinite($0.size.height)
         } action: { measured in
-          if GeometrySafety.valueChangedMeaningfully(from: fit.content, to: measured) { fit.content = measured }
+          if GeometrySafety.valueChangedMeaningfully(from: fit.head, to: measured) { fit.head = measured }
         }
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            if let error { SheetError(text: error) }
+            if backups == nil && error == nil { ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40) }
+            if let backups {
+              McpSheetGroup {
+                ForEach(backups) { backup in
+                  HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                      Text(title(backup)).font(Typography.scaled(15.5, .medium, relativeTo: .callout))
+                        .foregroundStyle(Palette.ink)
+                      Text(
+                        backup.first
+                          ? String(localized: "Its own servers, as you had them. Restoring this turns it off.")
+                          : String(localized: "\(backup.servers) servers through Kettu")
+                      )
+                      .font(Typography.scaled(12.5, relativeTo: .caption))
+                      .foregroundStyle(backup.first ? Palette.warning : Palette.ink3)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                      Task { await restore(backup) }
+                    } label: {
+                      if working == backup.id { ProgressView() } else { Text("Restore") }
+                    }
+                    .buttonStyle(.secondary(.small))
+                    .disabled(working != nil)
+                  }
+                  .padding(.horizontal, 14).padding(.vertical, 11)
+                }
+              }
+              Text("Changes made to the file since then are lost.")
+                .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.warning)
+                .padding(.horizontal, 32).padding(.top, 8)
+              HStack(spacing: 6) {
+                Image(icon: .lock).font(Typography.icon(13))
+                Text("Every backup is encrypted, its key kept in the keychain.")
+              }
+              .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+              .padding(.horizontal, 32).padding(.top, 6)
+            }
+          }
+          .padding(.bottom, 24)
+          .onGeometryChange(for: CGFloat.self) {
+            GeometrySafety.nonNegativeFinite($0.size.height)
+          } action: { measured in
+            if GeometrySafety.valueChangedMeaningfully(from: fit.content, to: measured) { fit.content = measured }
+          }
+        }
+        .scrollBounceBehavior(.basedOnSize)
       }
-      .scrollBounceBehavior(.basedOnSize)
-    }
-    .modifier(McpFitted(fit: fit))
-    .task {
-      do {
-        backups = try await host.client.mcpTerminalBackups(row.target)
-      } catch {
-        self.error = error.localizedDescription
+      .modifier(McpFitted(fit: fit))
+      .task {
+        do {
+          backups = try await host.client.mcpTerminalBackups(row.target)
+        } catch {
+          self.error = error.localizedDescription
+        }
       }
     }
   }

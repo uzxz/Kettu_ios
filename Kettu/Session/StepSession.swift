@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 extension EnvironmentValues {
@@ -10,7 +9,7 @@ extension EnvironmentValues {
 /// A workflow step's session: which task and step it works for and the task's view, read however
 /// the session was opened. The host leaves step sessions out of its lists, so one opened from a
 /// notification or a link is found through the tasks.
-@Observable
+@Perceptible
 final class StepSessionModel {
   let session: SessionModel
   private(set) var ref: SessionTaskRef?
@@ -169,7 +168,9 @@ struct StepSentBackNote: View {
   let step: StepSessionModel
 
   var body: some View {
-    if let view = step.view, let sent = step.sentBack { note(view, sent) }
+    WithPerceptionTracking {
+      if let view = step.view, let sent = step.sentBack { note(view, sent) }
+    }
   }
 
   /// A string that agrees with its number, as a `Text` would make it.

@@ -28,52 +28,54 @@ struct TaskSteps: View {
   let pinEvery: () -> Void
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Group {
-        if let base {
-          Text(
-            "Each step runs in its own session, on a new branch cut from \(Text(verbatim: base).foregroundStyle(Palette.ink))."
-          )
-        } else {
-          Text("Each step runs in its own session.")
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        Group {
+          if let base {
+            Text(
+              "Each step runs in its own session, on a new branch cut from \(Text(verbatim: base).foregroundStyle(Palette.ink))."
+            )
+          } else {
+            Text("Each step runs in its own session.")
+          }
         }
-      }
-      .foregroundStyle(.secondary)
-      .padding(.horizontal, 24)
-      .padding(.top, 6)
-      VStack(alignment: .leading, spacing: 10) {
-        Text("Who does each step").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
-        Text("Auto is picked by the agent that hands off to the step.")
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 24)
+        .padding(.top, 6)
+        VStack(alignment: .leading, spacing: 10) {
+          Text("Who does each step").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+          Text("Auto is picked by the agent that hands off to the step.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .padding(.top, -6)
+          HStack(spacing: 10) {
+            Text("Pace").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+            PaceControl(pace: $pace)
+          }
+          .padding(.top, 2)
+          StepRows(
+            workflow: workflow, workflowPins: entry.pins, taskPins: taskPins, host: host, first: first
+          ) { step, index in
+            choose(StepChoice(step: step, index: index))
+          }
+          .hairlineCard()
+          .padding(.top, 2)
+          HStack(alignment: .firstTextBaseline) {
+            Text("Picks here count for this task only.").foregroundStyle(.secondary)
+            Spacer(minLength: 6)
+            Button("Pin for every task", action: pinEvery)
+              .foregroundStyle(Palette.control)
+              .buttonStyle(.plain)
+          }
           .font(.footnote)
-          .foregroundStyle(.secondary)
-          .padding(.top, -6)
-        HStack(spacing: 10) {
-          Text("Pace").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
-          PaceControl(pace: $pace)
+          .padding(.horizontal, 4)
+          ForEach(notes, id: \.self) { note in
+            Text(verbatim: note).font(.footnote).foregroundStyle(Palette.att).padding(.horizontal, 4)
+          }
         }
-        .padding(.top, 2)
-        StepRows(
-          workflow: workflow, workflowPins: entry.pins, taskPins: taskPins, host: host, first: first
-        ) { step, index in
-          choose(StepChoice(step: step, index: index))
-        }
-        .hairlineCard()
-        .padding(.top, 2)
-        HStack(alignment: .firstTextBaseline) {
-          Text("Picks here count for this task only.").foregroundStyle(.secondary)
-          Spacer(minLength: 6)
-          Button("Pin for every task", action: pinEvery)
-            .foregroundStyle(Palette.control)
-            .buttonStyle(.plain)
-        }
-        .font(.footnote)
-        .padding(.horizontal, 4)
-        ForEach(notes, id: \.self) { note in
-          Text(verbatim: note).font(.footnote).foregroundStyle(Palette.att).padding(.horizontal, 4)
-        }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
       }
-      .padding(.horizontal, 16)
-      .padding(.top, 16)
     }
   }
 }

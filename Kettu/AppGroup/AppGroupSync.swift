@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import WidgetKit
 import os
 
@@ -205,7 +204,7 @@ extension AppModel {
           Task { @MainActor in continuation.resume() }
           return
         }
-        withObservationTracking(read) {
+        withPerceptionTracking(read) {
           trigger()
         }
       }

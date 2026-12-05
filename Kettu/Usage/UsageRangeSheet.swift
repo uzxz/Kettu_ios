@@ -27,79 +27,81 @@ struct UsageRangeSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(title: Text("Time range"))
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          presets
-          HStack {
-            Text("Custom")
-            Spacer()
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(title: Text("Time range"))
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            presets
+            HStack {
+              Text("Custom")
+              Spacer()
+              if let bounds {
+                Text("\(calendar.days(from: bounds.from, to: bounds.to) + 1) days").fontWeight(.regular)
+              }
+            }
+            .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 6)
+            .padding(.top, 18)
+            .padding(.bottom, 6)
+            HStack(spacing: 8) {
+              field("Start", start, end: .start)
+              field("End", end ?? start, end: .end)
+            }
+            MonthCalendar(
+              month: $month, first: firstMonth, today: today, used: used, start: start, end: end, calendar: calendar,
+              pick: pick
+            )
+            .padding(.top, 12)
+            Text("Days with a dot have usage. The first tap picks the start, the second the end.")
+              .font(Typography.scaled(12.5, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+              .lineSpacing(2)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.horizontal, 6)
+              .padding(.top, 8)
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 12)
+        }
+        SheetFooter {
+          Button(action: apply) {
             if let bounds {
-              Text("\(calendar.days(from: bounds.from, to: bounds.to) + 1) days").fontWeight(.regular)
+              Text(
+                "Show \(UsageFormat.range(DayRange(from: bounds.from, to: calendar.add(days: 1, to: bounds.to)), calendar: calendar))"
+              )
+            } else {
+              Text("Pick a start")
             }
           }
-          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 6)
-          .padding(.top, 18)
-          .padding(.bottom, 6)
-          HStack(spacing: 8) {
-            field("Start", start, end: .start)
-            field("End", end ?? start, end: .end)
-          }
-          MonthCalendar(
-            month: $month, first: firstMonth, today: today, used: used, start: start, end: end, calendar: calendar,
-            pick: pick
-          )
-          .padding(.top, 12)
-          Text("Days with a dot have usage. The first tap picks the start, the second the end.")
-            .font(Typography.scaled(12.5, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
-            .lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 6)
-            .padding(.top, 8)
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(start == nil)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
       }
-      SheetFooter {
-        Button(action: apply) {
-          if let bounds {
-            Text(
-              "Show \(UsageFormat.range(DayRange(from: bounds.from, to: calendar.add(days: 1, to: bounds.to)), calendar: calendar))"
-            )
-          } else {
-            Text("Pick a start")
-          }
+      .presentationDetents([.large])
+      .kettuSheet()
+      .onAppear {
+        if case .custom(let from, let to) = model.range {
+          start = from
+          end = to == from ? nil : to
+        } else if let range = model.page?.range {
+          start = max(range.from, firstMonth)
+          let last = calendar.add(days: -1, to: range.to)
+          end = last == start ? nil : last
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(start == nil)
+        setting = .start
+        month = calendar.monthStart(of: end ?? start ?? today)
       }
+      #if DEBUG
+        .task {
+          // The gallery's frame: a start and an end picked.
+          guard UsageGallery.isOn, UsageGallery.stage == "range" else { return }
+          pick(calendar.add(days: -18, to: today))
+          pick(calendar.add(days: -9, to: today))
+        }
+      #endif
     }
-    .presentationDetents([.large])
-    .kettuSheet()
-    .onAppear {
-      if case .custom(let from, let to) = model.range {
-        start = from
-        end = to == from ? nil : to
-      } else if let range = model.page?.range {
-        start = max(range.from, firstMonth)
-        let last = calendar.add(days: -1, to: range.to)
-        end = last == start ? nil : last
-      }
-      setting = .start
-      month = calendar.monthStart(of: end ?? start ?? today)
-    }
-    #if DEBUG
-      .task {
-        // The gallery's frame: a start and an end picked.
-        guard UsageGallery.isOn, UsageGallery.stage == "range" else { return }
-        pick(calendar.add(days: -18, to: today))
-        pick(calendar.add(days: -9, to: today))
-      }
-    #endif
   }
 
   /// The other ranges as chips, each shown as soon as it is tapped.

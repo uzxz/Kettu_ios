@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// An artifact on one of the hosts, as the page and the viewer name it.
@@ -10,7 +9,7 @@ struct ArtifactRef: Hashable {
 
 /// The Artifacts page's lists: every connected host's artifacts and those in Recently deleted,
 /// read again whenever a host says its list changed, and what each host published.
-@Observable
+@Perceptible
 final class ArtifactsModel {
   private(set) var live: [String: [ArtifactSummary]] = [:]
   private(set) var deleted: [String: [ArtifactSummary]] = [:]

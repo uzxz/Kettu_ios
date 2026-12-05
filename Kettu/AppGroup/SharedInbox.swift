@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 import os
 

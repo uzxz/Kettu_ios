@@ -41,7 +41,9 @@ struct HostManagePage: View {
   let page: HostPage
 
   var body: some View {
-    content.task { host.admin.start() }
+    WithPerceptionTracking {
+      content.task { host.admin.start() }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -131,21 +133,23 @@ struct LoadingRow: View {
   let host: HostModel
 
   var body: some View {
-    HStack(spacing: 10) {
-      if let error = host.admin.readError, host.state.isConnected {
-        Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
-        Text(error)
-      } else if host.state.isConnected {
-        DotMatrix(phase: .think, size: 14, tint: Palette.ink3)
-        Text("Reading from \(host.displayName)…")
-      } else {
-        Image(icon: .unavailable).foregroundStyle(.tertiary)
-        Text("Opens once \(host.displayName) is online.")
+    WithPerceptionTracking {
+      HStack(spacing: 10) {
+        if let error = host.admin.readError, host.state.isConnected {
+          Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+          Text(error)
+        } else if host.state.isConnected {
+          DotMatrix(phase: .think, size: 14, tint: Palette.ink3)
+          Text("Reading from \(host.displayName)…")
+        } else {
+          Image(icon: .unavailable).foregroundStyle(.tertiary)
+          Text("Opens once \(host.displayName) is online.")
+        }
       }
+      .font(.subheadline)
+      .foregroundStyle(.secondary)
+      .frame(maxWidth: .infinity, alignment: .leading)
     }
-    .font(.subheadline)
-    .foregroundStyle(.secondary)
-    .frame(maxWidth: .infinity, alignment: .leading)
   }
 }
 
@@ -202,45 +206,47 @@ extension HostModel {
 /// Persistent tappable banner shown when one or more pairing approval sheets were collapsed with
 /// "Later" and remain pending until answered or expired.
 struct PendingPairingBanner: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let cards = app.pairingRequests.dismissedCards
-    if let first = cards.first {
-      let target = targetNames(for: first)
-      Button {
-        app.pairingRequests.reopen(first)
-      } label: {
-        HStack(spacing: 10) {
-          Circle()
-            .fill(Palette.attDot)
-            .frame(width: 8, height: 8)
-            .accessibilityHidden(true)
-          Text(bannerText(count: cards.count, card: first, target: target))
-            .font(Typography.scaled(13.5, relativeTo: .footnote))
+    WithPerceptionTracking {
+      let cards = app.pairingRequests.dismissedCards
+      if let first = cards.first {
+        let target = targetNames(for: first)
+        Button {
+          app.pairingRequests.reopen(first)
+        } label: {
+          HStack(spacing: 10) {
+            Circle()
+              .fill(Palette.attDot)
+              .frame(width: 8, height: 8)
+              .accessibilityHidden(true)
+            Text(bannerText(count: cards.count, card: first, target: target))
+              .font(Typography.scaled(13.5, relativeTo: .footnote))
+              .foregroundStyle(Palette.att)
+              .multilineTextAlignment(.leading)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 3) {
+              Text("Review")
+                .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+              Image(icon: .chevronRight)
+                .font(Typography.icon(12, .semibold))
+            }
             .foregroundStyle(Palette.att)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          HStack(spacing: 3) {
-            Text("Review")
-              .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
-            Image(icon: .chevronRight)
-              .font(Typography.icon(12, .semibold))
+            .fixedSize()
           }
-          .foregroundStyle(Palette.att)
-          .fixedSize()
+          .padding(.horizontal, 13)
+          .padding(.vertical, 11)
+          .background(Palette.attTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+          .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+              .strokeBorder(Palette.attRing, lineWidth: 0.75)
+          )
+          .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
-        .padding(.horizontal, 13)
-        .padding(.vertical, 11)
-        .background(Palette.attTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(
-          RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Palette.attRing, lineWidth: 0.75)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
       }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(.isButton)
     }
   }
 

@@ -19,43 +19,45 @@ struct ArtifactCard: View {
   private var agentId: String? { host.summaries[artifact.sessionId]?.agentId }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      Text(artifact.title)
-        .font(Typography.scaled(14.5, .medium, relativeTo: .subheadline))
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
-      HStack(spacing: 5) {
-        if let agentId { AgentMark(agentId, size: 13) }
-        Text(verbatim: "\(artifact.kind.shortName) · v\(artifact.version)")
-        Text(verbatim: "·").foregroundStyle(Palette.faint)
-        Text(verbatim: ArtifactTime.card(time ?? artifact.updatedAt))
-        if let hostName {
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+      VStack(alignment: .leading, spacing: 0) {
+        Text(artifact.title)
+          .font(Typography.scaled(14.5, .medium, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        HStack(spacing: 5) {
+          if let agentId { AgentMark(agentId, size: 13) }
+          Text(verbatim: "\(artifact.kind.shortName) · v\(artifact.version)")
           Text(verbatim: "·").foregroundStyle(Palette.faint)
-          Text(verbatim: hostName)
+          Text(verbatim: ArtifactTime.card(time ?? artifact.updatedAt))
+          if let hostName {
+            Text(verbatim: "·").foregroundStyle(Palette.faint)
+            Text(verbatim: hostName)
+          }
+          Spacer(minLength: 0)
+          switch access {
+          case .code: Image(icon: .lock).font(Typography.icon(13))
+          case .public: Image(icon: .globe).font(Typography.icon(13))
+          case .private, nil: EmptyView()
+          }
         }
-        Spacer(minLength: 0)
-        switch access {
-        case .code: Image(icon: .lock).font(Typography.icon(13))
-        case .public: Image(icon: .globe).font(Typography.icon(13))
-        case .private, nil: EmptyView()
-        }
+        .font(Typography.scaled(12, relativeTo: .caption))
+        .foregroundStyle(Palette.ink3)
+        .lineLimit(1)
+        // Chinese kind names and dates run a little wider than a half-width card holds.
+        .minimumScaleFactor(0.85)
+        .padding(.top, 2)
+        ArtifactCardPanel(host: host, artifact: artifact, tag: tag).padding(.top, 9)
       }
-      .font(Typography.scaled(12, relativeTo: .caption))
-      .foregroundStyle(Palette.ink3)
-      .lineLimit(1)
-      // Chinese kind names and dates run a little wider than a half-width card holds.
-      .minimumScaleFactor(0.85)
-      .padding(.top, 2)
-      ArtifactCardPanel(host: host, artifact: artifact, tag: tag).padding(.top, 9)
+      .padding(11)
+      .raised(.card, in: shape)
+      .contentShape(shape)
+      .accessibilityElement(children: .ignore)
+      .accessibilityLabel(Text(artifact.title))
+      .accessibilityValue(accessibilityStatus)
+      .accessibilityAddTraits(.isButton)
     }
-    .padding(11)
-    .raised(.card, in: shape)
-    .contentShape(shape)
-    .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(artifact.title))
-    .accessibilityValue(accessibilityStatus)
-    .accessibilityAddTraits(.isButton)
   }
 
   private var accessibilityStatus: String {
@@ -90,46 +92,48 @@ struct ArtifactCardPanel: View {
   private static let height: CGFloat = 112
 
   var body: some View {
-    let kind = artifact.kind
-    GeometryReader { geometry in
-      let width = geometry.size.width
-      ZStack(alignment: .top) {
-        // 用 RadialGradient 替代每张卡片的高开销 Ellipse().blur(radius: 22)，保留柔和底晕且消除 GPU 离屏模糊。
-        RadialGradient(
-          stops: [
-            .init(color: kind.glows.0.opacity(0.45), location: 0),
-            .init(color: kind.glows.0.opacity(0.18), location: 0.55),
-            .init(color: kind.glows.0.opacity(0), location: 1),
-          ],
-          center: UnitPoint(x: 0.5, y: 1.0),
-          startRadius: 2,
-          endRadius: max(56, width * 0.56)
-        )
-        switch kind {
-        case .canvas:
-          ArtifactThumbnail(host: host, artifact: artifact, ground: .clear, placeholder: .board)
-            .frame(width: width - 8, height: (width - 8) * 10 / 16)
-            .padding(.top, 10)
-        case .slides:
-          sheet(width: min(148, width - 10), height: 92).padding(.top, 24)
-        case .web, .document:
-          sheet(width: 104, height: 120).padding(.top, 16)
+    WithPerceptionTracking {
+      let kind = artifact.kind
+      GeometryReader { geometry in
+        let width = geometry.size.width
+        ZStack(alignment: .top) {
+          // 用 RadialGradient 替代每张卡片的高开销 Ellipse().blur(radius: 22)，保留柔和底晕且消除 GPU 离屏模糊。
+          RadialGradient(
+            stops: [
+              .init(color: kind.glows.0.opacity(0.45), location: 0),
+              .init(color: kind.glows.0.opacity(0.18), location: 0.55),
+              .init(color: kind.glows.0.opacity(0), location: 1),
+            ],
+            center: UnitPoint(x: 0.5, y: 1.0),
+            startRadius: 2,
+            endRadius: max(56, width * 0.56)
+          )
+          switch kind {
+          case .canvas:
+            ArtifactThumbnail(host: host, artifact: artifact, ground: .clear, placeholder: .board)
+              .frame(width: width - 8, height: (width - 8) * 10 / 16)
+              .padding(.top, 10)
+          case .slides:
+            sheet(width: min(148, width - 10), height: 92).padding(.top, 24)
+          case .web, .document:
+            sheet(width: 104, height: 120).padding(.top, 16)
+          }
         }
+        .frame(width: width, height: Self.height)
       }
-      .frame(width: width, height: Self.height)
-    }
-    .frame(height: Self.height)
-    .background(Palette.subtle)
-    .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-    .overlay(alignment: .topLeading) {
-      if !artifact.editing.isEmpty, artifact.deletedAt == nil {
-        ArtifactWritingTag().padding(7)
-      } else if let tag {
-        Text(tag).font(Typography.scaled(11.5, .medium, relativeTo: .caption2)).foregroundStyle(Palette.primaryInk)
-          .padding(.horizontal, 7)
-          .frame(height: 20)
-          .raised(.card, in: Capsule())
-          .padding(7)
+      .frame(height: Self.height)
+      .background(Palette.subtle)
+      .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+      .overlay(alignment: .topLeading) {
+        if !artifact.editing.isEmpty, artifact.deletedAt == nil {
+          ArtifactWritingTag().padding(7)
+        } else if let tag {
+          Text(tag).font(Typography.scaled(11.5, .medium, relativeTo: .caption2)).foregroundStyle(Palette.primaryInk)
+            .padding(.horizontal, 7)
+            .frame(height: 20)
+            .raised(.card, in: Capsule())
+            .padding(7)
+        }
       }
     }
   }
@@ -168,11 +172,13 @@ struct ArtifactPanel: View {
   var aspect: CGFloat? = 16.0 / 10
 
   var body: some View {
-    ArtifactPanelShell(
-      kind: artifact.kind, glow: artifact.deletedAt == nil,
-      writing: !artifact.editing.isEmpty && artifact.deletedAt == nil, inset: inset, aspect: aspect
-    ) {
-      ArtifactThumbnail(host: host, artifact: artifact)
+    WithPerceptionTracking {
+      ArtifactPanelShell(
+        kind: artifact.kind, glow: artifact.deletedAt == nil,
+        writing: !artifact.editing.isEmpty && artifact.deletedAt == nil, inset: inset, aspect: aspect
+      ) {
+        ArtifactThumbnail(host: host, artifact: artifact)
+      }
     }
   }
 }
@@ -469,46 +475,48 @@ struct ArtifactThumbnail: View {
   private var key: String { ArtifactThumbnails.key(hostId: host.id, artifact, dark: dark) }
 
   var body: some View {
-    ZStack {
-      if artifact.isCanvas { ground } else { Palette.artifactPage }
-      switch thumbnails.made[key] {
-      case .ready(let image):
-        // A page shows its top, as it opens; a canvas is laid out to fit and stays centered.
-        // A page's white comes with its picture, so the dark page does not flash white first.
-        (artifact.isCanvas ? Color.clear : Color.white)
-          .overlay(alignment: artifact.isCanvas ? .center : .top) {
-            Image(uiImage: image)
-              .resizable()
-              .scaledToFill()
-              .overlay { pageEdges }
+    WithPerceptionTracking {
+      ZStack {
+        if artifact.isCanvas { ground } else { Palette.artifactPage }
+        switch thumbnails.made[key] {
+        case .ready(let image):
+          // A page shows its top, as it opens; a canvas is laid out to fit and stays centered.
+          // A page's white comes with its picture, so the dark page does not flash white first.
+          (artifact.isCanvas ? Color.clear : Color.white)
+            .overlay(alignment: artifact.isCanvas ? .center : .top) {
+              Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .overlay { pageEdges }
+            }
+            .transition(.blurRise(reduceMotion: reduceMotion))
+        case .typed(let preview):
+          TypedThumbnail(preview: preview).transition(.blurRise(reduceMotion: reduceMotion))
+        case .failed:
+          VStack(spacing: 6) {
+            Image(icon: .image).font(Typography.icon(15)).accessibilityHidden(true)
+            Text("No preview").font(.caption)
           }
-          .transition(.blurRise(reduceMotion: reduceMotion))
-      case .typed(let preview):
-        TypedThumbnail(preview: preview).transition(.blurRise(reduceMotion: reduceMotion))
-      case .failed:
-        VStack(spacing: 6) {
-          Image(icon: .image).font(Typography.icon(15)).accessibilityHidden(true)
-          Text("No preview").font(.caption)
-        }
-        .foregroundStyle(Palette.ink3)
-      case nil:
-        Group {
-          switch placeholder {
-          case .sketch: ArtifactLoading(kind: artifact.kind)
-          case .sheet: ArtifactSheetLoading(kind: artifact.kind)
-          case .board: ArtifactSheetLoading(kind: artifact.kind, board: true)
+          .foregroundStyle(Palette.ink3)
+        case nil:
+          Group {
+            switch placeholder {
+            case .sketch: ArtifactLoading(kind: artifact.kind)
+            case .sheet: ArtifactSheetLoading(kind: artifact.kind)
+            case .board: ArtifactSheetLoading(kind: artifact.kind, board: true)
+            }
           }
+          .transition(.opacity.animation(.easeOut(duration: 0.12)))
         }
-        .transition(.opacity.animation(.easeOut(duration: 0.12)))
       }
+      .saturation(artifact.deletedAt == nil ? 1 : 0.15)
+      .opacity(artifact.deletedAt == nil ? 1 : 0.75)
+      .clipped()
+      .accessibilityHidden(true)
+      .onAppear { claim(key) }
+      .onDisappear { release() }
+      .kettuOnChange(of: key) { claim(key) }
     }
-    .saturation(artifact.deletedAt == nil ? 1 : 0.15)
-    .opacity(artifact.deletedAt == nil ? 1 : 0.75)
-    .clipped()
-    .accessibilityHidden(true)
-    .onAppear { claim(key) }
-    .onDisappear { release() }
-    .kettuOnChange(of: key) { claim(key) }
   }
 
   private func claim(_ next: String) {

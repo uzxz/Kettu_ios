@@ -115,9 +115,11 @@ private struct LockedPage: View {
   let lock: AppLock
 
   var body: some View {
-    AppLockedView(lock: lock)
-      .environment(\.locale, ShownLanguage.locale)
-      .tint(Palette.control)
-      .foregroundStyle(Palette.ink, Palette.ink2, Palette.ink3)
+    WithPerceptionTracking {
+      AppLockedView(lock: lock)
+        .environment(\.locale, ShownLanguage.locale)
+        .tint(Palette.control)
+        .foregroundStyle(Palette.ink, Palette.ink2, Palette.ink3)
+    }
   }
 }

@@ -30,111 +30,115 @@ struct RoutinePage: View {
   }
 
   var body: some View {
-    let waiting = waiting
-    Form {
-      if let routine {
-        Section {
-          let needs = RoutineNeeds.items(waiting, asks: asks) { openSession = $0 }
-          if !needs.isEmpty {
-            // The card keeps Home's 8 points above it; here it sits where the head would.
-            NeedsYouCard(items: needs, openId: $openNeed, asks: asks, views: views)
-              .padding(.top, -8)
-              .padding(.bottom, 12)
-              .listRowInsets(EdgeInsets())
-              .listRowBackground(Color.clear)
-              .listRowSeparator(.hidden)
-              .formBareFlag()
-          }
-          head(routine)
-            .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-        }
-        Section {
-          TextField(
-            "What should the agent do each time?", text: $prompt, axis: .vertical
-          )
-          .font(Typography.scaled(15.5, relativeTo: .callout))
-          .lineSpacing(4)
-          .lineLimit(1...14)
-          .focused($promptFocused)
-          .disabled(readOnly)
-          .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-        } header: {
-          Text("Prompt")
-        } footer: {
-          FormFootnoteMark { Text("Sent as written each time the routine runs.") }
-        }
-        Section {
-          RoutineWhereRows(
-            hosts: [host], host: host, projectPath: routine.projectPath, agentId: routine.agentId,
-            options: routine.options,
-            setProject: { save(.projectPath($0)) },
-            setAgent: { save(.agent($0, options: RoutineDefaults.options(host, agentId: $0))) },
-            setOption: { id, value in
-              var next = routine.options.filter { $0.id != id }
-              next.append(RoutineOption(id: id, value: .string(value)))
-              save(.options(next))
+    WithPerceptionTracking {
+      let waiting = waiting
+      Form {
+        if let routine {
+          Section {
+            let needs = RoutineNeeds.items(waiting, asks: asks) { openSession = $0 }
+            if !needs.isEmpty {
+              // The card keeps Home's 8 points above it; here it sits where the head would.
+              NeedsYouCard(items: needs, openId: $openNeed, asks: asks, views: views)
+                .padding(.top, -8)
+                .padding(.bottom, 12)
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+                .formBareFlag()
             }
-          )
-          .disabled(readOnly)
-        } header: {
-          Text("Where")
-        } footer: {
-          FormFootnoteMark {
-            Text("A routine lives on its computer, so the computer can’t be changed.")
+            head(routine)
+              .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
           }
-        }
-        schedule(routine)
-        Section {
-          RoutineScopeRows(
-            scope: routine.scope, projectName: routine.projectPath.map(host.projectName),
-            timeLimitMinutes: routine.timeLimitMinutes,
-            set: { save(.scope($0)) }, setTimeLimit: { save(.timeLimitMinutes($0)) }
-          )
-          .disabled(readOnly)
-        } header: {
-          Text("Permissions")
-        } footer: {
-          FormFootnoteMark {
-            Text(
-              "What its runs may do without asking. A run stops at the time limit, not counting the time it waits for you."
+          Section {
+            TextField(
+              "What should the agent do each time?", text: $prompt, axis: .vertical
             )
+            .font(Typography.scaled(15.5, relativeTo: .callout))
+            .lineSpacing(4)
+            .lineLimit(1...14)
+            .focused($promptFocused)
+            .disabled(readOnly)
+            .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+          } header: {
+            Text("Prompt")
+          } footer: {
+            FormFootnoteMark { Text("Sent as written each time the routine runs.") }
           }
+          Section {
+            RoutineWhereRows(
+              hosts: [host], host: host, projectPath: routine.projectPath, agentId: routine.agentId,
+              options: routine.options,
+              setProject: { save(.projectPath($0)) },
+              setAgent: { save(.agent($0, options: RoutineDefaults.options(host, agentId: $0))) },
+              setOption: { id, value in
+                var next = routine.options.filter { $0.id != id }
+                next.append(RoutineOption(id: id, value: .string(value)))
+                save(.options(next))
+              }
+            )
+            .disabled(readOnly)
+          } header: {
+            Text("Where")
+          } footer: {
+            FormFootnoteMark {
+              Text("A routine lives on its computer, so the computer can’t be changed.")
+            }
+          }
+          schedule(routine)
+          Section {
+            RoutineScopeRows(
+              scope: routine.scope, projectName: routine.projectPath.map(host.projectName),
+              timeLimitMinutes: routine.timeLimitMinutes,
+              set: { save(.scope($0)) }, setTimeLimit: { save(.timeLimitMinutes($0)) }
+            )
+            .disabled(readOnly)
+          } header: {
+            Text("Permissions")
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "What its runs may do without asking. A run stops at the time limit, not counting the time it waits for you."
+              )
+            }
+          }
+          runsSection(routine)
+        } else {
+          FormLoadingRow()
         }
-        runsSection(routine)
-      } else {
-        FormLoadingRow()
       }
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .formPage(Text("Routine"))
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .toolbar { toolbar }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      RoutineRunScreen(ref: ref, host: host)
-    }
-    .navigationDestination(isPresented: $editingSchedule) {
-      if let routine { SchedulePage(store: store, host: host, routine: routine) }
-    }
-    .task(id: routineId) { await open() }
-    .task(id: asks.key(RoutineNeeds.sources(waiting))) {
-      await asks.refresh(RoutineNeeds.sources(waiting))
-    }
-    .kettuOnChange(of: routine?.unseen) { markSeen() }
-    .kettuOnChange(of: routine?.prompt) { if !promptFocused, let saved = routine?.prompt { prompt = saved } }
-    .kettuOnChange(of: promptFocused) { if !promptFocused { savePrompt() } }
-    .deleteRoutineAlert($deleting, store: store) { close() }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { store.actionError != nil }, set: { _ in store.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(store.actionError ?? "")
-    }
-    .textAlert(
-      "Rename the routine", isPresented: $renaming, text: routine?.name ?? "", placeholder: "Name", confirm: "Rename"
-    ) {
-      save(.name($0))
+      .scrollDismissesKeyboard(.interactively)
+      .formPage(Text("Routine"))
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .toolbar { toolbar }
+      .kettuNavigationDestination(item: $openSession) { ref in
+        RoutineRunScreen(ref: ref, host: host)
+      }
+      .navigationDestination(isPresented: $editingSchedule) {
+        WithPerceptionTracking {
+          if let routine { SchedulePage(store: store, host: host, routine: routine) }
+        }
+      }
+      .task(id: routineId) { await open() }
+      .task(id: asks.key(RoutineNeeds.sources(waiting))) {
+        await asks.refresh(RoutineNeeds.sources(waiting))
+      }
+      .kettuOnChange(of: routine?.unseen) { markSeen() }
+      .kettuOnChange(of: routine?.prompt) { if !promptFocused, let saved = routine?.prompt { prompt = saved } }
+      .kettuOnChange(of: promptFocused) { if !promptFocused { savePrompt() } }
+      .deleteRoutineAlert($deleting, store: store) { close() }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { store.actionError != nil }, set: { _ in store.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(store.actionError ?? "")
+      }
+      .textAlert(
+        "Rename the routine", isPresented: $renaming, text: routine?.name ?? "", placeholder: "Name", confirm: "Rename"
+      ) {
+        save(.name($0))
+      }
     }
   }
 
@@ -414,31 +418,33 @@ struct SchedulePage: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        ScheduleEditor(schedule: $schedule)
-          .disabled(!host.state.isConnected)
-          .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
-      } footer: {
-        FormFootnoteMark {
-          ScheduleNote(
-            schedule: schedule, hostName: host.displayName,
-            more: routine.enabled ? nil : String(localized: "It is off, so nothing runs."))
-          if let saved = store.routine(host.id, routine.id)?.schedule, saved != schedule,
-            schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) != nil
-          {
-            Text("Not saved. The routine still runs on its last valid schedule: \(RoutineFormat.words(saved))")
+    WithPerceptionTracking {
+      Form {
+        Section {
+          ScheduleEditor(schedule: $schedule)
+            .disabled(!host.state.isConnected)
+            .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
+        } footer: {
+          FormFootnoteMark {
+            ScheduleNote(
+              schedule: schedule, hostName: host.displayName,
+              more: routine.enabled ? nil : String(localized: "It is off, so nothing runs."))
+            if let saved = store.routine(host.id, routine.id)?.schedule, saved != schedule,
+              schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) != nil
+            {
+              Text("Not saved. The routine still runs on its last valid schedule: \(RoutineFormat.words(saved))")
+            }
           }
         }
       }
-    }
-    .formPage(Text("Schedule"))
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .kettuOnChange(of: schedule) {
-      guard schedule != routine.schedule, schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) == nil else {
-        return
+      .formPage(Text("Schedule"))
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .kettuOnChange(of: schedule) {
+        guard schedule != routine.schedule, schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) == nil else {
+          return
+        }
+        store.update(host, routine.id, [.schedule(schedule)])
       }
-      store.update(host, routine.id, [.schedule(schedule)])
     }
   }
 }

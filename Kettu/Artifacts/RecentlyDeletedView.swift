@@ -9,7 +9,7 @@ struct RecentlyDeletedView: View {
   let hosts: [HostModel]
   let scope: ArtifactsView.Scope?
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var opened: ArtifactRef?
 
   private func list(_ host: HostModel) -> [ArtifactSummary] {
@@ -20,44 +20,48 @@ struct RecentlyDeletedView: View {
   }
 
   var body: some View {
-    let count = hosts.reduce(0) { $0 + list($1).count }
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        if count == 0 {
-          KettuContentUnavailableView {
-            Text("Nothing in Recently deleted")
-          }
-          .padding(.top, 60)
-        }
-        ForEach(hosts) { host in
-          let items = list(host)
-          if !items.isEmpty {
-            if hosts.count > 1 {
-              SectionTitle(text: Text(verbatim: host.displayName), count: items.count) { EmptyView() }
+    WithPerceptionTracking {
+      let count = hosts.reduce(0) { $0 + list($1).count }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if count == 0 {
+            KettuContentUnavailableView {
+              Text("Nothing in Recently deleted")
             }
-            ForEach(items) { row(host, $0) }
+            .padding(.top, 60)
           }
+          ForEach(hosts) { host in
+            let items = list(host)
+            if !items.isEmpty {
+              if hosts.count > 1 {
+                SectionTitle(text: Text(verbatim: host.displayName), count: items.count) { EmptyView() }
+              }
+              ForEach(items) { row(host, $0) }
+            }
+          }
+          Text("Deleted artifacts stay here for 30 days, then they and every version of them are removed for good.")
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
         }
-        Text("Deleted artifacts stay here for 30 days, then they and every version of them are removed for good.")
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 20)
-          .padding(.top, 14)
+        .padding(.top, 8)
+        .padding(.bottom, 24)
       }
-      .padding(.top, 8)
-      .padding(.bottom, 24)
+      .listGround()
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .kettuNavigationTitle(Text("Recently deleted"), subtitle: Text("\(count) artifacts"))
+      .navigationBarTitleDisplayMode(.inline)
+      .kettuNavigationDestination(item: $opened) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
+        }
+      }
+      // The page below stops following while this one covers it.
+      .task(id: hosts.map(\.id)) { await model.follow(hosts) }
     }
-    .listGround()
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .kettuNavigationTitle(Text("Recently deleted"), subtitle: Text("\(count) artifacts"))
-    .navigationBarTitleDisplayMode(.inline)
-    .kettuNavigationDestination(item: $opened) { ref in
-      if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
-    }
-    // The page below stops following while this one covers it.
-    .task(id: hosts.map(\.id)) { await model.follow(hosts) }
   }
 
   /// A deleted artifact (`.drow`): its kind's tile, faded, the title, its kind and version with the

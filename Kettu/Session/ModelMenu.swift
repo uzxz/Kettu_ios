@@ -4,10 +4,10 @@ import SwiftUI
 /// A model row under a finger that slid onto the model menu from the model button, and where each
 /// row is, so the button's slide can find it. A tap on the button opens the menu; a press that
 /// slides onto a row chooses it on release.
-@Observable
+@Perceptible
 final class ModelSlide {
   var pressed: String?
-  @ObservationIgnored var frames: [String: CGRect] = [:]
+  @PerceptionIgnored var frames: [String: CGRect] = [:]
 
   func row(at point: CGPoint) -> String? {
     frames.first { $0.value.contains(point) }?.key
@@ -65,42 +65,44 @@ struct ModelMenu: View {
   private func idleOnly(_ option: ConfigOption) -> Bool { option.idleOnly == true && running }
 
   var body: some View {
-    let level = startsOnAgents && level == .main ? Level.agents : level
-    VStack(alignment: .leading, spacing: 0) {
-      Group {
-        switch level {
-        case .main: main
-        case .more: more
-        case .agents: agents
+    WithPerceptionTracking {
+      let level = startsOnAgents && level == .main ? Level.agents : level
+      VStack(alignment: .leading, spacing: 0) {
+        Group {
+          switch level {
+          case .main: main
+          case .more: more
+          case .agents: agents
+          }
         }
+        .id(level)
+        .transition(levelTransition)
       }
-      .id(level)
-      .transition(levelTransition)
-    }
-    .background(alignment: .bottom) {
-      if ultracode && level == .main { UltraFloor().frame(height: 170).transition(.opacity) }
-    }
-    .background(Palette.raised)
-    .clipShape(shape)
-    .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
-    // Cast by the card's shape rather than its contents, so a switch or bar moving inside does not
-    // draw the shadow again on every frame.
-    .background {
-      shape.fill(Palette.raised)
-        .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-    }
-    .animation(.easeInOut(duration: 0.5), value: ultracode)
-    .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.28), value: level)
-    .simultaneousGesture(
-      DragGesture(minimumDistance: 24).onEnded { drag in
-        guard level != .main, drag.translation.width > 70, abs(drag.translation.height) < 50 else { return }
-        back()
+      .background(alignment: .bottom) {
+        if ultracode && level == .main { UltraFloor().frame(height: 170).transition(.opacity) }
       }
-    )
-    .kettuSensoryFeedback(.selection, trigger: modelOption?.stringValue)
-    .kettuSensoryFeedback(.selection, trigger: slide?.pressed) { _, now in now != nil }
-    .onDisappear { slide?.frames = [:] }
+      .background(Palette.raised)
+      .clipShape(shape)
+      .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+      // Cast by the card's shape rather than its contents, so a switch or bar moving inside does not
+      // draw the shadow again on every frame.
+      .background {
+        shape.fill(Palette.raised)
+          .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
+          .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+      }
+      .animation(.easeInOut(duration: 0.5), value: ultracode)
+      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.28), value: level)
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 24).onEnded { drag in
+          guard level != .main, drag.translation.width > 70, abs(drag.translation.height) < 50 else { return }
+          back()
+        }
+      )
+      .kettuSensoryFeedback(.selection, trigger: modelOption?.stringValue)
+      .kettuSensoryFeedback(.selection, trigger: slide?.pressed) { _, now in now != nil }
+      .onDisappear { slide?.frames = [:] }
+    }
   }
 
   private var levelTransition: AnyTransition {

@@ -93,7 +93,7 @@ struct AccountComputerRow: View {
 /// Connecting several of the account's computers at once: each pairs on its own, and the code
 /// shown is worked out from all of them, so one Codes match confirms them all. Under it each
 /// computer shows its own code too, for confirming where only that computer's code shows.
-@Observable
+@Perceptible
 final class GroupPairingModel {
   struct Member: Identifiable {
     let host: AccountHost
@@ -121,10 +121,10 @@ final class GroupPairingModel {
 
   let group: PairGroup
   private(set) var members: [Member]
-  @ObservationIgnored private weak var app: AppModel?
-  @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+  @PerceptionIgnored private weak var app: AppModel?
+  @PerceptionIgnored private var tasks: [Task<Void, Never>] = []
   /// A gallery's group, whose steps are drawn and never run.
-  @ObservationIgnored private var staged = false
+  @PerceptionIgnored private var staged = false
 
   init?(hosts: [AccountHost], app: AppModel) {
     guard let group = PairGroup(hosts: hosts.map(\.relayId)) else { return nil }
@@ -211,62 +211,64 @@ struct GroupPairSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          VStack(spacing: 12) {
-            PairCodeDigits(code: model.code, dim: !model.canMatchAll)
-            Text(
-              "Check that the computers, or another of your devices, show this code. One Codes match confirms them all."
-            )
-            .font(Typography.scaled(14, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink2)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            if model.members.contains(where: { $0.host.info.kind == .server }) {
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          Section {
+            VStack(spacing: 12) {
+              PairCodeDigits(code: model.code, dim: !model.canMatchAll)
               Text(
-                "Headless server? Approve on a paired Kettu desktop or phone, or run kettu requests and kettu requests add in its terminal."
+                "Check that the computers, or another of your devices, show this code. One Codes match confirms them all."
               )
-              .font(Typography.scaled(13, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink3)
+              .font(Typography.scaled(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink2)
               .multilineTextAlignment(.center)
               .fixedSize(horizontal: false, vertical: true)
+              if model.members.contains(where: { $0.host.info.kind == .server }) {
+                Text(
+                  "Headless server? Approve on a paired Kettu desktop or phone, or run kettu requests and kettu requests add in its terminal."
+                )
+                .font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+              }
+              Button {
+                model.matchAll()
+              } label: {
+                Label("Codes match", icon: .check)
+              }
+              .buttonStyle(.primary(.large, fill: true))
+              .disabled(!model.canMatchAll)
             }
-            Button {
-              model.matchAll()
-            } label: {
-              Label("Codes match", icon: .check)
-            }
-            .buttonStyle(.primary(.large, fill: true))
-            .disabled(!model.canMatchAll)
+            .padding(.vertical, 6)
+            .formBareRow()
           }
-          .padding(.vertical, 6)
-          .formBareRow()
+          Section {
+            ForEach(model.members) { member in
+              GroupMemberRow(member: member) { model.match(member) }
+            }
+          } header: {
+            Text("Each computer")
+          } footer: {
+            FormFootnoteMark {
+              Text("A computer's own window shows only its own code; confirm with that one there.")
+            }
+          }
         }
-        Section {
-          ForEach(model.members) { member in
-            GroupMemberRow(member: member) { model.match(member) }
-          }
-        } header: {
-          Text("Each computer")
-        } footer: {
-          FormFootnoteMark {
-            Text("A computer's own window shows only its own code; confirm with that one there.")
+        .formPage(Text("Connect ^[\(model.members.count) computer](inflect: true)"), density: .compact)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button(model.allEnded ? "Done" : "Cancel") {
+              model.cancel()
+              dismiss()
+            }
           }
         }
       }
-      .formPage(Text("Connect ^[\(model.members.count) computer](inflect: true)"), density: .compact)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(model.allEnded ? "Done" : "Cancel") {
-            model.cancel()
-            dismiss()
-          }
-        }
-      }
+      .interactiveDismissDisabled(!model.allEnded)
+      .task { model.start() }
     }
-    .interactiveDismissDisabled(!model.allEnded)
-    .task { model.start() }
   }
 }
 
@@ -275,30 +277,32 @@ private struct GroupMemberRow: View {
   let match: () -> Void
 
   var body: some View {
-    HStack(spacing: 12) {
-      MarkTile { HostIcon(member.host.info, size: 20) }
-      VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: member.host.name)
-          .font(Typography.scaled(16, .medium, relativeTo: .callout))
-          .lineLimit(1)
-        if let code = member.code, !member.matched {
-          // Its own code, to compare where only this computer's shows.
-          Text(verbatim: "\(code.prefix(3)) \(code.suffix(3))")
-            .font(Typography.mono(15, relativeTo: .callout).weight(.semibold))
-            .foregroundStyle(Palette.ink2)
-        } else {
-          state
-            .font(Typography.scaled(13.5, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(2)
+    WithPerceptionTracking {
+      HStack(spacing: 12) {
+        MarkTile { HostIcon(member.host.info, size: 20) }
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: member.host.name)
+            .font(Typography.scaled(16, .medium, relativeTo: .callout))
+            .lineLimit(1)
+          if let code = member.code, !member.matched {
+            // Its own code, to compare where only this computer's shows.
+            Text(verbatim: "\(code.prefix(3)) \(code.suffix(3))")
+              .font(Typography.mono(15, relativeTo: .callout).weight(.semibold))
+              .foregroundStyle(Palette.ink2)
+          } else {
+            state
+              .font(Typography.scaled(13.5, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(2)
+          }
+        }
+        Spacer(minLength: 4)
+        if member.code != nil, !member.matched {
+          Button("Codes match", action: match).buttonStyle(.secondary(.small)).fixedSize()
         }
       }
-      Spacer(minLength: 4)
-      if member.code != nil, !member.matched {
-        Button("Codes match", action: match).buttonStyle(.secondary(.small)).fixedSize()
-      }
+      .padding(.vertical, 2)
     }
-    .padding(.vertical, 2)
   }
 
   private var state: Text {

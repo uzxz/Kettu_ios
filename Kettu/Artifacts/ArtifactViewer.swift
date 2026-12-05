@@ -1,11 +1,10 @@
 import KettuKit
-import Observation
 import SwiftUI
 import WebKit
 
 /// An artifact as the viewer shows it: the version on screen, the latest unless one was picked,
 /// read and laid out; its record from the lists; and the sessions using it now.
-@Observable
+@Perceptible
 final class ArtifactViewerModel {
   enum Failure: Equatable {
     case notFound, failed(String)
@@ -387,7 +386,7 @@ enum ViewerSheet: String, Identifiable {
 /// its pages that pans and zooms. The glass bar floats over it: the title opens the version
 /// history, then comments and More; under the bar the published pill opens the share sheet.
 struct ArtifactViewer: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @State private var model: ArtifactViewerModel
@@ -432,168 +431,174 @@ struct ArtifactViewer: View {
   }
 
   var body: some View {
-    GeometryReader { geometry in
-      surface(safe: geometry.safeAreaInsets)
-    }
-    .onGeometryChange(for: Bool.self) {
-      $0.size.width > $0.size.height
-    } action: {
-      isLandscape = $0
-    }
-    .background(ground)
-    .overlay(alignment: .top) {
-      topBars.onGeometryChange(for: CGFloat.self) {
-        $0.size.height
+    WithPerceptionTracking {
+      GeometryReader { geometry in
+        surface(safe: geometry.safeAreaInsets)
+      }
+      .onGeometryChange(for: Bool.self) {
+        $0.size.width > $0.size.height
       } action: {
-        topRoom = $0
+        isLandscape = $0
       }
-      .offset(y: chromeHidden ? -24 : 0)
-      .opacity(chromeHidden ? 0 : 1)
-      .allowsHitTesting(!chromeHidden)
-      .disabled(chromeHidden)
-      .accessibilityElement(children: chromeHidden ? .ignore : .contain)
-      .accessibilityHidden(chromeHidden)
-      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
-    }
-    .overlay(alignment: .topTrailing) {
-      if supportsRotationButton, !chromeHidden, !model.inTrash {
-        rotationButton
-          .padding(.trailing, isLandscape ? 6 : 16)
-          .padding(.top, isLandscape ? 2 : 4)
-          .transition(.opacity)
-      }
-    }
-    .overlay(alignment: .bottom) {
-      if let canvas = model.canvas, !canvas.pages.isEmpty || !canvas.notes.isEmpty, showsPage {
-        canvasBar.onGeometryChange(for: CGFloat.self) {
+      .background(ground)
+      .overlay(alignment: .top) {
+        topBars.onGeometryChange(for: CGFloat.self) {
           $0.size.height
         } action: {
-          bottomRoom = $0
+          topRoom = $0
         }
-        .offset(y: chromeHidden ? 90 : 0)
+        .offset(y: chromeHidden ? -24 : 0)
         .opacity(chromeHidden ? 0 : 1)
         .allowsHitTesting(!chromeHidden)
         .disabled(chromeHidden)
         .accessibilityElement(children: chromeHidden ? .ignore : .contain)
         .accessibilityHidden(chromeHidden)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
-      } else if showsPage, model.publishes, model.summary != nil, !model.inTrash, !slides, !offline {
-        publishedPill
-          .offset(y: capsuleHidden ? 90 : 0)
-          .opacity(capsuleHidden ? 0 : 1)
-          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: capsuleHidden)
       }
-    }
-    .overlay(alignment: .bottomTrailing) {
-      if chromeHidden, model.canvas != nil, showsPage {
-        immersivePill
-          .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
-      }
-    }
-    .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
-    .overlay(alignment: .bottom) {
-      if offline {
-        PageOfflineCapsule(name: host.displayName)
-          .padding(.bottom, model.canvas == nil || chromeHidden ? 6 : bottomRoom + 8)
-          .transition(.opacity)
-      }
-    }
-    .animation(.easeOut(duration: 0.2), value: offline)
-    .allowsHitTesting(!(menuOpen && !menuHidden))
-    .overlay {
-      // A tap or drag outside the open menu closes it and does not reach the page.
-      if menuOpen && !menuHidden {
-        Color.black.opacity(0.06).ignoresSafeArea()
-          .onTapGesture(perform: closeMenu)
-          .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
-          .accessibilityHidden(true)
-          .transition(.opacity)
-      }
-    }
-    .overlay(alignment: .topTrailing) {
-      if menuOpen, let summary = model.summary {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 0
-          )
-          moreMenu(summary, maxHeight: maxHeight)
-            .padding(.trailing, 16)
-            .offset(y: -8)
-            .opacity(menuHidden ? 0 : 1)
-            .allowsHitTesting(!menuHidden)
-            .accessibilityHidden(menuHidden)
-            .frame(maxWidth: .infinity, alignment: .topTrailing)
+      .overlay(alignment: .topTrailing) {
+        if supportsRotationButton, !chromeHidden, !model.inTrash {
+          rotationButton
+            .padding(.trailing, isLandscape ? 6 : 16)
+            .padding(.top, isLandscape ? 2 : 4)
+            .transition(.opacity)
         }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
-    }
-    .kettuOnChange(of: host.state.isConnected) { _, connected in
-      if connected { model.reconnected() }
-    }
-    .kettuOnChange(of: sheet) { _, next in
-      if next != nil { controls.setChromeHidden(false, manual: true) }
-    }
-    .kettuOnChange(of: menuOpen) { _, open in
-      if open { controls.setChromeHidden(false, manual: true) }
-    }
-    .alert(
-      model.shownAsk.map(consentTitle) ?? Text(verbatim: ""),
-      isPresented: Binding(get: { model.shownAsk != nil }, set: { _ in }),
-      presenting: model.shownAsk
-    ) { ask in
-      Button("Don\u{2019}t allow", role: .cancel) { model.answer(ask, allow: false) }
-      Button("Allow") { model.answer(ask, allow: true) }
-    } message: { ask in
-      if let failure = model.failure(of: ask) {
-        Text("Your answer could not be saved: \(failure)") + Text(verbatim: "\n\n") + consentMessage(ask)
-      } else {
-        consentMessage(ask)
-      }
-    }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .kettuToolbarVisibility(chromeHidden ? .hidden : .visible, for: .navigationBar)
-    .statusBarHidden(chromeHidden)
-    .navigationTitle(model.title)
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar { toolbar }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
-    }
-    .kettuOnChange(of: openSession) { _, next in if next != nil { menuOpen = false } }
-    .onDisappear { menuOpen = false }
-    .sheet(item: $sheet) { sheet in
-      switch sheet {
-      case .versions: VersionsSheet(model: model)
-      case .comments:
-        CommentsSheet(model: model, page: commentPage?.page, path: commentPage?.path ?? ArtifactPaths.entry) {
-          openSession = $0
+      .overlay(alignment: .bottom) {
+        if let canvas = model.canvas, !canvas.pages.isEmpty || !canvas.notes.isEmpty, showsPage {
+          canvasBar.onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+          } action: {
+            bottomRoom = $0
+          }
+          .offset(y: chromeHidden ? 90 : 0)
+          .opacity(chromeHidden ? 0 : 1)
+          .allowsHitTesting(!chromeHidden)
+          .disabled(chromeHidden)
+          .accessibilityElement(children: chromeHidden ? .ignore : .contain)
+          .accessibilityHidden(chromeHidden)
+          .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+        } else if showsPage, model.publishes, model.summary != nil, !model.inTrash, !slides, !offline {
+          publishedPill
+            .offset(y: capsuleHidden ? 90 : 0)
+            .opacity(capsuleHidden ? 0 : 1)
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.3), value: capsuleHidden)
         }
-      case .share: ShareSheet(model: model)
       }
-    }
-    .task {
-      if let opening, !openedSheet {
-        openedSheet = true
-        sheet = opening
+      .overlay(alignment: .bottomTrailing) {
+        if chromeHidden, model.canvas != nil, showsPage {
+          immersivePill
+            .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottomTrailing).combined(with: .opacity))
+        }
       }
-      await model.start()
-    }
-    .onAppear { OrientationLock.allowLandscape(orientationToken) }
-    .onDisappear {
-      OrientationLock.disallowLandscape(orientationToken)
-      model.stop()
-    }
-    .textAlert("Rename artifact", isPresented: $renaming, text: model.title, placeholder: "Title", confirm: "Rename") {
-      title in Task { await model.rename(title) }
-    }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.actionError ?? "")
+      .animation(reduceMotion ? .easeOut(duration: 0.15) : .kettuSnappy(duration: 0.25), value: chromeHidden)
+      .overlay(alignment: .bottom) {
+        if offline {
+          PageOfflineCapsule(name: host.displayName)
+            .padding(.bottom, model.canvas == nil || chromeHidden ? 6 : bottomRoom + 8)
+            .transition(.opacity)
+        }
+      }
+      .animation(.easeOut(duration: 0.2), value: offline)
+      .allowsHitTesting(!(menuOpen && !menuHidden))
+      .overlay {
+        // A tap or drag outside the open menu closes it and does not reach the page.
+        if menuOpen && !menuHidden {
+          Color.black.opacity(0.06).ignoresSafeArea()
+            .onTapGesture(perform: closeMenu)
+            .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
+            .accessibilityHidden(true)
+            .transition(.opacity)
+        }
+      }
+      .overlay(alignment: .topTrailing) {
+        if menuOpen, let summary = model.summary {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 0
+            )
+            moreMenu(summary, maxHeight: maxHeight)
+              .padding(.trailing, 16)
+              .offset(y: -8)
+              .opacity(menuHidden ? 0 : 1)
+              .allowsHitTesting(!menuHidden)
+              .accessibilityHidden(menuHidden)
+              .frame(maxWidth: .infinity, alignment: .topTrailing)
+          }
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+        }
+      }
+      .kettuOnChange(of: host.state.isConnected) { _, connected in
+        if connected { model.reconnected() }
+      }
+      .kettuOnChange(of: sheet) { _, next in
+        if next != nil { controls.setChromeHidden(false, manual: true) }
+      }
+      .kettuOnChange(of: menuOpen) { _, open in
+        if open { controls.setChromeHidden(false, manual: true) }
+      }
+      .alert(
+        model.shownAsk.map(consentTitle) ?? Text(verbatim: ""),
+        isPresented: Binding(get: { model.shownAsk != nil }, set: { _ in }),
+        presenting: model.shownAsk
+      ) { ask in
+        Button("Don\u{2019}t allow", role: .cancel) { model.answer(ask, allow: false) }
+        Button("Allow") { model.answer(ask, allow: true) }
+      } message: { ask in
+        if let failure = model.failure(of: ask) {
+          Text("Your answer could not be saved: \(failure)") + Text(verbatim: "\n\n") + consentMessage(ask)
+        } else {
+          consentMessage(ask)
+        }
+      }
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .kettuToolbarVisibility(chromeHidden ? .hidden : .visible, for: .navigationBar)
+      .statusBarHidden(chromeHidden)
+      .navigationTitle(model.title)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar { toolbar }
+      .kettuNavigationDestination(item: $openSession) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
+        }
+      }
+      .kettuOnChange(of: openSession) { _, next in if next != nil { menuOpen = false } }
+      .onDisappear { menuOpen = false }
+      .sheet(item: $sheet) { sheet in
+        WithPerceptionTracking {
+          switch sheet {
+          case .versions: VersionsSheet(model: model)
+          case .comments:
+            CommentsSheet(model: model, page: commentPage?.page, path: commentPage?.path ?? ArtifactPaths.entry) {
+              openSession = $0
+            }
+          case .share: ShareSheet(model: model)
+          }
+        }
+      }
+      .task {
+        if let opening, !openedSheet {
+          openedSheet = true
+          sheet = opening
+        }
+        await model.start()
+      }
+      .onAppear { OrientationLock.allowLandscape(orientationToken) }
+      .onDisappear {
+        OrientationLock.disallowLandscape(orientationToken)
+        model.stop()
+      }
+      .textAlert("Rename artifact", isPresented: $renaming, text: model.title, placeholder: "Title", confirm: "Rename") {
+        title in Task { await model.rename(title) }
+      }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(model.actionError ?? "")
+      }
     }
   }
 

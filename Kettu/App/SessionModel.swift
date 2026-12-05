@@ -1,10 +1,9 @@
 import KettuKit
-import Observation
 import SwiftUI
 import os
 
 /// A session open on screen: the device's copy of its thread, kept current by patches.
-@Observable
+@Perceptible
 final class SessionModel {
   unowned let host: HostModel
   let id: String
@@ -12,7 +11,7 @@ final class SessionModel {
   private(set) var thread: ThreadState?
   /// The thread's entries in order and its rows, by turn: a batch makes again only the rows of the
   /// turns it changed.
-  @ObservationIgnored private var turns = ThreadTurns<ConversationItem, TurnFacts>(
+  @PerceptionIgnored private var turns = ThreadTurns<ConversationItem, TurnFacts>(
     starts: { entry in
       // A card's answer draws no message, so it starts no turn of rows.
       if case .user(let user) = entry { user.approval != true } else { false }
@@ -63,7 +62,7 @@ final class SessionModel {
   /// them too, so a switch moves under the finger instead of waiting for the computer.
   private(set) var pendingOptions: [String: ConfigValue] = [:]
   /// When this device saw the thread's tool calls start and end.
-  @ObservationIgnored private(set) var toolTimes = ToolTimes()
+  @PerceptionIgnored private(set) var toolTimes = ToolTimes()
   /// When the thread shown was last current, while it is not live: the time this device saved it,
   /// for a thread drawn from the cache, or when the connection dropped. Nil once the host's
   /// snapshot has replaced it.
@@ -205,34 +204,34 @@ final class SessionModel {
     let text: String
   }
 
-  @ObservationIgnored private var seq = 0
+  @PerceptionIgnored private var seq = 0
   /// 本地挂起中的乐观发送气泡队列，待主机回声后无感原位替换或失败时撤回。
-  @ObservationIgnored private var optimisticSends = OptimisticSendQueue()
+  @PerceptionIgnored private var optimisticSends = OptimisticSendQueue()
   /// Batches that wait for a snapshot, or for a thread that is not live to be live again.
-  @ObservationIgnored private var early: [PatchBatch] = []
+  @PerceptionIgnored private var early: [PatchBatch] = []
   /// The thread went stale only because the connection dropped, so a resumed session makes it
   /// live again.
-  @ObservationIgnored private var droppedLive = false
+  @PerceptionIgnored private var droppedLive = false
   /// A snapshot is on its way, so batches wait for it instead of applying to the thread shown,
   /// which may be behind them.
-  @ObservationIgnored private var awaitingSnapshot = false
+  @PerceptionIgnored private var awaitingSnapshot = false
   /// The snapshot being read, which another ask for one waits for.
-  @ObservationIgnored private var opening: Task<Bool, Never>?
+  @PerceptionIgnored private var opening: Task<Bool, Never>?
   /// Monotonic counter invalidating superseded snapshot loads across rapid session switches and reconnects.
-  @ObservationIgnored private var readGeneration = 0
+  @PerceptionIgnored private var readGeneration = 0
   /// The thread missed patches while no screen showed it, so it is read again before it is shown,
   /// and patches meanwhile are dropped.
-  @ObservationIgnored private var needsRead = false
+  @PerceptionIgnored private var needsRead = false
   /// The claim a tap holds on the session until its screen appears, so the thread is asked for at
   /// the tap instead of after the screen's first layout.
-  @ObservationIgnored private var tapClaim: UUID?
+  @PerceptionIgnored private var tapClaim: UUID?
   /// When the session was last tapped, for the time it took to show.
-  @ObservationIgnored private var tappedAt: ContinuousClock.Instant?
+  @PerceptionIgnored private var tappedAt: ContinuousClock.Instant?
   /// From the tap to the first frame that draws the live thread, for Instruments.
-  @ObservationIgnored private var firstFrame: OSSignpostIntervalState?
+  @PerceptionIgnored private var firstFrame: OSSignpostIntervalState?
   /// The session's screens alive, in front or under a screen pushed over them; while one is, the
   /// thread stays.
-  @ObservationIgnored private var screensAlive = 0
+  @PerceptionIgnored private var screensAlive = 0
 
   init(host: HostModel, id: String) {
     self.host = host

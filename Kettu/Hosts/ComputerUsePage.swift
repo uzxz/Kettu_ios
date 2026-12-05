@@ -14,41 +14,43 @@ struct ComputerUsePage: View {
   }
 
   var body: some View {
-    Form {
-      switch support {
-      case .loading:
-        Section { LoadingRow(host: host) }
-      case .unsupported:
-        KettuContentUnavailableView {
-          Label("Computer use needs the desktop app", icon: .cursor)
-        } description: {
-          Text("Kettu\u{2019}s desktop app drives desktop apps, and \(host.displayName) runs Kettu without it.")
-        }
-        .formBareRow()
-      case .older:
-        KettuContentUnavailableView {
-          Label("Computer use state is not available", icon: .cursor)
-        } description: {
-          Text(
-            "Update Kettu on \(host.displayName) to view its Computer use status, permissions and allowed apps here.")
-        }
-        .formBareRow()
-      case .supported:
-        if let settings = admin.settings {
-          supportedContent(settings.effectiveComputerUse)
-        } else {
+    WithPerceptionTracking {
+      Form {
+        switch support {
+        case .loading:
           Section { LoadingRow(host: host) }
+        case .unsupported:
+          KettuContentUnavailableView {
+            Label("Computer use needs the desktop app", icon: .cursor)
+          } description: {
+            Text("Kettu\u{2019}s desktop app drives desktop apps, and \(host.displayName) runs Kettu without it.")
+          }
+          .formBareRow()
+        case .older:
+          KettuContentUnavailableView {
+            Label("Computer use state is not available", icon: .cursor)
+          } description: {
+            Text(
+              "Update Kettu on \(host.displayName) to view its Computer use status, permissions and allowed apps here.")
+          }
+          .formBareRow()
+        case .supported:
+          if let settings = admin.settings {
+            supportedContent(settings.effectiveComputerUse)
+          } else {
+            Section { LoadingRow(host: host) }
+          }
         }
       }
-    }
-    .formPage(Text("Computer use"), computer: host)
-    .refreshable {
-      await admin.refreshComputerUse()
-    }
-    .task(id: host.state.isConnected) {
-      admin.start()
-      guard host.state.isConnected else { return }
-      await admin.refreshComputerStatus()
+      .formPage(Text("Computer use"), computer: host)
+      .refreshable {
+        await admin.refreshComputerUse()
+      }
+      .task(id: host.state.isConnected) {
+        admin.start()
+        guard host.state.isConnected else { return }
+        await admin.refreshComputerStatus()
+      }
     }
   }
 

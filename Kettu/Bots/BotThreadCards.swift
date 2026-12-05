@@ -7,7 +7,7 @@ import SwiftUI
 struct BotDispatchCard: View {
   let entry: BotDispatchEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var busyAction: BusyAction?
   @State private var confirmingDetach = false
@@ -83,183 +83,185 @@ struct BotDispatchCard: View {
   private var isBusy: Bool { busyAction != nil }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
-    let needsApproval = status == .waitingUser
-    let borderColor: Color =
-      if needsApproval {
-        Palette.attRing
-      } else if status == .waitingHost {
-        Palette.warning.opacity(0.45)
-      } else if status == .failed {
-        Palette.dangerBorder
-      } else {
-        Palette.line
-      }
-    let borderWidth: CGFloat = (needsApproval || status == .waitingHost || status == .failed) ? 1 : 0.5
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
+      let needsApproval = status == .waitingUser
+      let borderColor: Color =
+        if needsApproval {
+          Palette.attRing
+        } else if status == .waitingHost {
+          Palette.warning.opacity(0.45)
+        } else if status == .failed {
+          Palette.dangerBorder
+        } else {
+          Palette.line
+        }
+      let borderWidth: CGFloat = (needsApproval || status == .waitingHost || status == .failed) ? 1 : 0.5
 
-    VStack(alignment: .leading, spacing: 8) {
-      Button(action: openWorkSession) {
-        VStack(alignment: .leading, spacing: 5) {
-          HStack(alignment: .center, spacing: 6) {
-            if let sourceKind, sourceKind.isExternal {
-              BotSourceBadge(kind: sourceKind, label: sourceBadgeLabel, compact: true)
+      VStack(alignment: .leading, spacing: 8) {
+        Button(action: openWorkSession) {
+          VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .center, spacing: 6) {
+              if let sourceKind, sourceKind.isExternal {
+                BotSourceBadge(kind: sourceKind, label: sourceBadgeLabel, compact: true)
+              }
+              Text(verbatim: entry.title.isEmpty ? projectName : entry.title)
+                .threadFont(14.5, .semibold, relativeTo: .subheadline)
+                .foregroundStyle(Palette.ink)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+              BotRequestStatusPill(status: status)
             }
-            Text(verbatim: entry.title.isEmpty ? projectName : entry.title)
-              .threadFont(14.5, .semibold, relativeTo: .subheadline)
-              .foregroundStyle(Palette.ink)
-              .lineLimit(2)
-              .multilineTextAlignment(.leading)
+
+            Text(verbatim: metaLine)
+              .threadFont(12.5, relativeTo: .footnote)
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
               .frame(maxWidth: .infinity, alignment: .leading)
-            BotRequestStatusPill(status: status)
           }
-
-          Text(verbatim: metaLine)
-            .threadFont(12.5, relativeTo: .footnote)
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
+          .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(!canOpenSession)
+        .buttonStyle(.plain)
+        .disabled(!canOpenSession)
 
-      if status == .waitingHost {
-        HStack(alignment: .top, spacing: 7) {
-          Image(icon: .wifiOff)
-            .font(Typography.icon(13))
-            .foregroundStyle(Palette.warning)
-            .padding(.top, 1)
-          Text(verbatim: offlineNote)
-            .threadFont(12.5, relativeTo: .footnote)
-            .foregroundStyle(Palette.warning)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Palette.warningTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-      }
-
-      if let failure = actionError ?? errorText {
-        HStack(alignment: .top, spacing: 7) {
-          Image(icon: .alertCircle)
-            .font(Typography.icon(13))
-            .foregroundStyle(Palette.dangerStrong)
-            .padding(.top, 1)
-          Text(verbatim: failure)
-            .threadFont(12.5, relativeTo: .footnote)
-            .foregroundStyle(Palette.danger)
-            .lineLimit(3)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Palette.dangerTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-      }
-
-      if let summary = summaryText?.trimmingCharacters(in: .whitespacesAndNewlines),
-        !summary.isEmpty,
-        status != .waitingHost,
-        summary != errorText
-      {
-        Text(verbatim: summary)
-          .threadFont(12.5, relativeTo: .footnote)
-          .foregroundStyle(Palette.ink2)
-          .lineLimit(2)
-      }
-
-      if detachedLocally {
-        HStack(spacing: 5) {
-          Image(icon: .checkCircle)
-            .font(Typography.icon(12))
-            .foregroundStyle(Palette.ok)
-          Text("Moved to regular sessions")
-            .font(Typography.scaled(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.success)
-        }
-      }
-
-      if showsActionBar {
-        BotChipFlow(spacing: 7) {
-          if canOpenSession {
-            if needsApproval {
-              Button(action: openWorkSession) {
-                Label("Open session", icon: .external)
-              }
-              .buttonStyle(.primary(.small))
-            } else {
-              Button(action: openWorkSession) {
-                Label("Open session", icon: .external)
-              }
-              .buttonStyle(.secondary(.small))
-            }
+        if status == .waitingHost {
+          HStack(alignment: .top, spacing: 7) {
+            Image(icon: .wifiOff)
+              .font(Typography.icon(13))
+              .foregroundStyle(Palette.warning)
+              .padding(.top, 1)
+            Text(verbatim: offlineNote)
+              .threadFont(12.5, relativeTo: .footnote)
+              .foregroundStyle(Palette.warning)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
           }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 8)
+          .background(Palette.warningTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
 
-          if canDetachToRegularSession {
-            Button {
-              confirmingDetach = true
-            } label: {
-              if busyAction == .detach {
-                ProgressView().controlSize(.mini)
+        if let failure = actionError ?? errorText {
+          HStack(alignment: .top, spacing: 7) {
+            Image(icon: .alertCircle)
+              .font(Typography.icon(13))
+              .foregroundStyle(Palette.dangerStrong)
+              .padding(.top, 1)
+            Text(verbatim: failure)
+              .threadFont(12.5, relativeTo: .footnote)
+              .foregroundStyle(Palette.danger)
+              .lineLimit(3)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+          .padding(.horizontal, 10)
+          .padding(.vertical, 8)
+          .background(Palette.dangerTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+
+        if let summary = summaryText?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !summary.isEmpty,
+          status != .waitingHost,
+          summary != errorText
+        {
+          Text(verbatim: summary)
+            .threadFont(12.5, relativeTo: .footnote)
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(2)
+        }
+
+        if detachedLocally {
+          HStack(spacing: 5) {
+            Image(icon: .checkCircle)
+              .font(Typography.icon(12))
+              .foregroundStyle(Palette.ok)
+            Text("Moved to regular sessions")
+              .font(Typography.scaled(12, .medium, relativeTo: .caption))
+              .foregroundStyle(Palette.success)
+          }
+        }
+
+        if showsActionBar {
+          BotChipFlow(spacing: 7) {
+            if canOpenSession {
+              if needsApproval {
+                Button(action: openWorkSession) {
+                  Label("Open session", icon: .external)
+                }
+                .buttonStyle(.primary(.small))
               } else {
-                Label("Move to regular session", icon: .unlink)
+                Button(action: openWorkSession) {
+                  Label("Open session", icon: .external)
+                }
+                .buttonStyle(.secondary(.small))
               }
             }
-            .buttonStyle(.quiet(.small))
-            .disabled(!model.host.state.isConnected || isBusy)
-          }
 
-          if canRetry {
-            if status == .waitingHost {
-              Button(action: retryRequest) {
-                if busyAction == .retry {
+            if canDetachToRegularSession {
+              Button {
+                confirmingDetach = true
+              } label: {
+                if busyAction == .detach {
                   ProgressView().controlSize(.mini)
                 } else {
-                  Label("Dispatch now", icon: .play)
+                  Label("Move to regular session", icon: .unlink)
                 }
               }
-              .buttonStyle(.primary(.small))
-              .disabled(!model.host.state.isConnected || isBusy)
-            } else {
-              Button(action: retryRequest) {
-                if busyAction == .retry {
-                  ProgressView().controlSize(.mini)
-                } else {
-                  Label("Retry", icon: .refresh)
-                }
-              }
-              .buttonStyle(.secondary(.small))
+              .buttonStyle(.quiet(.small))
               .disabled(!model.host.state.isConnected || isBusy)
             }
+
+            if canRetry {
+              if status == .waitingHost {
+                Button(action: retryRequest) {
+                  if busyAction == .retry {
+                    ProgressView().controlSize(.mini)
+                  } else {
+                    Label("Dispatch now", icon: .play)
+                  }
+                }
+                .buttonStyle(.primary(.small))
+                .disabled(!model.host.state.isConnected || isBusy)
+              } else {
+                Button(action: retryRequest) {
+                  if busyAction == .retry {
+                    ProgressView().controlSize(.mini)
+                  } else {
+                    Label("Retry", icon: .refresh)
+                  }
+                }
+                .buttonStyle(.secondary(.small))
+                .disabled(!model.host.state.isConnected || isBusy)
+              }
+            }
           }
+          .padding(.top, 2)
         }
-        .padding(.top, 2)
       }
-    }
-    .padding(.horizontal, 12)
-    .padding(.vertical, 10)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.card, in: shape)
-    .overlay {
-      shape.strokeBorder(borderColor, lineWidth: borderWidth)
-    }
-    .shadow(color: needsApproval ? Palette.attDot.opacity(0.08) : .black.opacity(0.03), radius: 6, y: 2)
-    .contextMenu { contextMenuItems }
-    .confirmationDialog(
-      "Move to regular session?",
-      isPresented: $confirmingDetach,
-      titleVisibility: .visible
-    ) {
-      Button("Move to regular session") {
-        if let sid = sessionId { detach(sessionId: sid) }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 10)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Palette.card, in: shape)
+      .overlay {
+        shape.strokeBorder(borderColor, lineWidth: borderWidth)
       }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Removes Bot ownership and moves this session into your regular project list.")
+      .shadow(color: needsApproval ? Palette.attDot.opacity(0.08) : .black.opacity(0.03), radius: 6, y: 2)
+      .contextMenu { contextMenuItems }
+      .confirmationDialog(
+        "Move to regular session?",
+        isPresented: $confirmingDetach,
+        titleVisibility: .visible
+      ) {
+        Button("Move to regular session") {
+          if let sid = sessionId { detach(sessionId: sid) }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Removes Bot ownership and moves this session into your regular project list.")
+      }
+      .padding(.vertical, 2)
     }
-    .padding(.vertical, 2)
   }
 
   private var offlineNote: String {
@@ -367,54 +369,56 @@ struct BotDispatchCard: View {
 struct BotHandoffRow: View {
   let entry: BotHandoffEntry
   let model: SessionModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Button {
-      app.open(BotRef(hostId: model.host.id, botId: entry.botId))
-    } label: {
-      HStack(spacing: 8) {
-        if let bot = model.host.bot(entry.botId) {
-          BotAvatarView(avatar: bot.avatar, size: 22, host: model.host, botId: bot.id, fallbackName: bot.name)
-        } else {
-          Image(icon: .bot)
-            .font(Typography.icon(14))
-            .foregroundStyle(Palette.ink2)
-            .frame(width: 22, height: 22)
-            .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-        VStack(alignment: .leading, spacing: 1) {
-          HStack(spacing: 5) {
-            Text(verbatim: entry.botName.isEmpty ? "@\(entry.botHandle)" : entry.botName)
-              .fontWeight(.semibold)
-              .foregroundStyle(Palette.threadInk)
-            if !entry.botHandle.isEmpty {
-              Text(verbatim: "@\(entry.botHandle)")
-                .foregroundStyle(Palette.threadFaint)
+    WithPerceptionTracking {
+      Button {
+        app.open(BotRef(hostId: model.host.id, botId: entry.botId))
+      } label: {
+        HStack(spacing: 8) {
+          if let bot = model.host.bot(entry.botId) {
+            BotAvatarView(avatar: bot.avatar, size: 22, host: model.host, botId: bot.id, fallbackName: bot.name)
+          } else {
+            Image(icon: .bot)
+              .font(Typography.icon(14))
+              .foregroundStyle(Palette.ink2)
+              .frame(width: 22, height: 22)
+              .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+          }
+          VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 5) {
+              Text(verbatim: entry.botName.isEmpty ? "@\(entry.botHandle)" : entry.botName)
+                .fontWeight(.semibold)
+                .foregroundStyle(Palette.threadInk)
+              if !entry.botHandle.isEmpty {
+                Text(verbatim: "@\(entry.botHandle)")
+                  .foregroundStyle(Palette.threadFaint)
+              }
+              Text(statusWord)
+                .foregroundStyle(statusColor)
             }
-            Text(statusWord)
-              .foregroundStyle(statusColor)
+            .lineLimit(1)
+            if let text = preview, !text.isEmpty {
+              Text(verbatim: text)
+                .foregroundStyle(Palette.threadMuted)
+                .lineLimit(2)
+            }
           }
-          .lineLimit(1)
-          if let text = preview, !text.isEmpty {
-            Text(verbatim: text)
-              .foregroundStyle(Palette.threadMuted)
-              .lineLimit(2)
-          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          Image(icon: .chevronRight)
+            .font(Typography.icon(12))
+            .foregroundStyle(Palette.threadFaint)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        Image(icon: .chevronRight)
-          .font(Typography.icon(12))
-          .foregroundStyle(Palette.threadFaint)
+        .threadFont(13.5, relativeTo: .footnote)
+        .padding(.horizontal, 11)
+        .padding(.vertical, 8)
+        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .contentShape(Rectangle())
       }
-      .threadFont(13.5, relativeTo: .footnote)
-      .padding(.horizontal, 11)
-      .padding(.vertical, 8)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .contentShape(Rectangle())
+      .buttonStyle(.plain)
+      .padding(.vertical, 2)
     }
-    .buttonStyle(.plain)
-    .padding(.vertical, 2)
   }
 
   private var preview: String? {
@@ -447,47 +451,49 @@ struct BotChangeCard: View {
   @State private var busy: String?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .top, spacing: 10) {
-        BotAvatarView(avatar: entry.bot.avatar, size: 32, fallbackName: entry.bot.name)
-        VStack(alignment: .leading, spacing: 2) {
-          title
-            .threadFont(15.5, .semibold, relativeTo: .callout)
-            .foregroundStyle(Palette.ink)
-          Text(verbatim: "\(entry.bot.name) · @\(entry.bot.handle)")
-            .threadFont(13.5, relativeTo: .footnote)
-            .foregroundStyle(Palette.threadMuted)
-            .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.horizontal, 14)
-      .padding(.top, 13)
-      .padding(.bottom, answersInDock ? 14 : 10)
-
-      if !answersInDock {
-        BotChangeDock(entry: entry, host: model.host)
-          .padding(.horizontal, 12)
-          .padding(.bottom, 12)
-        CardRule()
-        AnswerButtons(answers: answers, busy: busy) { item in
-          busy = item.id
-          Task {
-            await model.answerBotChange(
-              entry.id,
-              decision: item.id == "confirm" ? .confirm : .decline,
-              keepSessions: entry.bot.keepSessions)
-            busy = nil
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 10) {
+          BotAvatarView(avatar: entry.bot.avatar, size: 32, fallbackName: entry.bot.name)
+          VStack(alignment: .leading, spacing: 2) {
+            title
+              .threadFont(15.5, .semibold, relativeTo: .callout)
+              .foregroundStyle(Palette.ink)
+            Text(verbatim: "\(entry.bot.name) · @\(entry.bot.handle)")
+              .threadFont(13.5, relativeTo: .footnote)
+              .foregroundStyle(Palette.threadMuted)
+              .lineLimit(1)
           }
+          .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, answersInDock ? 14 : 10)
+
+        if !answersInDock {
+          BotChangeDock(entry: entry, host: model.host)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 12)
+          CardRule()
+          AnswerButtons(answers: answers, busy: busy) { item in
+            busy = item.id
+            Task {
+              await model.answerBotChange(
+                entry.id,
+                decision: item.id == "confirm" ? .confirm : .decline,
+                keepSessions: entry.bot.keepSessions)
+              busy = nil
+            }
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
+        }
       }
+      .requestCard()
+      .waitingCard(true)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Bot change request"))
     }
-    .requestCard()
-    .waitingCard(true)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("Bot change request"))
   }
 
   private var title: Text {
@@ -520,31 +526,33 @@ struct BotChangeDock: View {
   let host: HostModel
 
   var body: some View {
-    DockFacts {
-      DockFact(label: Text("Bot")) {
-        Text(verbatim: "\(entry.bot.name) (@\(entry.bot.handle))").fontWeight(.medium)
-      }
-      DockFact(label: Text("Agent")) {
-        HStack(spacing: 5) {
-          AgentMark(entry.bot.agentId, size: 14)
-          Text(verbatim: host.agentName(entry.bot.agentId))
+    WithPerceptionTracking {
+      DockFacts {
+        DockFact(label: Text("Bot")) {
+          Text(verbatim: "\(entry.bot.name) (@\(entry.bot.handle))").fontWeight(.medium)
         }
-      }
-      if !entry.bot.description.isEmpty {
-        DockFact(label: Text("About"), compact: true) {
-          Text(verbatim: entry.bot.description).lineLimit(3)
+        DockFact(label: Text("Agent")) {
+          HStack(spacing: 5) {
+            AgentMark(entry.bot.agentId, size: 14)
+            Text(verbatim: host.agentName(entry.bot.agentId))
+          }
         }
-      }
-      DockFact(label: Text("Limits")) {
-        Text("Up to \(entry.bot.limits.maxConcurrent) concurrent · \(entry.bot.limits.maxDaily)/day")
-      }
-      if entry.action == .delete, let sessions = entry.sessions, sessions > 0 {
-        DockFact(label: Text("Sessions")) {
-          Text(
-            entry.bot.keepSessions != false
-              ? "Keeps \(sessions) historical sessions"
-              : "Deletes \(sessions) historical sessions"
-          )
+        if !entry.bot.description.isEmpty {
+          DockFact(label: Text("About"), compact: true) {
+            Text(verbatim: entry.bot.description).lineLimit(3)
+          }
+        }
+        DockFact(label: Text("Limits")) {
+          Text("Up to \(entry.bot.limits.maxConcurrent) concurrent · \(entry.bot.limits.maxDaily)/day")
+        }
+        if entry.action == .delete, let sessions = entry.sessions, sessions > 0 {
+          DockFact(label: Text("Sessions")) {
+            Text(
+              entry.bot.keepSessions != false
+                ? "Keeps \(sessions) historical sessions"
+                : "Deletes \(sessions) historical sessions"
+            )
+          }
         }
       }
     }
@@ -557,20 +565,22 @@ struct BotChangeLine: View {
   let model: SessionModel
 
   var body: some View {
-    HStack(spacing: 7) {
-      Image(icon: mark.icon)
-        .font(Typography.icon(14))
-        .foregroundStyle(mark.color)
-        .frame(width: Typography.iconSpace(14))
-      words.lineLimit(1)
-      Spacer(minLength: 8)
-      if let device = model.otherDevice(entry.device) {
-        Text(verbatim: device).threadFont(13, relativeTo: .footnote).fixedSize()
+    WithPerceptionTracking {
+      HStack(spacing: 7) {
+        Image(icon: mark.icon)
+          .font(Typography.icon(14))
+          .foregroundStyle(mark.color)
+          .frame(width: Typography.iconSpace(14))
+        words.lineLimit(1)
+        Spacer(minLength: 8)
+        if let device = model.otherDevice(entry.device) {
+          Text(verbatim: device).threadFont(13, relativeTo: .footnote).fixedSize()
+        }
       }
+      .threadFont(13.5, relativeTo: .footnote)
+      .foregroundStyle(Palette.threadMuted)
+      .frame(minHeight: 24)
     }
-    .threadFont(13.5, relativeTo: .footnote)
-    .foregroundStyle(Palette.threadMuted)
-    .frame(minHeight: 24)
   }
 
   private var mark: (icon: ImageResource, color: Color) {

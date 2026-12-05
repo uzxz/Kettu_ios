@@ -40,24 +40,26 @@ struct TaskPanelPage: View {
   let panel: TaskPanel
   let model: TaskPageModel
   let session: SessionModel?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var worktree: String? { model.summary.map { $0.worktreePath ?? $0.projectPath } }
 
   var body: some View {
-    Group {
-      switch panel {
-      case .files:
-        if let session, let worktree {
-          FilesPage(session: session, projectPath: worktree, mentions: false)
+    WithPerceptionTracking {
+      Group {
+        switch panel {
+        case .files:
+          if let session, let worktree {
+            FilesPage(session: session, projectPath: worktree, mentions: false)
+          }
+        case .changes:
+          if let session, let worktree { ChangesPage(session: session, projectPath: worktree) }
+        case .documents:
+          documentsList
         }
-      case .changes:
-        if let session, let worktree { ChangesPage(session: session, projectPath: worktree) }
-      case .documents:
-        documentsList
       }
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
     }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
   }
 
   /// The documents handed in, newest first, each at the version its round handed in.

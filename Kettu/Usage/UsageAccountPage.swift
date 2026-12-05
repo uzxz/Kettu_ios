@@ -7,7 +7,7 @@ import SwiftUI
 struct UsageAccountPage: View {
   let host: HostModel
   let cardId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @AppStorage(PlanLimitDisplayMode.storageKey) private var displayMode = PlanLimitDisplayMode.used
   @State private var refreshing = false
   @State private var failed = false
@@ -29,80 +29,82 @@ struct UsageAccountPage: View {
   }
 
   var body: some View {
-    let card = card
-    ScrollView {
-      if let card {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-          content(card, now: context.date.timeIntervalSince1970 * 1000)
+    WithPerceptionTracking {
+      let card = card
+      ScrollView {
+        if let card {
+          TimelineView(.periodic(from: .now, by: 30)) { context in
+            content(card, now: context.date.timeIntervalSince1970 * 1000)
+          }
+          .padding(.bottom, 32)
+        } else {
+          KettuContentUnavailableView(
+            "No plan limits", image: .speed,
+            description: Text("This account no longer reports plan limits on \(host.displayName)."))
         }
-        .padding(.bottom, 32)
-      } else {
-        KettuContentUnavailableView(
-          "No plan limits", image: .speed,
-          description: Text("This account no longer reports plan limits on \(host.displayName)."))
       }
-    }
-    .listGround()
-    .navigationTitle(card.map(title) ?? String(localized: "Plan limits"))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if let card {
-        ToolbarItem(placement: .principal) {
-          VStack(spacing: 0) {
-            HStack(spacing: 6) {
-              AgentMark(card.agentId, size: 16)
-              Text(verbatim: title(card)).font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
+      .listGround()
+      .navigationTitle(card.map(title) ?? String(localized: "Plan limits"))
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if let card {
+          ToolbarItem(placement: .principal) {
+            VStack(spacing: 0) {
+              HStack(spacing: 6) {
+                AgentMark(card.agentId, size: 16)
+                Text(verbatim: title(card)).font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
+              }
+              Text(verbatim: accountLine(card)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
             }
-            Text(verbatim: accountLine(card)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+            .accessibilityElement(children: .combine)
           }
-          .accessibilityElement(children: .combine)
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button {
-            Task { await refresh(card) }
-          } label: {
-            if refreshing {
-              ProgressView().controlSize(.small)
-            } else {
-              Image(icon: .refresh).font(Typography.icon(20))
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              Task { await refresh(card) }
+            } label: {
+              if refreshing {
+                ProgressView().controlSize(.small)
+              } else {
+                Image(icon: .refresh).font(Typography.icon(20))
+              }
             }
+            .disabled(refreshing || !card.places.contains { app.host($0.hostId)?.state.isConnected == true })
+            .accessibilityLabel("Read again")
           }
-          .disabled(refreshing || !card.places.contains { app.host($0.hostId)?.state.isConnected == true })
-          .accessibilityLabel("Read again")
         }
       }
-    }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .overlay(alignment: .bottom) {
-      if let notice {
-        ToastPill(icon: .check, text: Text(verbatim: notice))
-          .padding(.bottom, 24)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .task(id: notice) {
-            kettuAnnounce(notice)
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation { self.notice = nil }
-          }
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .overlay(alignment: .bottom) {
+        if let notice {
+          ToastPill(icon: .check, text: Text(verbatim: notice))
+            .padding(.bottom, 24)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: notice) {
+              kettuAnnounce(notice)
+              try? await Task.sleep(for: .seconds(4))
+              withAnimation { self.notice = nil }
+            }
+        }
       }
-    }
-    .sheet(item: $spending) { request in
-      UsageResetSheet(card: request.card, title: request.title) { message in
-        withAnimation { notice = message }
+      .sheet(item: $spending) { request in
+        UsageResetSheet(card: request.card, title: request.title) { message in
+          withAnimation { notice = message }
+        }
       }
-    }
-    .task(id: card?.places.map { "\($0.hostId)/\(app.host($0.hostId)?.state.isConnected == true)" }) {
-      await readToday()
-    }
-    #if DEBUG
-      .task {
-        // The gallery's reset frames open the sheet over the page.
-        guard UsageGallery.isOn, UsageGallery.stage?.hasPrefix("reset") == true, let card,
-          card.resets?.spendable == true
-        else { return }
-        try? await Task.sleep(for: .seconds(1))
-        spending = ResetRequest(card: card, title: title(card))
+      .task(id: card?.places.map { "\($0.hostId)/\(app.host($0.hostId)?.state.isConnected == true)" }) {
+        await readToday()
       }
-    #endif
+      #if DEBUG
+        .task {
+          // The gallery's reset frames open the sheet over the page.
+          guard UsageGallery.isOn, UsageGallery.stage?.hasPrefix("reset") == true, let card,
+            card.resets?.spendable == true
+          else { return }
+          try? await Task.sleep(for: .seconds(1))
+          spending = ResetRequest(card: card, title: title(card))
+        }
+      #endif
+    }
   }
 
   private func title(_ card: PlanCard) -> String {

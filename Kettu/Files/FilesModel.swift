@@ -1,11 +1,10 @@
 import CryptoKit
 import KettuKit
-import Observation
 import SwiftUI
 
 /// The Files page's state: the project's files, their uncommitted changes, which folders are
 /// open, and what the filter or the content search found.
-@Observable
+@Perceptible
 final class FilesModel {
   enum Search {
     case idle
@@ -52,7 +51,7 @@ final class FilesModel {
     var expanded: Set<String>
   }
 
-  @ObservationIgnored private static var saved: [String: Saved] = [:]
+  @PerceptionIgnored private static var saved: [String: Saved] = [:]
 
   private var key: String { "\(host.id)\n\(projectPath)" }
 

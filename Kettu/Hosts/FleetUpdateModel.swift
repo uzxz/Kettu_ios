@@ -1,13 +1,12 @@
 import Foundation
 import KettuKit
-import Observation
 
 /// Coordinates one-click client updates across all paired computers from iOS.
 /// Reuses each host's `HostAdminModel` and `HostUpdateTracker` while applying the selected
 /// timing strategy, auto-answering safe confirmations (never with unsaved files), and isolating
 /// per-host failures.
 @MainActor
-@Observable
+@Perceptible
 final class FleetUpdateModel {
   var strategy: FleetUpdateStrategy = .whenIdle
   private(set) var checkingAll = false
@@ -16,8 +15,8 @@ final class FleetUpdateModel {
   private(set) var skippedHostIds: Set<String> = []
   private(set) var localErrors: [String: String] = [:]
 
-  @ObservationIgnored private var autoConfirmedRequestIds: Set<String> = []
-  @ObservationIgnored private var autoRestartedVersions: [String: String] = [:]
+  @PerceptionIgnored private var autoConfirmedRequestIds: Set<String> = []
+  @PerceptionIgnored private var autoRestartedVersions: [String: String] = [:]
 
   /// Attaches status listeners on all owner hosts so batch policy reacts immediately to events.
   func bind(hosts: [HostModel]) {

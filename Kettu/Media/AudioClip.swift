@@ -129,7 +129,7 @@ enum AudioLoading {
 
 /// The one sound playing in the app, as on the desktop: starting another stops it, and so does
 /// leaving the session. No lock screen controls.
-@Observable
+@Perceptible
 final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
   static let shared = AudioPlayback()
 
@@ -139,7 +139,7 @@ final class AudioPlayback: NSObject, AVAudioPlayerDelegate {
   /// Sounds the phone read but would not play, such as Opus in Ogg on some systems.
   private(set) var unplayable: Set<AudioSource.Origin> = []
   private var rates: [AudioSource.Origin: Float] = [:]
-  @ObservationIgnored private var player: AVAudioPlayer?
+  @PerceptionIgnored private var player: AVAudioPlayer?
 
   static let speeds: [Float] = [1, 1.25, 1.5, 2, 0.75]
 
@@ -240,46 +240,48 @@ struct AudioClipView: View {
   }
 
   var body: some View {
-    Group {
-      switch state {
-      case .loading:
-        if hideMissing {
-          Color.clear.frame(width: 0, height: 0)
-        } else {
-          VStack(alignment: .leading, spacing: 6) {
-            player(nil)
-            MediaCaption(name: source.name, facts: [])
+    WithPerceptionTracking {
+      Group {
+        switch state {
+        case .loading:
+          if hideMissing {
+            Color.clear.frame(width: 0, height: 0)
+          } else {
+            VStack(alignment: .leading, spacing: 6) {
+              player(nil)
+              MediaCaption(name: source.name, facts: [])
+            }
           }
+        case .ready(let audio) where playback.unplayable.contains(source.origin):
+          FileCard(name: source.name, reason: Text("This sound's format can't be played here."), share: audio.file)
+        case .ready(let audio):
+          VStack(alignment: .leading, spacing: 6) {
+            player(audio)
+            MediaCaption(name: source.name, facts: [Self.clock(audio.duration)])
+          }
+        case .trouble(.forbidden):
+          EmptyView()
+        case .trouble(.notFound),
+          .trouble(.notMedia) where hideMissing:
+          EmptyView()
+        case .trouble(.notFound):
+          FileCard(
+            name: source.name, reason: Text(MediaFailure.notFound.localizedDescription), share: nil)
+        case .trouble(.notMedia):
+          FileCard(
+            name: source.name, reason: Text(MediaFailure.notMedia(.audio).localizedDescription), share: nil)
+        case .trouble(.unsupported(let file)):
+          FileCard(name: source.name, reason: Text("This sound's format can't be played here."), share: file)
+        case .trouble(.tooLarge):
+          FileCard(name: source.name, reason: Text("This sound is too large to play here."), share: nil)
+        case .trouble(.failed(let message)):
+          FileCard(name: source.name, reason: Text(message), share: nil)
         }
-      case .ready(let audio) where playback.unplayable.contains(source.origin):
-        FileCard(name: source.name, reason: Text("This sound's format can't be played here."), share: audio.file)
-      case .ready(let audio):
-        VStack(alignment: .leading, spacing: 6) {
-          player(audio)
-          MediaCaption(name: source.name, facts: [Self.clock(audio.duration)])
-        }
-      case .trouble(.forbidden):
-        EmptyView()
-      case .trouble(.notFound),
-        .trouble(.notMedia) where hideMissing:
-        EmptyView()
-      case .trouble(.notFound):
-        FileCard(
-          name: source.name, reason: Text(MediaFailure.notFound.localizedDescription), share: nil)
-      case .trouble(.notMedia):
-        FileCard(
-          name: source.name, reason: Text(MediaFailure.notMedia(.audio).localizedDescription), share: nil)
-      case .trouble(.unsupported(let file)):
-        FileCard(name: source.name, reason: Text("This sound's format can't be played here."), share: file)
-      case .trouble(.tooLarge):
-        FileCard(name: source.name, reason: Text("This sound is too large to play here."), share: nil)
-      case .trouble(.failed(let message)):
-        FileCard(name: source.name, reason: Text(message), share: nil)
       }
+      .frame(maxWidth: hideMissing && isSilent ? 0 : 420, alignment: .leading)
+      .padding(.top, hideMissing && isSilent ? 0 : topPadding)
+      .task(id: source.origin) { await load() }
     }
-    .frame(maxWidth: hideMissing && isSilent ? 0 : 420, alignment: .leading)
-    .padding(.top, hideMissing && isSilent ? 0 : topPadding)
-    .task(id: source.origin) { await load() }
   }
 
   private var isSilent: Bool {

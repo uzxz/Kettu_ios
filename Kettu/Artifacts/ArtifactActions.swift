@@ -18,65 +18,67 @@ struct ArtifactMenuItems: View {
   let openSession: (String) -> Void
   /// After it moved to Recently deleted, as the viewer closes.
   var deleted: (() -> Void)?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    Section {
-      if let published {
-        Button {
-          Task { await openInSafari(published) }
-        } label: {
+    WithPerceptionTracking {
+      Section {
+        if let published {
+          Button {
+            Task { await openInSafari(published) }
+          } label: {
+            Label {
+              Text("Open in Safari")
+            } icon: {
+              Image(icon: .external)
+            }
+          }
+        }
+        exports
+        if let published {
+          Button {
+            UIPasteboard.general.string = published.url
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+          } label: {
+            Label {
+              Text("Copy link")
+            } icon: {
+              Image(icon: .link)
+            }
+          }
+        }
+        Button(action: rename) {
           Label {
-            Text("Open in Safari")
+            Text("Rename…")
           } icon: {
-            Image(icon: .external)
+            Image(icon: .edit)
+          }
+        }
+        if host.summaries[artifact.sessionId] != nil {
+          Button {
+            openSession(artifact.sessionId)
+          } label: {
+            Label {
+              Text("Open its session")
+            } icon: {
+              Image(icon: .chat)
+            }
           }
         }
       }
-      exports
-      if let published {
-        Button {
-          UIPasteboard.general.string = published.url
-          UINotificationFeedbackGenerator().notificationOccurred(.success)
+      Section {
+        Button(role: .destructive) {
+          moveToTrash()
         } label: {
           Label {
-            Text("Copy link")
+            Text("Move to Recently Deleted")
           } icon: {
-            Image(icon: .link)
+            Image(icon: .trash)
           }
         }
+        .destructiveMenuIcon()
       }
-      Button(action: rename) {
-        Label {
-          Text("Rename…")
-        } icon: {
-          Image(icon: .edit)
-        }
-      }
-      if host.summaries[artifact.sessionId] != nil {
-        Button {
-          openSession(artifact.sessionId)
-        } label: {
-          Label {
-            Text("Open its session")
-          } icon: {
-            Image(icon: .chat)
-          }
-        }
-      }
-    }
-    Section {
-      Button(role: .destructive) {
-        moveToTrash()
-      } label: {
-        Label {
-          Text("Move to Recently Deleted")
-        } icon: {
-          Image(icon: .trash)
-        }
-      }
-      .destructiveMenuIcon()
     }
   }
 

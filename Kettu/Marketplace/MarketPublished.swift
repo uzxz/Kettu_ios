@@ -83,17 +83,19 @@ private enum SessionLinks {
 struct PublishedSections: View {
   let model: MarketplaceModel
   @Binding var sheet: MarketSheet?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var host: HostModel { model.host }
 
   var body: some View {
-    if let published = model.published {
-      content(published)
-    } else if let error = model.publishedError {
-      readFailed(error)
-    } else {
-      FormLoadingRow().padding(.vertical, 40).formBareRow()
+    WithPerceptionTracking {
+      if let published = model.published {
+        content(published)
+      } else if let error = model.publishedError {
+        readFailed(error)
+      } else {
+        FormLoadingRow().padding(.vertical, 40).formBareRow()
+      }
     }
   }
 
@@ -358,31 +360,33 @@ private struct ReviewRow: View {
   let version: MineVersion
 
   var body: some View {
-    NavigationLink {
-      MineListingPage(model: model, listingId: listing.id)
-    } label: {
-      HStack(alignment: .top, spacing: 12) {
-        MarketTile(art: .community(kind: listing.kind, slug: listing.slug), size: .list)
-        VStack(alignment: .leading, spacing: 0) {
-          HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(verbatim: "\(listing.name) \(version.version)")
-              .font(Typography.scaled(15.5, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
-            ReviewPill(held: version.status == .held).fixedSize()
+    WithPerceptionTracking {
+      NavigationLink {
+        MineListingPage(model: model, listingId: listing.id)
+      } label: {
+        HStack(alignment: .top, spacing: 12) {
+          MarketTile(art: .community(kind: listing.kind, slug: listing.slug), size: .list)
+          VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+              Text(verbatim: "\(listing.name) \(version.version)")
+                .font(Typography.scaled(15.5, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
+              ReviewPill(held: version.status == .held).fixedSize()
+            }
+            line.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2).lineSpacing(2)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 5)
+            if let current = listing.current {
+              Text("\(current) stays listed.").font(Typography.scaled(13.5, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3).padding(.top, 2)
+            }
           }
-          line.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2).lineSpacing(2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 5)
-          if let current = listing.current {
-            Text("\(current) stays listed.").font(Typography.scaled(13.5, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink3).padding(.top, 2)
-          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
       }
+      .navigationLinkIndicatorVisibility(.hidden)
+      .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
     }
-    .navigationLinkIndicatorVisibility(.hidden)
-    .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
   }
 
   private var line: Text {
@@ -411,61 +415,63 @@ private struct NeedRow: View {
   let draft: PublishDraft
   let listing: MineListing?
   @Binding var sheet: MarketSheet?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var busy = false
   @State private var confirming = false
 
   private var host: HostModel { model.host }
 
   var body: some View {
-    let manifest = draft.manifest
-    HStack(alignment: .top, spacing: 12) {
-      MarketTile(art: .community(kind: manifest.kind, slug: manifest.slug), size: .list)
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-          Text(verbatim: "\(manifest.name) \(manifest.version)")
-            .font(Typography.scaled(15.5, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
-          Group {
-            if draft.refused {
-              Text("Failed the check").foregroundStyle(Palette.dangerStrong)
-            } else {
-              Text("Not published").foregroundStyle(Palette.warning)
+    WithPerceptionTracking {
+      let manifest = draft.manifest
+      HStack(alignment: .top, spacing: 12) {
+        MarketTile(art: .community(kind: manifest.kind, slug: manifest.slug), size: .list)
+        VStack(alignment: .leading, spacing: 0) {
+          HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(verbatim: "\(manifest.name) \(manifest.version)")
+              .font(Typography.scaled(15.5, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
+            Group {
+              if draft.refused {
+                Text("Failed the check").foregroundStyle(Palette.dangerStrong)
+              } else {
+                Text("Not published").foregroundStyle(Palette.warning)
+              }
             }
+            .font(Typography.scaled(12.5, .medium, relativeTo: .caption)).lineLimit(1).fixedSize()
           }
-          .font(Typography.scaled(12.5, .medium, relativeTo: .caption)).lineLimit(1).fixedSize()
-        }
-        line.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2).lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 5)
-          .environment(\.openURL, SessionLinks.action(app, hostId: host.id))
-        if model.canPublish {
-          HStack(spacing: 8) {
-            if draft.refused {
-              Button("Check again") { sheet = .publishCheck(path: draft.path, draftId: draft.id) }
-                .buttonStyle(.secondary(.small))
-              Button("Withdraw \(manifest.version)", role: .destructive) { confirming = true }
-                .buttonStyle(.danger(.small))
-            } else {
-              Button("Review and publish") { sheet = .publishCheck(path: draft.path, draftId: draft.id) }
-                .buttonStyle(.primary(.small))
-              Button("Discard") { discard() }.buttonStyle(.secondary(.small))
+          line.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink2).lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 5)
+            .environment(\.openURL, SessionLinks.action(app, hostId: host.id))
+          if model.canPublish {
+            HStack(spacing: 8) {
+              if draft.refused {
+                Button("Check again") { sheet = .publishCheck(path: draft.path, draftId: draft.id) }
+                  .buttonStyle(.secondary(.small))
+                Button("Withdraw \(manifest.version)", role: .destructive) { confirming = true }
+                  .buttonStyle(.danger(.small))
+              } else {
+                Button("Review and publish") { sheet = .publishCheck(path: draft.path, draftId: draft.id) }
+                  .buttonStyle(.primary(.small))
+                Button("Discard") { discard() }.buttonStyle(.secondary(.small))
+              }
+              if busy { ProgressView().controlSize(.small) }
             }
-            if busy { ProgressView().controlSize(.small) }
+            .disabled(busy)
+            .padding(.top, 10)
           }
-          .disabled(busy)
-          .padding(.top, 10)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-    }
-    .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-    .alert(Text("Withdraw \(manifest.version)?"), isPresented: $confirming) {
-      Button("Cancel", role: .cancel) {}
-      Button("Withdraw", role: .destructive) { discard() }
-    } message: {
-      if let current = listing?.current {
-        Text("It isn't published, and \(current) stays listed.")
+      .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+      .alert(Text("Withdraw \(manifest.version)?"), isPresented: $confirming) {
+        Button("Cancel", role: .cancel) {}
+        Button("Withdraw", role: .destructive) { discard() }
+      } message: {
+        if let current = listing?.current {
+          Text("It isn't published, and \(current) stays listed.")
+        }
       }
     }
   }
@@ -504,34 +510,36 @@ private struct NeedRow: View {
 struct PublishMenu: View {
   let model: MarketplaceModel
   @Binding var sheet: MarketSheet?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Menu {
-      Button {
-        model.askToPublish(app, prompt: PublishedSections.askPrompt, folder: nil)
-      } label: {
-        Label {
-          Text("Ask an agent")
-          Text("Start a session that publishes a folder")
-        } icon: {
-          Image(icon: .chat)
+    WithPerceptionTracking {
+      Menu {
+        Button {
+          model.askToPublish(app, prompt: PublishedSections.askPrompt, folder: nil)
+        } label: {
+          Label {
+            Text("Ask an agent")
+            Text("Start a session that publishes a folder")
+          } icon: {
+            Image(icon: .chat)
+          }
         }
-      }
-      Button {
-        sheet = .publishFolder
-      } label: {
-        Label {
-          Text("From a folder…")
-          Text("Kettu checks it and asks you to confirm")
-        } icon: {
-          Image(icon: .folder)
+        Button {
+          sheet = .publishFolder
+        } label: {
+          Label {
+            Text("From a folder…")
+            Text("Kettu checks it and asks you to confirm")
+          } icon: {
+            Image(icon: .folder)
+          }
         }
+      } label: {
+        Text("Publish")
       }
-    } label: {
-      Text("Publish")
+      .disabled(!model.host.state.isConnected || !model.canPublish)
     }
-    .disabled(!model.host.state.isConnected || !model.canPublish)
   }
 }
 
@@ -543,20 +551,22 @@ struct PublishFolderSheet: View {
   let model: MarketplaceModel
 
   var body: some View {
-    HostFolderBrowser(
-      host: model.host, action: "Check", verb: "Checks",
-      note: Text("Kettu checks the folder on \(model.host.displayName). Nothing is uploaded until you confirm."),
-      mark: { listing in
-        let names = Set(listing.entries.map(\.name))
-        if names.contains("SKILL.md") { return "Skill" }
-        if names.contains("server.json") { return "MCP server" }
-        if names.contains(".claude-plugin") || names.contains(".codex-plugin") { return "Plugin" }
-        return nil
-      },
-      next: { path, close in
-        AnyView(PublishCheckPage(model: model, path: path, draftId: nil, close: close))
-      },
-      choose: { _ in })
+    WithPerceptionTracking {
+      HostFolderBrowser(
+        host: model.host, action: "Check", verb: "Checks",
+        note: Text("Kettu checks the folder on \(model.host.displayName). Nothing is uploaded until you confirm."),
+        mark: { listing in
+          let names = Set(listing.entries.map(\.name))
+          if names.contains("SKILL.md") { return "Skill" }
+          if names.contains("server.json") { return "MCP server" }
+          if names.contains(".claude-plugin") || names.contains(".codex-plugin") { return "Plugin" }
+          return nil
+        },
+        next: { path, close in
+          AnyView(PublishCheckPage(model: model, path: path, draftId: nil, close: close))
+        },
+        choose: { _ in })
+    }
   }
 }
 
@@ -568,13 +578,15 @@ struct PublishCheckSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    NavigationStack {
-      PublishCheckPage(model: model, path: path, draftId: draftId) { dismiss() }
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button("Close", icon: .close) { dismiss() }
+    WithPerceptionTracking {
+      NavigationStack {
+        PublishCheckPage(model: model, path: path, draftId: draftId) { dismiss() }
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Close", icon: .close) { dismiss() }
+            }
           }
-        }
+      }
     }
   }
 }
@@ -610,68 +622,70 @@ private struct PublishCheckPage: View {
   }
 
   var body: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        if let plan {
-          if let ask = plan.ask, plan.problems.isEmpty {
-            Label {
-              Text(
-                "Checked \(Text(verbatim: InstalledList.homeShort(path)).font(Typography.mono(14, relativeTo: .subheadline))) on \(host.displayName)"
-              )
-            } icon: {
-              Image(icon: .checkCircle).foregroundStyle(Palette.ok)
+    WithPerceptionTracking {
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if let plan {
+            if let ask = plan.ask, plan.problems.isEmpty {
+              Label {
+                Text(
+                  "Checked \(Text(verbatim: InstalledList.homeShort(path)).font(Typography.mono(14, relativeTo: .subheadline))) on \(host.displayName)"
+                )
+              } icon: {
+                Image(icon: .checkCircle).foregroundStyle(Palette.ok)
+              }
+              .font(.subheadline).foregroundStyle(.secondary)
+              PublishCard(
+                entry: ask, host: host, agentName: draftAgent,
+                laterTitle: draftId == nil ? String(localized: "Cancel") : nil
+              ) { decision, visibility, notes, handle in
+                if decision == .later {
+                  close()
+                  return
+                }
+                do {
+                  try await model.publishFolder(
+                    path, draftId: draftId, visibility: visibility, notes: notes, handle: handle, name: ask.item.name,
+                    version: ask.version)
+                  close()
+                } catch let error as HostRequestError where !error.problems.isEmpty {
+                  throw PublishRefusal(message: error.localizedDescription, problems: error.problems)
+                }
+              }
+            } else {
+              problems(plan)
             }
-            .font(.subheadline).foregroundStyle(.secondary)
-            PublishCard(
-              entry: ask, host: host, agentName: draftAgent,
-              laterTitle: draftId == nil ? String(localized: "Cancel") : nil
-            ) { decision, visibility, notes, handle in
-              if decision == .later {
-                close()
-                return
+          } else if let failure {
+            Label {
+              VStack(alignment: .leading, spacing: 4) {
+                Text("Couldn't publish: \(failure)").fixedSize(horizontal: false, vertical: true)
+                Button("Check again") { attempt += 1 }.font(.subheadline.weight(.medium))
               }
-              do {
-                try await model.publishFolder(
-                  path, draftId: draftId, visibility: visibility, notes: notes, handle: handle, name: ask.item.name,
-                  version: ask.version)
-                close()
-              } catch let error as HostRequestError where !error.problems.isEmpty {
-                throw PublishRefusal(message: error.localizedDescription, problems: error.problems)
-              }
+            } icon: {
+              Image(icon: .alert).foregroundStyle(Palette.warning)
             }
           } else {
-            problems(plan)
-          }
-        } else if let failure {
-          Label {
-            VStack(alignment: .leading, spacing: 4) {
-              Text("Couldn't publish: \(failure)").fixedSize(horizontal: false, vertical: true)
-              Button("Check again") { attempt += 1 }.font(.subheadline.weight(.medium))
+            VStack(spacing: 10) {
+              ProgressView().controlSize(.large)
+              Text("Checking \(InstalledList.homeShort(path))…").font(.subheadline).foregroundStyle(.secondary)
             }
-          } icon: {
-            Image(icon: .alert).foregroundStyle(Palette.warning)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 60)
           }
-        } else {
-          VStack(spacing: 10) {
-            ProgressView().controlSize(.large)
-            Text("Checking \(InstalledList.homeShort(path))…").font(.subheadline).foregroundStyle(.secondary)
-          }
-          .frame(maxWidth: .infinity)
-          .padding(.top, 60)
         }
+        .padding(16)
       }
-      .padding(16)
-    }
-    .background(Palette.desk)
-    .navigationTitle(draftId == nil ? Text("Publish from a folder") : Text("Review and publish"))
-    .navigationBarTitleDisplayMode(.inline)
-    .task(id: attempt) {
-      plan = nil
-      failure = nil
-      do {
-        plan = try await host.client.checkFolder(path, draftId: draftId)
-      } catch {
-        failure = error.localizedDescription
+      .background(Palette.desk)
+      .navigationTitle(draftId == nil ? Text("Publish from a folder") : Text("Review and publish"))
+      .navigationBarTitleDisplayMode(.inline)
+      .task(id: attempt) {
+        plan = nil
+        failure = nil
+        do {
+          plan = try await host.client.checkFolder(path, draftId: draftId)
+        } catch {
+          failure = error.localizedDescription
+        }
       }
     }
   }
@@ -719,49 +733,51 @@ struct ProfileSheet: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarketSheetHead(
-        title: String(localized: "Edit your publisher profile"),
-        note: String(
-          localized: "Your publisher name shows on everything you publish. What people installed keeps working."))
-      MarketSheetCard {
-        HStack(spacing: 2) {
-          Text(verbatim: "@").foregroundStyle(.tertiary)
-          TextField("name", text: $handle)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .kettuOnChange(of: handle) { _, next in
-              if next.lowercased() != next { handle = next.lowercased() }
-              failure = nil
-            }
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        MarketSheetHead(
+          title: String(localized: "Edit your publisher profile"),
+          note: String(
+            localized: "Your publisher name shows on everything you publish. What people installed keeps working."))
+        MarketSheetCard {
+          HStack(spacing: 2) {
+            Text(verbatim: "@").foregroundStyle(.tertiary)
+            TextField("name", text: $handle)
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+              .kettuOnChange(of: handle) { _, next in
+                if next.lowercased() != next { handle = next.lowercased() }
+                failure = nil
+              }
+          }
+          .font(Typography.mono(15, relativeTo: .body))
+          .frame(minHeight: 46)
         }
-        .font(Typography.mono(15, relativeTo: .body))
-        .frame(minHeight: 46)
-      }
-      Text(
-        failure
-          ?? String(
-            localized:
-              "1 to 32 lowercase letters, digits and hyphens, starting and ending with a letter or digit.")
-      )
-      .font(.footnote).foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Palette.dangerStrong))
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.top, 8)
-      SheetButton(title: Text("Save"), busy: busy) {
-        busy = true
-        Task {
-          defer { busy = false }
-          do {
-            try await model.setPublisher(handle.trimmingCharacters(in: .whitespaces))
-            dismiss()
-          } catch {
-            failure = error.localizedDescription
+        Text(
+          failure
+            ?? String(
+              localized:
+                "1 to 32 lowercase letters, digits and hyphens, starting and ending with a letter or digit.")
+        )
+        .font(.footnote).foregroundStyle(failure == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(Palette.dangerStrong))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 8)
+        SheetButton(title: Text("Save"), busy: busy) {
+          busy = true
+          Task {
+            defer { busy = false }
+            do {
+              try await model.setPublisher(handle.trimmingCharacters(in: .whitespaces))
+              dismiss()
+            } catch {
+              failure = error.localizedDescription
+            }
           }
         }
+        .disabled(!valid || handle == current)
       }
-      .disabled(!valid || handle == current)
+      .onAppear { handle = current }
     }
-    .onAppear { handle = current }
   }
 }
 
@@ -788,73 +804,75 @@ struct EditListingSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          TextField("Name", text: $name)
-        } header: {
-          Text("Name")
-        } footer: {
-          FormFootnoteMark {
-            if !nameOk {
-              Text("One line of at most \(PublishLimits.name) characters.").foregroundStyle(Palette.dangerStrong)
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          Section {
+            TextField("Name", text: $name)
+          } header: {
+            Text("Name")
+          } footer: {
+            FormFootnoteMark {
+              if !nameOk {
+                Text("One line of at most \(PublishLimits.name) characters.").foregroundStyle(Palette.dangerStrong)
+              }
+            }
+          }
+          Section {
+            TextField("One line", text: $line, axis: .vertical).lineLimit(1...3)
+          } header: {
+            Text("One line")
+          } footer: {
+            FormFootnoteMark {
+              if !lineOk {
+                Text("One line of at most \(PublishLimits.line) characters.").foregroundStyle(Palette.dangerStrong)
+              }
+            }
+          }
+          Section {
+            TextField("About", text: $about, axis: .vertical).lineLimit(4...12)
+          } header: {
+            Text("About")
+          } footer: {
+            FormFootnoteMark {
+              Text("Shown on its page. Leave it empty to show none.")
+            }
+          }
+          Section {
+            Segmented(selection: $visibility, options: [.everyone, .onlyMe, .unlisted]) { Text($0.title) }
+              .disabled(listing.takenDown != nil)
+          } header: {
+            Text("Visible to")
+          } footer: {
+            FormFootnoteMark {
+              Text(visibility.hint)
+            }
+          }
+          if let failure {
+            Text(verbatim: failure).foregroundStyle(Palette.dangerStrong)
+          }
+        }
+        .formPage(Text("Edit \(listing.name)"))
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close) { dismiss() }
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            if busy {
+              ProgressView()
+            } else {
+              Button("Save", icon: .check, action: save)
+                .disabled(!nameOk || !lineOk || change.isEmpty)
             }
           }
         }
-        Section {
-          TextField("One line", text: $line, axis: .vertical).lineLimit(1...3)
-        } header: {
-          Text("One line")
-        } footer: {
-          FormFootnoteMark {
-            if !lineOk {
-              Text("One line of at most \(PublishLimits.line) characters.").foregroundStyle(Palette.dangerStrong)
-            }
-          }
-        }
-        Section {
-          TextField("About", text: $about, axis: .vertical).lineLimit(4...12)
-        } header: {
-          Text("About")
-        } footer: {
-          FormFootnoteMark {
-            Text("Shown on its page. Leave it empty to show none.")
-          }
-        }
-        Section {
-          Segmented(selection: $visibility, options: [.everyone, .onlyMe, .unlisted]) { Text($0.title) }
-            .disabled(listing.takenDown != nil)
-        } header: {
-          Text("Visible to")
-        } footer: {
-          FormFootnoteMark {
-            Text(visibility.hint)
-          }
-        }
-        if let failure {
-          Text(verbatim: failure).foregroundStyle(Palette.dangerStrong)
-        }
       }
-      .formPage(Text("Edit \(listing.name)"))
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close) { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy {
-            ProgressView()
-          } else {
-            Button("Save", icon: .check, action: save)
-              .disabled(!nameOk || !lineOk || change.isEmpty)
-          }
-        }
+      .onAppear {
+        name = listing.name
+        line = listing.description
+        about = listing.about ?? ""
+        visibility = listing.visibility
       }
-    }
-    .onAppear {
-      name = listing.name
-      line = listing.description
-      about = listing.about ?? ""
-      visibility = listing.visibility
     }
   }
 
@@ -893,46 +911,48 @@ struct VersionFilesSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    NavigationStack {
-      Form {
-        if let read {
-          if read.files.isEmpty {
-            Text("This version uploaded no files: it points to its server.").foregroundStyle(.secondary)
-          } else {
-            Section {
-              ForEach(read.files, id: \.path) { file in
-                LabeledContent {
-                  Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))
-                    .monospacedDigit()
-                } label: {
-                  Text(verbatim: file.path).font(Typography.mono(13.5, relativeTo: .footnote)).lineLimit(2)
-                    .truncationMode(.middle)
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          if let read {
+            if read.files.isEmpty {
+              Text("This version uploaded no files: it points to its server.").foregroundStyle(.secondary)
+            } else {
+              Section {
+                ForEach(read.files, id: \.path) { file in
+                  LabeledContent {
+                    Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))
+                      .monospacedDigit()
+                  } label: {
+                    Text(verbatim: file.path).font(Typography.mono(13.5, relativeTo: .footnote)).lineLimit(2)
+                      .truncationMode(.middle)
+                  }
+                }
+              } footer: {
+                FormFootnoteMark {
+                  Text("What this version uploaded, as installs download it.")
                 }
               }
-            } footer: {
-              FormFootnoteMark {
-                Text("What this version uploaded, as installs download it.")
-              }
             }
+          } else if let failure {
+            Text(verbatim: failure).foregroundStyle(.secondary)
+          } else {
+            FormLoadingRow()
           }
-        } else if let failure {
-          Text(verbatim: failure).foregroundStyle(.secondary)
-        } else {
-          FormLoadingRow()
+        }
+        .formPage(Text("Files of \(listing.name) \(version)"))
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Close", icon: .close) { dismiss() }
+          }
         }
       }
-      .formPage(Text("Files of \(listing.name) \(version)"))
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Close", icon: .close) { dismiss() }
+      .task {
+        do {
+          read = try await model.host.client.versionFiles(listing.id, version: version)
+        } catch {
+          failure = error.localizedDescription
         }
-      }
-    }
-    .task {
-      do {
-        read = try await model.host.client.versionFiles(listing.id, version: version)
-      } catch {
-        failure = error.localizedDescription
       }
     }
   }
@@ -945,7 +965,7 @@ struct VersionFilesSheet: View {
 struct MineListingPage: View {
   let model: MarketplaceModel
   let listingId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var sheet: MarketSheet?
   @State private var unlisting = false
@@ -956,31 +976,33 @@ struct MineListingPage: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    let published = model.published
-    Group {
-      if let listing = published?.mine?.listings.first(where: { $0.id == listingId }), let published {
-        page(listing, published: published)
-      } else if published != nil {
-        KettuContentUnavailableView(
-          "This isn't one of yours", image: .folderSearch, description: Text("It may have been deleted."))
-      } else {
-        ProgressView()
+    WithPerceptionTracking {
+      let published = model.published
+      Group {
+        if let listing = published?.mine?.listings.first(where: { $0.id == listingId }), let published {
+          page(listing, published: published)
+        } else if published != nil {
+          KettuContentUnavailableView(
+            "This isn't one of yours", image: .folderSearch, description: Text("It may have been deleted."))
+        } else {
+          ProgressView()
+        }
       }
-    }
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 8)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 8)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
       }
+      .animation(.kettuSnappy, value: model.toast)
+      .navigationDestination(isPresented: $preview) {
+        CommunityItemPage(model: model, listingId: listingId, name: "", preview: true)
+      }
+      .environment(\.openURL, SessionLinks.action(app, hostId: host.id))
     }
-    .animation(.kettuSnappy, value: model.toast)
-    .navigationDestination(isPresented: $preview) {
-      CommunityItemPage(model: model, listingId: listingId, name: "", preview: true)
-    }
-    .environment(\.openURL, SessionLinks.action(app, hostId: host.id))
   }
 
   private func page(_ listing: MineListing, published: MarketPublished) -> some View {

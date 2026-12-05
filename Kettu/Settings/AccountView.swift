@@ -5,87 +5,89 @@ import SwiftUI
 /// signed in to it, one signed out by a swipe; and deleting the account on kettu.sh. The app sells
 /// nothing and links to no purchase.
 struct AccountView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var clients: [AccountClient]?
   @State private var failed = false
   @State private var problem: String?
 
   var body: some View {
-    Form {
-      if let account = app.account.account {
-        Section {
-          profile(account).formBareRow()
-        } footer: {
-          FormFootnoteMark {
-            Text("Your name, photo and email are changed on kettu.sh.")
-              .frame(maxWidth: .infinity, alignment: .center)
-              .multilineTextAlignment(.center)
-          }
-        }
-        if let plan = account.plan {
+    WithPerceptionTracking {
+      Form {
+        if let account = app.account.account {
           Section {
-            if let limits = PlanLimits(account: account) {
-              VStack(spacing: 12) {
-                AccountLimitBar(
-                  title: Text("Devices"), value: Text(limits.devicesCount), fraction: limits.devicesFraction,
-                  large: true)
-                AccountLimitBar(
-                  title: Text("Cloud storage"), value: Text(verbatim: limits.storageInPlanUnit),
-                  fraction: limits.storageFraction, large: true)
-              }
-              .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-            }
-          } header: {
-            Text(LocalizedStringResource("Subscription plan", defaultValue: "Plan"))
-            Spacer(minLength: 8)
-            Pill(Text(verbatim: plan.name))
+            profile(account).formBareRow()
           } footer: {
             FormFootnoteMark {
-              Text("Every app signed in to your account counts as a device, your computers included.")
+              Text("Your name, photo and email are changed on kettu.sh.")
+                .frame(maxWidth: .infinity, alignment: .center)
+                .multilineTextAlignment(.center)
+            }
+          }
+          if let plan = account.plan {
+            Section {
+              if let limits = PlanLimits(account: account) {
+                VStack(spacing: 12) {
+                  AccountLimitBar(
+                    title: Text("Devices"), value: Text(limits.devicesCount), fraction: limits.devicesFraction,
+                    large: true)
+                  AccountLimitBar(
+                    title: Text("Cloud storage"), value: Text(verbatim: limits.storageInPlanUnit),
+                    fraction: limits.storageFraction, large: true)
+                }
+                .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+              }
+            } header: {
+              Text(LocalizedStringResource("Subscription plan", defaultValue: "Plan"))
+              Spacer(minLength: 8)
+              Pill(Text(verbatim: plan.name))
+            } footer: {
+              FormFootnoteMark {
+                Text("Every app signed in to your account counts as a device, your computers included.")
+              }
             }
           }
         }
-      }
-      Section {
-        devices
-      } header: {
-        Text("Signed in on")
-      } footer: {
-        FormFootnoteMark {
-          Text("Swipe a row to sign it out. A computer you sign out stays paired and still works on your own network.")
-        }
-      }
-      Section {
-        Link(destination: app.account.manageURL) {
-          LabeledContent {
-            Image(icon: .external).font(Typography.icon(15)).foregroundStyle(Palette.faint)
-          } label: {
-            Label("Delete account…", icon: .trash).labelStyle(DangerLabelStyle())
+        Section {
+          devices
+        } header: {
+          Text("Signed in on")
+        } footer: {
+          FormFootnoteMark {
+            Text("Swipe a row to sign it out. A computer you sign out stays paired and still works on your own network.")
           }
         }
-      } footer: {
-        FormFootnoteMark {
-          Text("Opens kettu.sh, where you export your data or delete the account.")
+        Section {
+          Link(destination: app.account.manageURL) {
+            LabeledContent {
+              Image(icon: .external).font(Typography.icon(15)).foregroundStyle(Palette.faint)
+            } label: {
+              Label("Delete account…", icon: .trash).labelStyle(DangerLabelStyle())
+            }
+          }
+        } footer: {
+          FormFootnoteMark {
+            Text("Opens kettu.sh, where you export your data or delete the account.")
+          }
         }
       }
-    }
-    .formPage(Text("Account"))
-    .task {
-      await app.account.refresh()
-      await load()
-    }
-    .refreshable {
-      await app.account.refresh()
-      await load()
-    }
-    .kettuOnChange(of: app.account.isSignedIn) { if !app.account.isSignedIn { dismiss() } }
-    .alert(
-      "Couldn't sign out the device", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(problem ?? "")
+      .formPage(Text("Account"))
+      .task {
+        await app.account.refresh()
+        await load()
+      }
+      .refreshable {
+        await app.account.refresh()
+        await load()
+      }
+      .kettuOnChange(of: app.account.isSignedIn) { if !app.account.isSignedIn { dismiss() } }
+      .alert(
+        "Couldn't sign out the device", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(problem ?? "")
+      }
     }
   }
 

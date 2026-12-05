@@ -12,27 +12,29 @@ struct CarriedRef: View {
   var pictureHeight: CGFloat = 288
 
   var body: some View {
-    switch ref {
-    case .image:
-      if let item = MediaItem(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
-        CarriedPicture(item: item, model: model, maxHeight: pictureHeight)
+    WithPerceptionTracking {
+      switch ref {
+      case .image:
+        if let item = MediaItem(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
+          CarriedPicture(item: item, model: model, maxHeight: pictureHeight)
+        }
+      case .video:
+        if let item = MediaItem(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
+          VideoPoster(item: item, model: model)
+        }
+      case .audio:
+        if let source = AudioSource(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
+          AudioClipView(source: source, host: model.host)
+        }
+      case .link(let uri, let name):
+        LinkChip(uri: uri, name: name)
+      case .attachment(let attachment):
+        Text(verbatim: attachment.name).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
+      case .terminal(_, let label), .page(_, let label), .device(_, let label), .unsupported(let label):
+        Text(verbatim: label).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
+      case .plugin(let mention):
+        Text(verbatim: mention.name).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
       }
-    case .video:
-      if let item = MediaItem(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
-        VideoPoster(item: item, model: model)
-      }
-    case .audio:
-      if let source = AudioSource(ref: ref, sessionId: model.id, entryId: entryId, index: index) {
-        AudioClipView(source: source, host: model.host)
-      }
-    case .link(let uri, let name):
-      LinkChip(uri: uri, name: name)
-    case .attachment(let attachment):
-      Text(verbatim: attachment.name).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
-    case .terminal(_, let label), .page(_, let label), .device(_, let label), .unsupported(let label):
-      Text(verbatim: label).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
-    case .plugin(let mention):
-      Text(verbatim: mention.name).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
     }
   }
 }
@@ -52,46 +54,48 @@ struct CarriedPicture: View {
   private static let widest: CGFloat = 600
 
   var body: some View {
-    Group {
-      if let picture {
-        VStack(alignment: .leading, spacing: 6) {
-          Button {
-            model.view(item)
-          } label: {
-            // The edge goes round the fitted picture, not the larger box it may fit in.
-            Image(uiImage: picture.image)
-              .resizable()
-              .scaledToFit()
-              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
-              )
-              .mediaZoomSource(item)
-              .frame(maxWidth: min(picture.image.size.width, Self.widest), maxHeight: maxHeight, alignment: .leading)
+    WithPerceptionTracking {
+      Group {
+        if let picture {
+          VStack(alignment: .leading, spacing: 6) {
+            Button {
+              model.view(item)
+            } label: {
+              // The edge goes round the fitted picture, not the larger box it may fit in.
+              Image(uiImage: picture.image)
+                .resizable()
+                .scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                  RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
+                )
+                .mediaZoomSource(item)
+                .frame(maxWidth: min(picture.image.size.width, Self.widest), maxHeight: maxHeight, alignment: .leading)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(item.name))
+            .accessibilityAddTraits(.isImage)
+            MediaCaption(name: item.name, facts: [Self.pixels(picture)])
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text(item.name))
-          .accessibilityAddTraits(.isImage)
-          MediaCaption(name: item.name, facts: [Self.pixels(picture)])
+        } else if failed {
+          Text("This picture can't be shown here.").threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
+        } else {
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Palette.subtle)
+            .frame(width: 160, height: min(120, maxHeight))
+            .shimmering()
         }
-      } else if failed {
-        Text("This picture can't be shown here.").threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
-      } else {
-        RoundedRectangle(cornerRadius: 12, style: .continuous)
-          .fill(Palette.subtle)
-          .frame(width: 160, height: min(120, maxHeight))
-          .shimmering()
       }
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .task(id: item.id) {
-      guard picture == nil else { return }
-      do {
-        picture = try await MediaLoading.picture(
-          item, host: model.host, fitting: CGSize(width: Self.widest, height: maxHeight), scale: displayScale)
-      } catch is CancellationError {
-      } catch {
-        failed = true
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .task(id: item.id) {
+        guard picture == nil else { return }
+        do {
+          picture = try await MediaLoading.picture(
+            item, host: model.host, fitting: CGSize(width: Self.widest, height: maxHeight), scale: displayScale)
+        } catch is CancellationError {
+        } catch {
+          failed = true
+        }
       }
     }
   }
@@ -118,58 +122,60 @@ struct ToolPicture: View {
   @State private var failed = false
 
   var body: some View {
-    Button {
-      model.view(item)
-    } label: {
-      HStack(alignment: .bottom, spacing: 12) {
-        Group {
+    WithPerceptionTracking {
+      Button {
+        model.view(item)
+      } label: {
+        HStack(alignment: .bottom, spacing: 12) {
+          Group {
+            if let picture {
+              let fitted = Self.fitted(picture.image.size)
+              Image(uiImage: picture.image)
+                .resizable()
+                .frame(width: fitted.width, height: fitted.height)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                  RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
+                )
+                .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+                .mediaZoomSource(item)
+            } else if failed {
+              Image(icon: .image).font(Typography.icon(16)).foregroundStyle(Palette.ink3)
+                .frame(width: 60, height: 44)
+                .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            } else {
+              RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.subtle).frame(width: 74, height: 120)
+                .shimmering()
+            }
+          }
           if let picture {
-            let fitted = Self.fitted(picture.image.size)
-            Image(uiImage: picture.image)
-              .resizable()
-              .frame(width: fitted.width, height: fitted.height)
-              .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
-              )
-              .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
-              .mediaZoomSource(item)
+            VStack(alignment: .leading, spacing: 2) {
+              Text(verbatim: CarriedPicture.pixels(picture)).threadFont(13, relativeTo: .footnote)
+                .foregroundStyle(Palette.ink2)
+                .monospacedDigit()
+              Text("Tap to open larger").threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
+            }
+            .padding(.bottom, 2)
           } else if failed {
-            Image(icon: .image).font(Typography.icon(16)).foregroundStyle(Palette.ink3)
-              .frame(width: 60, height: 44)
-              .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-          } else {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Palette.subtle).frame(width: 74, height: 120)
-              .shimmering()
+            Text("This picture can't be shown here.").threadFont(12.5, relativeTo: .caption)
+              .foregroundStyle(Palette.ink3)
           }
+          Spacer(minLength: 0)
         }
-        if let picture {
-          VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: CarriedPicture.pixels(picture)).threadFont(13, relativeTo: .footnote)
-              .foregroundStyle(Palette.ink2)
-              .monospacedDigit()
-            Text("Tap to open larger").threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3)
-          }
-          .padding(.bottom, 2)
-        } else if failed {
-          Text("This picture can't be shown here.").threadFont(12.5, relativeTo: .caption)
-            .foregroundStyle(Palette.ink3)
-        }
-        Spacer(minLength: 0)
+        .contentShape(Rectangle())
       }
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .disabled(picture == nil)
-    .accessibilityLabel(Text("Open larger"))
-    .accessibilityAddTraits(.isImage)
-    .task(id: item.id) {
-      guard picture == nil else { return }
-      do {
-        picture = try await MediaLoading.picture(item, host: model.host)
-      } catch is CancellationError {
-      } catch {
-        failed = true
+      .buttonStyle(.plain)
+      .disabled(picture == nil)
+      .accessibilityLabel(Text("Open larger"))
+      .accessibilityAddTraits(.isImage)
+      .task(id: item.id) {
+        guard picture == nil else { return }
+        do {
+          picture = try await MediaLoading.picture(item, host: model.host)
+        } catch is CancellationError {
+        } catch {
+          failed = true
+        }
       }
     }
   }
@@ -190,50 +196,52 @@ struct VideoPoster: View {
   @State private var poster: VideoFacts?
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      Button {
-        model.view(item)
-      } label: {
-        ZStack {
-          Palette.toast
-          if let image = poster?.image {
-            Image(uiImage: image).resizable().scaledToFit()
-          }
-          Image(icon: .play)
-            .font(Typography.icon(18))
-            .foregroundStyle(.white)
-            .padding(.leading, 2)
-            .frame(width: 42, height: 42)
-            .background(.ultraThinMaterial.opacity(0.9), in: Circle())
-            .environment(\.colorScheme, .dark)
-            .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
-        }
-        .frame(width: 212, height: 119)
-        .overlay(alignment: .bottomTrailing) {
-          if let duration = poster?.duration {
-            Text(verbatim: AudioClipView.clock(duration))
-              .font(.system(size: 11.5, weight: .medium))
-              .monospacedDigit()
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 4) {
+        Button {
+          model.view(item)
+        } label: {
+          ZStack {
+            Palette.toast
+            if let image = poster?.image {
+              Image(uiImage: image).resizable().scaledToFit()
+            }
+            Image(icon: .play)
+              .font(Typography.icon(18))
               .foregroundStyle(.white)
-              .padding(.horizontal, 6)
-              .frame(height: 20)
-              .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-              .padding(7)
+              .padding(.leading, 2)
+              .frame(width: 42, height: 42)
+              .background(.ultraThinMaterial.opacity(0.9), in: Circle())
+              .environment(\.colorScheme, .dark)
+              .overlay(Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5))
           }
+          .frame(width: 212, height: 119)
+          .overlay(alignment: .bottomTrailing) {
+            if let duration = poster?.duration {
+              Text(verbatim: AudioClipView.clock(duration))
+                .font(.system(size: 11.5, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 6)
+                .frame(height: 20)
+                .background(.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .padding(7)
+            }
+          }
+          .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+          .mediaZoomSource(item)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .mediaZoomSource(item)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Video, \(item.name)"))
+        MediaCaption(
+          name: item.name,
+          facts: [poster?.duration.map(AudioClipView.clock), poster?.size.map(FilePreview.bytes)].compactMap(\.self))
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel(Text("Video, \(item.name)"))
-      MediaCaption(
-        name: item.name,
-        facts: [poster?.duration.map(AudioClipView.clock), poster?.size.map(FilePreview.bytes)].compactMap(\.self))
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .task(id: item.id) {
-      guard poster == nil else { return }
-      poster = await VideoFacts.read(item, client: model.host.client)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .task(id: item.id) {
+        guard poster == nil else { return }
+        poster = await VideoFacts.read(item, client: model.host.client)
+      }
     }
   }
 }
@@ -296,32 +304,34 @@ struct LinkChip: View {
   let name: String
 
   var body: some View {
-    let url = URL(string: uri)
-    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
-    Button {
-      if let url { _ = LinkConfirmation.shared.ask(url) }
-    } label: {
-      HStack(spacing: 6) {
-        if let url, let icon = SiteIcons.shared.icon(for: url) {
-          Image(uiImage: icon).resizable().frame(width: 14, height: 14)
-        } else {
-          Image(icon: .globe).font(Typography.icon(13)).foregroundStyle(.secondary)
+    WithPerceptionTracking {
+      let url = URL(string: uri)
+      let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+      Button {
+        if let url { _ = LinkConfirmation.shared.ask(url) }
+      } label: {
+        HStack(spacing: 6) {
+          if let url, let icon = SiteIcons.shared.icon(for: url) {
+            Image(uiImage: icon).resizable().frame(width: 14, height: 14)
+          } else {
+            Image(icon: .globe).font(Typography.icon(13)).foregroundStyle(.secondary)
+          }
+          Text(verbatim: name.isEmpty ? uri : name).threadFont(13.5, .medium, relativeTo: .footnote)
+            .foregroundStyle(Palette.ink).lineLimit(1)
+          if let site = url?.host(), !name.isEmpty {
+            Text(verbatim: site).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3).lineLimit(1)
+          }
         }
-        Text(verbatim: name.isEmpty ? uri : name).threadFont(13.5, .medium, relativeTo: .footnote)
-          .foregroundStyle(Palette.ink).lineLimit(1)
-        if let site = url?.host(), !name.isEmpty {
-          Text(verbatim: site).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3).lineLimit(1)
-        }
+        .padding(.horizontal, 10)
+        .frame(minHeight: 30)
+        .background(Palette.card, in: shape)
+        .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+        .contentShape(shape)
       }
-      .padding(.horizontal, 10)
-      .frame(minHeight: 30)
-      .background(Palette.card, in: shape)
-      .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
-      .contentShape(shape)
+      .buttonStyle(.plain)
+      .accessibilityHint(Text(verbatim: uri))
+      .task(id: uri) { if let url { await SiteIcons.shared.load([url]) } }
     }
-    .buttonStyle(.plain)
-    .accessibilityHint(Text(verbatim: uri))
-    .task(id: uri) { if let url { await SiteIcons.shared.load([url]) } }
   }
 }
 
@@ -344,14 +354,16 @@ struct NamedAudio: View {
   }
 
   var body: some View {
-    if let projectPath = model.folder ?? model.projectPath {
-      VStack(alignment: .leading, spacing: 0) {
-        ForEach(references, id: \.self) { reference in
-          AudioClipView(
-            source: AudioSource(path: reference.path, projectPath: projectPath, sessionId: model.id),
-            host: model.host,
-            hideMissing: MediaReferences.shouldHideFailure(origin: reference.origin, path: reference.path),
-            topPadding: topPadding)
+    WithPerceptionTracking {
+      if let projectPath = model.folder ?? model.projectPath {
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(references, id: \.self) { reference in
+            AudioClipView(
+              source: AudioSource(path: reference.path, projectPath: projectPath, sessionId: model.id),
+              host: model.host,
+              hideMissing: MediaReferences.shouldHideFailure(origin: reference.origin, path: reference.path),
+              topPadding: topPadding)
+          }
         }
       }
     }

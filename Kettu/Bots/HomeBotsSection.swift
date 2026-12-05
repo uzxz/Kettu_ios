@@ -31,43 +31,45 @@ struct HostBot: Identifiable, Equatable {
 struct HomeBotsSection: View {
   let hosts: [HostModel]
   let filteredHostId: String?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private static let maxVisible = 3
 
   var body: some View {
-    let ordered = HostBot.ordered(from: hosts)
-    if !ordered.isEmpty {
-      let shown = Array(ordered.prefix(Self.maxVisible))
-      SectionTitle(text: Text("Bots"), count: shown.count) {
-        Button {
-          app.selection = nil
-          app.section = .bots
-        } label: {
-          HStack(spacing: 2) {
-            Text("All \(ordered.count)")
-              .monospacedDigit()
-            Image(icon: .chevronRight)
-              .font(Typography.icon(12, .semibold))
-          }
-          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-          .foregroundStyle(Palette.primaryInk)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-      }
-      VStack(spacing: 0) {
-        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-          BotCompactRow(host: item.host, bot: item.bot, showFolderIcon: false)
-            .overlay(alignment: .top) {
-              if index > 0 {
-                Rectangle()
-                  .fill(Palette.lineSubtle)
-                  .frame(height: 0.5)
-                  .padding(.leading, 76)
-                  .padding(.trailing, 20)
-              }
+    WithPerceptionTracking {
+      let ordered = HostBot.ordered(from: hosts)
+      if !ordered.isEmpty {
+        let shown = Array(ordered.prefix(Self.maxVisible))
+        SectionTitle(text: Text("Bots"), count: shown.count) {
+          Button {
+            app.selection = nil
+            app.section = .bots
+          } label: {
+            HStack(spacing: 2) {
+              Text("All \(ordered.count)")
+                .monospacedDigit()
+              Image(icon: .chevronRight)
+                .font(Typography.icon(12, .semibold))
             }
+            .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+            .foregroundStyle(Palette.primaryInk)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+        VStack(spacing: 0) {
+          ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
+            BotCompactRow(host: item.host, bot: item.bot, showFolderIcon: false)
+              .overlay(alignment: .top) {
+                if index > 0 {
+                  Rectangle()
+                    .fill(Palette.lineSubtle)
+                    .frame(height: 0.5)
+                    .padding(.leading, 76)
+                    .padding(.trailing, 20)
+                }
+              }
+          }
         }
       }
     }
@@ -86,129 +88,131 @@ struct BotCompactRow: View {
   var showFolderIcon: Bool = true
   var onEdit: (() -> Void)? = nil
   var onEditProjects: (() -> Void)? = nil
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let requests = host.requests(forBot: bot.id)
-    let channels = BotDisplay.activeChannels(for: bot, allChannels: host.botChannels)
-    let subtitle = BotDisplay.contactSubtitle(for: bot, requests: requests)
-    let needsCount = max(bot.needsYouCount, host.waitingBotWorkCount(for: bot.id))
-    let isWorking = bot.activeCount > 0 || bot.status == .running
-    let scope = BotDisplay.managedProjectsSummary(for: bot, host: host)
-    let hasConnectedChannel = channels.contains { $0.state == .connected }
+    WithPerceptionTracking {
+      let requests = host.requests(forBot: bot.id)
+      let channels = BotDisplay.activeChannels(for: bot, allChannels: host.botChannels)
+      let subtitle = BotDisplay.contactSubtitle(for: bot, requests: requests)
+      let needsCount = max(bot.needsYouCount, host.waitingBotWorkCount(for: bot.id))
+      let isWorking = bot.activeCount > 0 || bot.status == .running
+      let scope = BotDisplay.managedProjectsSummary(for: bot, host: host)
+      let hasConnectedChannel = channels.contains { $0.state == .connected }
 
-    Button {
-      app.open(BotRef(hostId: host.id, botId: bot.id))
-    } label: {
-      HStack(alignment: .center, spacing: 12) {
-        BotAvatarView(
-          avatar: bot.avatar,
-          size: 44,
-          status: needsCount > 0 ? .needsYou : bot.status,
-          host: host,
-          botId: bot.id,
-          fallbackName: bot.name,
-          ground: Palette.app,
-          showReadyDot: hasConnectedChannel && !bot.paused && host.state.isConnected
-        )
-
-        VStack(alignment: .leading, spacing: 2.5) {
-          // 第 1 行：名称 + 极简微点渠道标 + 最近时间
-          HStack(alignment: .center, spacing: 6) {
-            Text(verbatim: bot.name)
-              .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-
-            ForEach(channels.prefix(2)) { ch in
-              BotChannelMicroTag(channel: ch)
-            }
-
-            Spacer(minLength: 4)
-
-            if bot.sortTimestamp > 0 {
-              TimelineView(.periodic(from: .now, by: 60)) { context in
-                Text(verbatim: RelativeTime.short(bot.sortTimestamp, now: context.date))
-                  .font(Typography.scaled(12, relativeTo: .caption2))
-                  .foregroundStyle(Palette.faint)
-                  .monospacedDigit()
-              }
-              .fixedSize()
-            }
-          }
-
-          // 第 2 行：状态副标题 + 审批红标或运行点阵
-          HStack(alignment: .center, spacing: 8) {
-            subtitleText(subtitle)
-              .font(Typography.scaled(13.5, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink3)
-              .lineLimit(1)
-              .frame(maxWidth: .infinity, alignment: .leading)
-
-            if needsCount > 0 {
-              Text(needsCount, format: .number)
-                .font(Typography.scaled(11.5, .bold, relativeTo: .caption2))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(Palette.dangerStrong, in: Capsule())
-                .accessibilityLabel(Text("\(needsCount) waiting for approval"))
-            } else if isWorking {
-              DotMatrix(phase: .chase, size: 14)
-                .frame(width: 18, height: 18)
-                .accessibilityLabel(Text("Running"))
-            }
-          }
-
-          // 第 3 行：直显宿主机与受管项目范围
-          HStack(spacing: 5) {
-            Text(verbatim: scope.hostName)
-              .fixedSize()
-            Text(verbatim: "·")
-              .fixedSize()
-            if showFolderIcon && !scope.isAny {
-              Image(icon: .folder)
-                .font(Typography.icon(11))
-                .foregroundStyle(Palette.folder)
-                .fixedSize()
-            }
-            Text(verbatim: scope.projectsText)
-              .lineLimit(1)
-          }
-          .font(Typography.scaled(12, relativeTo: .caption2))
-          .foregroundStyle(Palette.faint)
-          .padding(.top, 0.5)
-        }
-      }
-      .padding(.horizontal, 20)
-      .padding(.vertical, 10)
-      .frame(minHeight: 66)
-      .contentShape(Rectangle())
-      .opacity(host.isOffline ? 0.52 : (bot.paused ? 0.72 : 1))
-    }
-    .buttonStyle(RowPressStyle())
-    .contextMenu {
       Button {
-        host.setBotPaused(bot.id, paused: !bot.paused)
+        app.open(BotRef(hostId: host.id, botId: bot.id))
       } label: {
-        Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
+        HStack(alignment: .center, spacing: 12) {
+          BotAvatarView(
+            avatar: bot.avatar,
+            size: 44,
+            status: needsCount > 0 ? .needsYou : bot.status,
+            host: host,
+            botId: bot.id,
+            fallbackName: bot.name,
+            ground: Palette.app,
+            showReadyDot: hasConnectedChannel && !bot.paused && host.state.isConnected
+          )
+
+          VStack(alignment: .leading, spacing: 2.5) {
+            // 第 1 行：名称 + 极简微点渠道标 + 最近时间
+            HStack(alignment: .center, spacing: 6) {
+              Text(verbatim: bot.name)
+                .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+
+              ForEach(channels.prefix(2)) { ch in
+                BotChannelMicroTag(channel: ch)
+              }
+
+              Spacer(minLength: 4)
+
+              if bot.sortTimestamp > 0 {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                  Text(verbatim: RelativeTime.short(bot.sortTimestamp, now: context.date))
+                    .font(Typography.scaled(12, relativeTo: .caption2))
+                    .foregroundStyle(Palette.faint)
+                    .monospacedDigit()
+                }
+                .fixedSize()
+              }
+            }
+
+            // 第 2 行：状态副标题 + 审批红标或运行点阵
+            HStack(alignment: .center, spacing: 8) {
+              subtitleText(subtitle)
+                .font(Typography.scaled(13.5, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+              if needsCount > 0 {
+                Text(needsCount, format: .number)
+                  .font(Typography.scaled(11.5, .bold, relativeTo: .caption2))
+                  .monospacedDigit()
+                  .foregroundStyle(.white)
+                  .padding(.horizontal, 6)
+                  .frame(minWidth: 20, minHeight: 20)
+                  .background(Palette.dangerStrong, in: Capsule())
+                  .accessibilityLabel(Text("\(needsCount) waiting for approval"))
+              } else if isWorking {
+                DotMatrix(phase: .chase, size: 14)
+                  .frame(width: 18, height: 18)
+                  .accessibilityLabel(Text("Running"))
+              }
+            }
+
+            // 第 3 行：直显宿主机与受管项目范围
+            HStack(spacing: 5) {
+              Text(verbatim: scope.hostName)
+                .fixedSize()
+              Text(verbatim: "·")
+                .fixedSize()
+              if showFolderIcon && !scope.isAny {
+                Image(icon: .folder)
+                  .font(Typography.icon(11))
+                  .foregroundStyle(Palette.folder)
+                  .fixedSize()
+              }
+              Text(verbatim: scope.projectsText)
+                .lineLimit(1)
+            }
+            .font(Typography.scaled(12, relativeTo: .caption2))
+            .foregroundStyle(Palette.faint)
+            .padding(.top, 0.5)
+          }
+        }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
+        .frame(minHeight: 66)
+        .contentShape(Rectangle())
+        .opacity(host.isOffline ? 0.52 : (bot.paused ? 0.72 : 1))
       }
-      .disabled(!host.state.isConnected)
-      if let onEditProjects {
-        Button(action: onEditProjects) {
-          Label("Managed projects", icon: .folder)
+      .buttonStyle(RowPressStyle())
+      .contextMenu {
+        Button {
+          host.setBotPaused(bot.id, paused: !bot.paused)
+        } label: {
+          Label(bot.paused ? "Resume Bot" : "Pause Bot", icon: bot.paused ? .play : .pause)
         }
         .disabled(!host.state.isConnected)
-      }
-      if let onEdit {
-        Button(action: onEdit) {
-          Label("Edit Bot", icon: .edit)
+        if let onEditProjects {
+          Button(action: onEditProjects) {
+            Label("Managed projects", icon: .folder)
+          }
+          .disabled(!host.state.isConnected)
         }
-        .disabled(!host.state.isConnected)
+        if let onEdit {
+          Button(action: onEdit) {
+            Label("Edit Bot", icon: .edit)
+          }
+          .disabled(!host.state.isConnected)
+        }
       }
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   @ViewBuilder private func subtitleText(_ subtitle: (prefix: String?, text: String, attention: Bool)) -> some View {

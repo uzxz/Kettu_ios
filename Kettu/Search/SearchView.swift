@@ -24,7 +24,7 @@ enum SearchScope: CaseIterable, Hashable {
 /// each computer from 2 characters, a hit opening its session at the message; a computer that is
 /// offline is named at the end as not searched.
 struct SearchView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var query = ""
@@ -99,28 +99,30 @@ struct SearchView: View {
   private var offline: [HostModel] { app.hosts.filter { !$0.state.isConnected } }
 
   var body: some View {
-    VStack(spacing: 0) {
-      bar
-      scopes
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          if trimmed.isEmpty {
-            start
-          } else {
-            results
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        bar
+        scopes
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            if trimmed.isEmpty {
+              start
+            } else {
+              results
+            }
           }
+          .padding(.bottom, 30)
         }
-        .padding(.bottom, 30)
+        .scrollDismissesKeyboard(.interactively)
       }
-      .scrollDismissesKeyboard(.interactively)
+      .listGround()
+      .toolbar(.hidden, for: .navigationBar)
+      .onAppear {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focused = true }
+      }
+      .task { await loadLists() }
+      .task(id: trimmed) { await searchConversations(trimmed) }
     }
-    .listGround()
-    .toolbar(.hidden, for: .navigationBar)
-    .onAppear {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focused = true }
-    }
-    .task { await loadLists() }
-    .task(id: trimmed) { await searchConversations(trimmed) }
   }
 
   // MARK: The bar and the scopes
@@ -599,22 +601,24 @@ private struct SessionHitRow: View {
   let summary: SessionSummary
   let words: [String]
   let opened: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
-    Button {
-      opened()
-      app.open(SessionRef(hostId: host.id, sessionId: summary.id), regular: sizeClass == .regular)
-    } label: {
-      Row(title: Text(marked(summary.shownTitle, words)), time: Text(verbatim: RelativeTime.clock(summary.updatedAt))) {
-        Bubble { summary.mark }
-      } extra: {
-        SessionFacts(host: host, summary: summary)
+    WithPerceptionTracking {
+      Button {
+        opened()
+        app.open(SessionRef(hostId: host.id, sessionId: summary.id), regular: sizeClass == .regular)
+      } label: {
+        Row(title: Text(marked(summary.shownTitle, words)), time: Text(verbatim: RelativeTime.clock(summary.updatedAt))) {
+          Bubble { summary.mark }
+        } extra: {
+          SessionFacts(host: host, summary: summary)
+        }
       }
+      .buttonStyle(RowPressStyle())
+      .accessibilityElement(children: .combine)
     }
-    .buttonStyle(RowPressStyle())
-    .accessibilityElement(children: .combine)
   }
 }
 
@@ -625,24 +629,26 @@ private struct ConversationHitRow: View {
   let hit: ConvHit
   let words: [String]
   let opened: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
-    Button {
-      opened()
-      if let target = hit.target { hit.host.session(hit.summary.id).revealOnOpen = target }
-      app.open(SessionRef(hostId: hit.host.id, sessionId: hit.summary.id), regular: sizeClass == .regular)
-    } label: {
-      Row(title: Text(verbatim: hit.summary.shownTitle), time: time) {
-        Bubble { hit.summary.mark }
-      } extra: {
-        said.font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
-          .padding(.top, 1)
+    WithPerceptionTracking {
+      Button {
+        opened()
+        if let target = hit.target { hit.host.session(hit.summary.id).revealOnOpen = target }
+        app.open(SessionRef(hostId: hit.host.id, sessionId: hit.summary.id), regular: sizeClass == .regular)
+      } label: {
+        Row(title: Text(verbatim: hit.summary.shownTitle), time: time) {
+          Bubble { hit.summary.mark }
+        } extra: {
+          said.font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink2).lineLimit(1)
+            .padding(.top, 1)
+        }
       }
+      .buttonStyle(RowPressStyle())
+      .accessibilityElement(children: .combine)
     }
-    .buttonStyle(RowPressStyle())
-    .accessibilityElement(children: .combine)
   }
 
   /// "2 messages · 9:36", or the time alone.
@@ -663,29 +669,31 @@ private struct ArtifactHitRow: View {
   let artifact: ArtifactSummary
   let words: [String]
   let opened: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Button {
-      opened()
-      ArtifactOpens.opened(host.id, artifact.id)
-      app.open(.artifact(hostId: host.id, id: artifact.id, sheet: nil))
-    } label: {
-      Row(title: Text(marked(artifact.title, words)), time: Text(verbatim: RelativeTime.clock(artifact.updatedAt))) {
-        Bubble { Image(icon: artifact.kind.symbol).font(Typography.icon(16)).foregroundStyle(artifact.kind.color) }
-      } extra: {
-        HStack(spacing: 10) {
-          if !artifact.scratch {
-            ProjectHomeFact(icon: host.projectIcon(artifact.project), name: host.projectName(artifact.project))
+    WithPerceptionTracking {
+      Button {
+        opened()
+        ArtifactOpens.opened(host.id, artifact.id)
+        app.open(.artifact(hostId: host.id, id: artifact.id, sheet: nil))
+      } label: {
+        Row(title: Text(marked(artifact.title, words)), time: Text(verbatim: RelativeTime.clock(artifact.updatedAt))) {
+          Bubble { Image(icon: artifact.kind.symbol).font(Typography.icon(16)).foregroundStyle(artifact.kind.color) }
+        } extra: {
+          HStack(spacing: 10) {
+            if !artifact.scratch {
+              ProjectHomeFact(icon: host.projectIcon(artifact.project), name: host.projectName(artifact.project))
+            }
+            Text(verbatim: "\(artifact.kind.shortName) · v\(artifact.version)").foregroundStyle(Palette.ink3)
+            Spacer(minLength: 0)
           }
-          Text(verbatim: "\(artifact.kind.shortName) · v\(artifact.version)").foregroundStyle(Palette.ink3)
-          Spacer(minLength: 0)
+          .font(Typography.facts)
+          .lineLimit(1)
         }
-        .font(Typography.facts)
-        .lineLimit(1)
       }
+      .buttonStyle(RowPressStyle())
     }
-    .buttonStyle(RowPressStyle())
   }
 }
 

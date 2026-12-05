@@ -1,11 +1,10 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// The requests of the owner's account to join a computer this iPhone may use, which it answers as
 /// the computer's own window does, and the notices of devices that joined one. Every computer
 /// sends them to each device it welcomed; the first answer counts, and the others close.
-@Observable
+@Perceptible
 final class PairingRequests {
   /// One request waiting on one computer.
   struct Waiting: Hashable {
@@ -33,23 +32,23 @@ final class PairingRequests {
   }
 
   private(set) var waiting: [Waiting] = []
-  @ObservationIgnored weak var app: AppModel?
+  @PerceptionIgnored weak var app: AppModel?
   /// Background timer that expires dismissed or active pending requests when their deadline passes.
-  @ObservationIgnored private var expirationTask: Task<Void, Never>?
+  @PerceptionIgnored private var expirationTask: Task<Void, Never>?
   /// The requests this iPhone added, by computer and device name, so their joined notice is not
   /// shown again.
-  @ObservationIgnored private var added: [(id: UUID, hostId: String, name: String, at: Date)] = []
+  @PerceptionIgnored private var added: [(id: UUID, hostId: String, name: String, at: Date)] = []
   /// What this iPhone answered itself, by request: whether it added and the device name used.
-  @ObservationIgnored private var answered: [String: (add: Bool, name: String)] = [:]
+  @PerceptionIgnored private var answered: [String: (add: Bool, name: String)] = [:]
   /// Requests the user swiped away on this device without answering the host.
   private var dismissed: Set<String> = []
   /// Devices that just joined, so one notice can offer to remove a device from every computer it
   /// joined at once; a device's id is the same on each.
-  @ObservationIgnored private var joins: [(host: HostModel, device: JoinedDevice, at: Date)] = []
+  @PerceptionIgnored private var joins: [(host: HostModel, device: JoinedDevice, at: Date)] = []
   /// A request added on another device a moment ago, by its computers, whose joined notice keeps
   /// its words. The two are matched by computer, as a request names the device as it asked and the
   /// notice as it was added.
-  @ObservationIgnored private var addedElsewhere: (hostIds: Set<String>, message: String, at: Date)?
+  @PerceptionIgnored private var addedElsewhere: (hostIds: Set<String>, message: String, at: Date)?
 
   /// The first visible card, which the sheet shows: the one asked for, else the oldest.
   var front: Card? {

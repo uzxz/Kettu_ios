@@ -7,7 +7,7 @@ import SwiftUI
 /// The range as a segmented control, the calendar for every other range, and the filters with how
 /// many are set.
 struct UsageRangeRow: View {
-  @Bindable var model: UsagePageModel
+  @Perception.Bindable var model: UsagePageModel
 
   static let segments: [UsageRange] = [.days(1), .days(7), .days(30)]
 
@@ -15,21 +15,23 @@ struct UsageRangeRow: View {
   private var other: Bool { !Self.segments.contains(model.range) }
 
   var body: some View {
-    HStack(spacing: 8) {
-      Segmented(
-        selection: Binding<UsageRange?>(
-          get: { other ? nil : model.range }, set: { if let range = $0 { model.range = range } }),
-        options: Self.segments.map(Optional.some), large: true
-      ) { range in
-        Text(range.map(UsageNaming.short) ?? "")
+    WithPerceptionTracking {
+      HStack(spacing: 8) {
+        Segmented(
+          selection: Binding<UsageRange?>(
+            get: { other ? nil : model.range }, set: { if let range = $0 { model.range = range } }),
+          options: Self.segments.map(Optional.some), large: true
+        ) { range in
+          Text(range.map(UsageNaming.short) ?? "")
+        }
+        .accessibilityLabel("Range")
+        button(.calendar, size: 19, on: other, count: 0) { model.choosingRange = true }
+          .accessibilityLabel("Time range")
+          .accessibilityValue(other ? Text(UsageNaming.long(model.range, page: model.page)) : Text(verbatim: ""))
+        button(.filter, size: 18, on: false, count: model.filterCount) { model.filtering = true }
+          .accessibilityLabel("Filters")
+          .accessibilityValue(model.filterCount > 0 ? Text("\(model.filterCount) set") : Text(verbatim: ""))
       }
-      .accessibilityLabel("Range")
-      button(.calendar, size: 19, on: other, count: 0) { model.choosingRange = true }
-        .accessibilityLabel("Time range")
-        .accessibilityValue(other ? Text(UsageNaming.long(model.range, page: model.page)) : Text(verbatim: ""))
-      button(.filter, size: 18, on: false, count: model.filterCount) { model.filtering = true }
-        .accessibilityLabel("Filters")
-        .accessibilityValue(model.filterCount > 0 ? Text("\(model.filterCount) set") : Text(verbatim: ""))
     }
   }
 
@@ -66,20 +68,22 @@ struct UsageFilterLine: View {
   let names: UsageNames
 
   var body: some View {
-    let fromComputer = model.status?.fromComputer == true
-    let parts = [
-      model.agent.map(names.agentName) ?? String(localized: "All agents"),
-      fromComputer
-        ? (model.scope == .computer ? String(localized: "This computer") : String(localized: "Only Kettu")) : nil,
-      UsageNaming.metric(model.metric.kind(model.scope)),
-    ]
-    HStack(spacing: 6) {
-      Text(verbatim: parts.compactMap(\.self).joined(separator: " · ")).lineLimit(1)
-      Spacer(minLength: 8)
-      if fromComputer && model.scope == .computer { sync }
+    WithPerceptionTracking {
+      let fromComputer = model.status?.fromComputer == true
+      let parts = [
+        model.agent.map(names.agentName) ?? String(localized: "All agents"),
+        fromComputer
+          ? (model.scope == .computer ? String(localized: "This computer") : String(localized: "Only Kettu")) : nil,
+        UsageNaming.metric(model.metric.kind(model.scope)),
+      ]
+      HStack(spacing: 6) {
+        Text(verbatim: parts.compactMap(\.self).joined(separator: " · ")).lineLimit(1)
+        Spacer(minLength: 8)
+        if fromComputer && model.scope == .computer { sync }
+      }
+      .font(Typography.scaled(13, relativeTo: .footnote))
+      .foregroundStyle(Palette.ink3)
     }
-    .font(Typography.scaled(13, relativeTo: .footnote))
-    .foregroundStyle(Palette.ink3)
   }
 
   @ViewBuilder private var sync: some View {
@@ -231,23 +235,25 @@ struct OverviewCard: View {
   private var kind: UsageMetric.Kind { model.metric.kind(model.scope) }
 
   var body: some View {
-    let tokens = page.calendar.figures(days, range: page.range)
-    VStack(alignment: .leading, spacing: 0) {
-      Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
-        let stats = stats()
-        GridRow {
-          stat(stats[0])
-          stat(stats[1])
+    WithPerceptionTracking {
+      let tokens = page.calendar.figures(days, range: page.range)
+      VStack(alignment: .leading, spacing: 0) {
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 14) {
+          let stats = stats()
+          GridRow {
+            stat(stats[0])
+            stat(stats[1])
+          }
+          GridRow {
+            stat(stats[2])
+            stat(stats[3])
+          }
         }
-        GridRow {
-          stat(stats[2])
-          stat(stats[3])
-        }
+        Rectangle().fill(Palette.line).frame(height: 0.5).padding(.top, 14).padding(.bottom, 12)
+        TokenComposition(facts: tokens)
       }
-      Rectangle().fill(Palette.line).frame(height: 0.5).padding(.top, 14).padding(.bottom, 12)
-      TokenComposition(facts: tokens)
+      .kitCard()
     }
-    .kitCard()
   }
 
   private struct Stat {
@@ -435,38 +441,40 @@ struct BreakdownCard: View {
   private var kind: UsageMetric.Kind { model.metric.kind(model.scope) }
 
   var body: some View {
-    let slices = slices(grouping)
-    let total = slices.reduce(0) { $0 + $1.value }
-    VStack(alignment: .leading, spacing: 0) {
-      UsageCardHeader(title: Text("Breakdown")) {
-        Segmented(selection: $grouping, options: [.agent, .model, .project], small: true) { grouping in
-          switch grouping {
-          case .agent: Text("Agent")
-          case .model: Text("Model")
-          case .project: Text("Project")
-          }
-        }
-        .accessibilityLabel("Breakdown")
-        .frame(width: 200)
-      }
-      if slices.isEmpty || total <= 0 {
-        UsageNothing(cost: kind == .cost)
-      } else {
-        HStack(spacing: 14) {
-          donut(slices, total: total)
-          VStack(spacing: 7) {
-            ForEach(slices) { slice in
-              UsageLegendRow(
-                color: slice.color, name: slice.name,
-                value: slice.priced ? UsageFormat.value(slice.value, kind) : String(localized: "No price"),
-                share: UsageFormat.share(slice.value / total))
+    WithPerceptionTracking {
+      let slices = slices(grouping)
+      let total = slices.reduce(0) { $0 + $1.value }
+      VStack(alignment: .leading, spacing: 0) {
+        UsageCardHeader(title: Text("Breakdown")) {
+          Segmented(selection: $grouping, options: [.agent, .model, .project], small: true) { grouping in
+            switch grouping {
+            case .agent: Text("Agent")
+            case .model: Text("Model")
+            case .project: Text("Project")
             }
           }
+          .accessibilityLabel("Breakdown")
+          .frame(width: 200)
         }
-        .padding(.top, 12)
+        if slices.isEmpty || total <= 0 {
+          UsageNothing(cost: kind == .cost)
+        } else {
+          HStack(spacing: 14) {
+            donut(slices, total: total)
+            VStack(spacing: 7) {
+              ForEach(slices) { slice in
+                UsageLegendRow(
+                  color: slice.color, name: slice.name,
+                  value: slice.priced ? UsageFormat.value(slice.value, kind) : String(localized: "No price"),
+                  share: UsageFormat.share(slice.value / total))
+              }
+            }
+          }
+          .padding(.top, 12)
+        }
       }
+      .kitCard()
     }
-    .kitCard()
   }
 
   @ViewBuilder
@@ -560,13 +568,15 @@ struct UsageFooter: View {
   let model: UsagePageModel
 
   var body: some View {
-    if model.metric == .cost, let asOf = model.page?.summary.pricesAsOf, !asOf.isEmpty {
-      let date = (try? Date(asOf, strategy: .iso8601.year().month().day()))?.formatted(
-        .dateTime.month(.abbreviated).day())
-      Text("Costs are estimates at API prices of \(date ?? asOf); on a subscription they are not what you pay.")
-        .font(Typography.scaled(12.5, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink3)
-        .fixedSize(horizontal: false, vertical: true)
+    WithPerceptionTracking {
+      if model.metric == .cost, let asOf = model.page?.summary.pricesAsOf, !asOf.isEmpty {
+        let date = (try? Date(asOf, strategy: .iso8601.year().month().day()))?.formatted(
+          .dateTime.month(.abbreviated).day())
+        Text("Costs are estimates at API prices of \(date ?? asOf); on a subscription they are not what you pay.")
+          .font(Typography.scaled(12.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink3)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
   }
 }

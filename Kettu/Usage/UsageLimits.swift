@@ -225,7 +225,7 @@ struct PlanLimitsSection: View {
   let unreported: [AgentStatus]
   /// The sheet that spends a reset, which the page presents.
   let spend: (PlanCard) -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @AppStorage(PlanLimitDisplayMode.storageKey) private var displayMode = PlanLimitDisplayMode.used
   /// How far every card's windows give way, the furthest any card needs, so the cards stay alike.
   @State private var fit = 0
@@ -237,52 +237,54 @@ struct PlanLimitsSection: View {
   }
 
   var body: some View {
-    let read = cards.compactMap(\.readAt).max()
-    PlanLimitsHeader(
-      title: Text("Plan limits"),
-      count: cards.isEmpty ? nil : cards.count,
-      subtitle: read.map { Text("Read \(UsageFormat.reset($0))") },
-      showSwitch: !cards.isEmpty)
-    if cards.isEmpty {
-      Text("No agent has reported plan limits yet. Accounts signed in with a Claude or ChatGPT subscription show here.")
-        .font(Typography.scaled(14, relativeTo: .subheadline))
-        .foregroundStyle(Palette.ink2)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 20)
-    } else {
-      TimelineView(.periodic(from: .now, by: 30)) { context in
-        let now = context.date.timeIntervalSince1970 * 1000
-        let columns = WindowColumns(cards: cards, now: now, displayMode: displayMode)
-        let wide = cards.filter { $0.limits.spansRow(now: now) }
-        let narrow = cards.filter { !$0.limits.spansRow(now: now) }
-        Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-          ForEach(wide, id: \.key) { card in
-            GridRow { cardView(card, now: now, columns: columns).gridCellColumns(2) }
-          }
-          ForEach(Array(stride(from: 0, to: narrow.count, by: 2)), id: \.self) { start in
-            GridRow {
-              ForEach(narrow[start..<min(start + 2, narrow.count)], id: \.key) { card in
-                cardView(card, now: now, columns: columns)
+    WithPerceptionTracking {
+      let read = cards.compactMap(\.readAt).max()
+      PlanLimitsHeader(
+        title: Text("Plan limits"),
+        count: cards.isEmpty ? nil : cards.count,
+        subtitle: read.map { Text("Read \(UsageFormat.reset($0))") },
+        showSwitch: !cards.isEmpty)
+      if cards.isEmpty {
+        Text("No agent has reported plan limits yet. Accounts signed in with a Claude or ChatGPT subscription show here.")
+          .font(Typography.scaled(14, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink2)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 20)
+      } else {
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+          let now = context.date.timeIntervalSince1970 * 1000
+          let columns = WindowColumns(cards: cards, now: now, displayMode: displayMode)
+          let wide = cards.filter { $0.limits.spansRow(now: now) }
+          let narrow = cards.filter { !$0.limits.spansRow(now: now) }
+          Grid(horizontalSpacing: 10, verticalSpacing: 10) {
+            ForEach(wide, id: \.key) { card in
+              GridRow { cardView(card, now: now, columns: columns).gridCellColumns(2) }
+            }
+            ForEach(Array(stride(from: 0, to: narrow.count, by: 2)), id: \.self) { start in
+              GridRow {
+                ForEach(narrow[start..<min(start + 2, narrow.count)], id: \.key) { card in
+                  cardView(card, now: now, columns: columns)
+                }
+                if start + 1 == narrow.count { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
               }
-              if start + 1 == narrow.count { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
             }
           }
+          .onPreferenceChange(ResetsFit.self) { fit = $0 }
         }
-        .onPreferenceChange(ResetsFit.self) { fit = $0 }
+        .padding(.horizontal, 16)
       }
-      .padding(.horizontal, 16)
-    }
-    if !unreportedNames.isEmpty {
-      let names = unreportedNames.map(\.name).formatted(.list(type: .and))
-      Text(
-        unreportedNames.count == 1
-          ? String(localized: "\(names) does not report limits.")
-          : String(localized: "\(names) do not report limits.")
-      )
-      .font(Typography.scaled(13, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink3)
-      .padding(.horizontal, 20)
-      .padding(.top, 8)
+      if !unreportedNames.isEmpty {
+        let names = unreportedNames.map(\.name).formatted(.list(type: .and))
+        Text(
+          unreportedNames.count == 1
+            ? String(localized: "\(names) does not report limits.")
+            : String(localized: "\(names) do not report limits.")
+        )
+        .font(Typography.scaled(13, relativeTo: .footnote))
+        .foregroundStyle(Palette.ink3)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+      }
     }
   }
 

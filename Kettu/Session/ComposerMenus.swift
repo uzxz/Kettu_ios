@@ -59,26 +59,28 @@ struct ModeMenu: View {
   }
 
   var body: some View {
-    let choices = option.choices ?? []
-    let plain = choices.filter { !ModeIcon.isFullAccess($0.value, name: $0.name) }
-    let full = choices.filter { ModeIcon.isFullAccess($0.value, name: $0.name) }
-    MenuCard(maxHeight: maxHeight, scrollToID: option.stringValue) {
-      ForEach(plain, id: \.value) { row($0, full: false).id($0.value) }
-      if !full.isEmpty {
-        if !plain.isEmpty { MenuRule() }
-        ForEach(full, id: \.value) { row($0, full: true).id($0.value) }
+    WithPerceptionTracking {
+      let choices = option.choices ?? []
+      let plain = choices.filter { !ModeIcon.isFullAccess($0.value, name: $0.name) }
+      let full = choices.filter { ModeIcon.isFullAccess($0.value, name: $0.name) }
+      MenuCard(maxHeight: maxHeight, scrollToID: option.stringValue) {
+        ForEach(plain, id: \.value) { row($0, full: false).id($0.value) }
+        if !full.isEmpty {
+          if !plain.isEmpty { MenuRule() }
+          ForEach(full, id: \.value) { row($0, full: true).id($0.value) }
+        }
+      } header: {
+        Text("Permission mode")
+          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink3)
+          .padding(.horizontal, 12)
+          .padding(.top, 6)
+          .padding(.bottom, 4)
       }
-    } header: {
-      Text("Permission mode")
-        .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink3)
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 4)
+      .frame(maxWidth: 330)
+      .disabled(option.idleOnly == true && running)
+      .kettuSensoryFeedback(.selection, trigger: option.stringValue)
     }
-    .frame(maxWidth: 330)
-    .disabled(option.idleOnly == true && running)
-    .kettuSensoryFeedback(.selection, trigger: option.stringValue)
   }
 
   private func row(_ choice: ConfigOption.Choice, full: Bool) -> some View {

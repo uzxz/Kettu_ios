@@ -49,88 +49,90 @@ struct BotChannelConfigSheet: View {
   }
 
   var body: some View {
-    let ch = liveChannel
-    let locale = WorkflowLocale.code
+    WithPerceptionTracking {
+      let ch = liveChannel
+      let locale = WorkflowLocale.code
 
-    VStack(spacing: 0) {
-      header(ch: ch, locale: locale)
+      VStack(spacing: 0) {
+        header(ch: ch, locale: locale)
 
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if !ch.missingRequiredSettings.isEmpty {
-            missingSettingsNotice(ch)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            if !ch.missingRequiredSettings.isEmpty {
+              missingSettingsNotice(ch)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 12)
+            }
+
+            settingsCard(ch)
               .padding(.horizontal, 16)
-              .padding(.bottom, 12)
-          }
-
-          settingsCard(ch)
-            .padding(.horizontal, 16)
-
-          if ch.capabilities.pairing == true {
-            pairingSection(ch)
-          }
-
-          if let summon = formattedSummonText(ch), !summon.isEmpty {
-            summonSection(summon)
-          }
-
-          if ch.capabilities.scopes == true, let targetBot {
-            scopesSection(bot: targetBot)
-          }
-
-          if let testFeedback {
-            HStack(spacing: 6) {
-              Image(icon: testFeedback.ok ? .checkCircle : .xCircle)
-                .font(Typography.icon(14))
-                .foregroundStyle(testFeedback.ok ? Palette.ok : Palette.dangerStrong)
-              Text(verbatim: testFeedback.text)
-                .font(Typography.facts)
-                .foregroundStyle(testFeedback.ok ? Palette.success : Palette.danger)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-          }
-
-          if let errorMessage {
-            Text(verbatim: errorMessage)
-              .font(Typography.facts)
-              .foregroundStyle(Palette.danger)
-              .padding(.horizontal, 20)
-              .padding(.top, 10)
-          }
-
-          HStack(spacing: 8) {
-            Button(action: runTest) {
-              if testing {
-                ProgressView().controlSize(.small)
-              } else {
-                Label("Test connection", icon: .bolt)
-              }
-            }
-            .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(!host.state.isConnected || testing)
 
             if ch.capabilities.pairing == true {
-              Button(action: startPairing) {
-                if pairingBusy {
+              pairingSection(ch)
+            }
+
+            if let summon = formattedSummonText(ch), !summon.isEmpty {
+              summonSection(summon)
+            }
+
+            if ch.capabilities.scopes == true, let targetBot {
+              scopesSection(bot: targetBot)
+            }
+
+            if let testFeedback {
+              HStack(spacing: 6) {
+                Image(icon: testFeedback.ok ? .checkCircle : .xCircle)
+                  .font(Typography.icon(14))
+                  .foregroundStyle(testFeedback.ok ? Palette.ok : Palette.dangerStrong)
+                Text(verbatim: testFeedback.text)
+                  .font(Typography.facts)
+                  .foregroundStyle(testFeedback.ok ? Palette.success : Palette.danger)
+              }
+              .padding(.horizontal, 20)
+              .padding(.top, 12)
+            }
+
+            if let errorMessage {
+              Text(verbatim: errorMessage)
+                .font(Typography.facts)
+                .foregroundStyle(Palette.danger)
+                .padding(.horizontal, 20)
+                .padding(.top, 10)
+            }
+
+            HStack(spacing: 8) {
+              Button(action: runTest) {
+                if testing {
                   ProgressView().controlSize(.small)
                 } else {
-                  Label("New /pair code", icon: .key)
+                  Label("Test connection", icon: .bolt)
                 }
               }
-              .buttonStyle(.quiet(.regular, fill: true))
-              .disabled(!host.state.isConnected || pairingBusy)
+              .buttonStyle(.secondary(.regular, fill: true))
+              .disabled(!host.state.isConnected || testing)
+
+              if ch.capabilities.pairing == true {
+                Button(action: startPairing) {
+                  if pairingBusy {
+                    ProgressView().controlSize(.small)
+                  } else {
+                    Label("New /pair code", icon: .key)
+                  }
+                }
+                .buttonStyle(.quiet(.regular, fill: true))
+                .disabled(!host.state.isConnected || pairingBusy)
+              }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 16)
           }
-          .padding(.horizontal, 16)
-          .padding(.top, 16)
+          .padding(.bottom, 28)
         }
-        .padding(.bottom, 28)
+        .scrollIndicators(.hidden)
       }
-      .scrollIndicators(.hidden)
+      .kettuSheet(desk: true)
+      .presentationDetents([.medium, .large])
     }
-    .kettuSheet(desk: true)
-    .presentationDetents([.medium, .large])
   }
 
   private func header(ch: BotChannelView, locale: String) -> some View {

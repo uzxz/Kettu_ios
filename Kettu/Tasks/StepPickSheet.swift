@@ -43,51 +43,53 @@ struct StepPickSheet<Footer: View>: View {
   }
 
   var body: some View {
-    FittedSheet {
-      SheetHeader(
-        title: title ?? Text("Who does \(step)"), note: title == nil ? subtitle : Text("Who does \(step)"))
-    } content: {
-      VStack(alignment: .leading, spacing: 0) {
-        if !reviews.isEmpty {
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(icon: .eye).font(Typography.icon(14.5))
-            Text(
-              "\(step) reviews \(reviews.formatted(.list(type: .and))), so it can't be an agent and model that did either of them."
-            )
-          }
-          .font(.system(size: 13))
-          .foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 4)
-          .padding(.bottom, 8)
-        }
-        if allowsAuto {
-          option(.auto, title: Text("Auto"), note: autoNote, reason: nil) {
-            Image(icon: .sparkles).font(Typography.icon(14)).foregroundStyle(Palette.violet)
-              .frame(width: 24, height: 24)
-              .background(Palette.violetTint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-          }
-        }
-        ForEach(agents, id: \.id) { agent in group(agent) }
-        if agents.isEmpty {
-          Text("No Claude Code or Codex agent on \(host.displayName) can do steps.")
+    WithPerceptionTracking {
+      FittedSheet {
+        SheetHeader(
+          title: title ?? Text("Who does \(step)"), note: title == nil ? subtitle : Text("Who does \(step)"))
+      } content: {
+        VStack(alignment: .leading, spacing: 0) {
+          if !reviews.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+              Image(icon: .eye).font(Typography.icon(14.5))
+              Text(
+                "\(step) reviews \(reviews.formatted(.list(type: .and))), so it can't be an agent and model that did either of them."
+              )
+            }
             .font(.system(size: 13))
             .foregroundStyle(Palette.ink3)
             .padding(.horizontal, 4)
-            .padding(.top, 14)
+            .padding(.bottom, 8)
+          }
+          if allowsAuto {
+            option(.auto, title: Text("Auto"), note: autoNote, reason: nil) {
+              Image(icon: .sparkles).font(Typography.icon(14)).foregroundStyle(Palette.violet)
+                .frame(width: 24, height: 24)
+                .background(Palette.violetTint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+          }
+          ForEach(agents, id: \.id) { agent in group(agent) }
+          if agents.isEmpty {
+            Text("No Claude Code or Codex agent on \(host.displayName) can do steps.")
+              .font(.system(size: 13))
+              .foregroundStyle(Palette.ink3)
+              .padding(.horizontal, 4)
+              .padding(.top, 14)
+          }
+          efforts
+          footer()
+          Text("Only Claude Code and Codex agents can do steps.")
+            .font(.system(size: 13))
+            .foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 4)
+            .padding(.top, 10)
         }
-        efforts
-        footer()
-        Text("Only Claude Code and Codex agents can do steps.")
-          .font(.system(size: 13))
-          .foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 4)
-          .padding(.top, 10)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
       }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 24)
+      .onAppear(perform: start)
+      .task { settings = try? await host.client.workflowSettings() }
     }
-    .onAppear(perform: start)
-    .task { settings = try? await host.client.workflowSettings() }
   }
 
   /// The agents that can do steps: those the host's Workflow settings list, else its Claude Code
@@ -291,24 +293,26 @@ struct PinEveryTaskRow: View {
   private var library: WorkflowLibrary { WorkflowLibrary.of(host) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      if library.entry(workflowId) != nil {
-        Button(action: open) {
-          HStack(spacing: 12) {
-            Image(icon: .pin).font(Typography.icon(18)).foregroundStyle(Palette.ink2)
-            Text("Pin on the workflow for every task…").foregroundStyle(Palette.ink).lineLimit(1)
-            Spacer(minLength: 4)
-            Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        if library.entry(workflowId) != nil {
+          Button(action: open) {
+            HStack(spacing: 12) {
+              Image(icon: .pin).font(Typography.icon(18)).foregroundStyle(Palette.ink2)
+              Text("Pin on the workflow for every task…").foregroundStyle(Palette.ink).lineLimit(1)
+              Spacer(minLength: 4)
+              Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+            }
+            .font(.system(size: 16))
+            .padding(.horizontal, 4)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
           }
-          .font(.system(size: 16))
-          .padding(.horizontal, 4)
-          .frame(minHeight: 48)
-          .contentShape(Rectangle())
+          .buttonStyle(.plain)
+          .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
       }
+      .task { await library.follow() }
     }
-    .task { await library.follow() }
   }
 }

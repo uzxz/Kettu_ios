@@ -381,55 +381,57 @@ struct ArtifactImage: View {
   }
 
   var body: some View {
-    Group {
-      if let image {
-        Image(uiImage: image)
-          .resizable()
-          .scaledToFit()
-          .frame(maxWidth: fit ? .infinity : image.size.width, maxHeight: fit ? .infinity : nil)
-          .accessibilityLabel(alt)
-      } else {
-        VStack(spacing: 6) {
-          if failed {
-            Image(icon: .image).font(Typography.icon(16)).accessibilityHidden(true)
-          } else {
-            ProgressView()
+    WithPerceptionTracking {
+      Group {
+        if let image {
+          Image(uiImage: image)
+            .resizable()
+            .scaledToFit()
+            .frame(maxWidth: fit ? .infinity : image.size.width, maxHeight: fit ? .infinity : nil)
+            .accessibilityLabel(alt)
+        } else {
+          VStack(spacing: 6) {
+            if failed {
+              Image(icon: .image).font(Typography.icon(16)).accessibilityHidden(true)
+            } else {
+              ProgressView()
+            }
+            if !alt.isEmpty { Text(alt).font(.caption).multilineTextAlignment(.center) }
           }
-          if !alt.isEmpty { Text(alt).font(.caption).multilineTextAlignment(.center) }
+          .foregroundStyle(Palette.ink3)
+          .frame(maxWidth: .infinity, minHeight: 120)
+          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .foregroundStyle(Palette.ink3)
-        .frame(maxWidth: .infinity, minHeight: 120)
-        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
       }
-    }
-    .task(id: "\(files.cacheScope)/\(version)/\(path)") {
-      let key = "\(files.cacheScope)/\(version)/\(path)" as NSString
-      if let cached = Self.cache.object(forKey: key) {
-        image = cached
-        return
+      .task(id: "\(files.cacheScope)/\(version)/\(path)") {
+        let key = "\(files.cacheScope)/\(version)/\(path)" as NSString
+        if let cached = Self.cache.object(forKey: key) {
+          image = cached
+          return
+        }
+        guard !path.isEmpty, let data = try? await files.file(version, path: path) else {
+          failed = true
+          return
+        }
+        let decoded: UIImage?
+        if path.lowercased().hasSuffix(".svg"), let svg = String(data: data, encoding: .utf8),
+          svg.range(of: "<svg", options: .caseInsensitive) != nil
+        {
+          decoded = await BlockRenderer.shared.renderSvg(svg)?.image
+        } else {
+          decoded = await Task.detached(priority: .userInitiated) { Self.decode(data) }.value
+        }
+        guard !Task.isCancelled else { return }
+        guard let decoded else {
+          failed = true
+          return
+        }
+        let rawCost =
+          Double(decoded.size.width) * Double(decoded.size.height) * Double(decoded.scale) * Double(decoded.scale) * 4
+        let cost = GeometrySafety.safeInt(rawCost, rounding: .towardZero, in: 0...Int.max)
+        Self.cache.setObject(decoded, forKey: key, cost: cost)
+        image = decoded
       }
-      guard !path.isEmpty, let data = try? await files.file(version, path: path) else {
-        failed = true
-        return
-      }
-      let decoded: UIImage?
-      if path.lowercased().hasSuffix(".svg"), let svg = String(data: data, encoding: .utf8),
-        svg.range(of: "<svg", options: .caseInsensitive) != nil
-      {
-        decoded = await BlockRenderer.shared.renderSvg(svg)?.image
-      } else {
-        decoded = await Task.detached(priority: .userInitiated) { Self.decode(data) }.value
-      }
-      guard !Task.isCancelled else { return }
-      guard let decoded else {
-        failed = true
-        return
-      }
-      let rawCost =
-        Double(decoded.size.width) * Double(decoded.size.height) * Double(decoded.scale) * Double(decoded.scale) * 4
-      let cost = GeometrySafety.safeInt(rawCost, rounding: .towardZero, in: 0...Int.max)
-      Self.cache.setObject(decoded, forKey: key, cost: cost)
-      image = decoded
     }
   }
 }

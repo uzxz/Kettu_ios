@@ -7,7 +7,7 @@ import SwiftUI
 /// and connection retry. Security settings and device management are changed on the host itself.
 struct RemoteAccessPage: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var failure: String?
   @State private var renaming = false
   @State private var measuringRelays = false
@@ -15,25 +15,29 @@ struct RemoteAccessPage: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    Form {
-      if let settings = admin.settings, let status = admin.remote {
-        content(settings, status)
-      } else {
-        Section { LoadingRow(host: host) }
-      }
-    }
-    .formPage(Text("Remote access"), computer: host)
-    .sheet(isPresented: $renaming) {
-      NavigationStack {
-        NameEditPage(
-          title: String(localized: "Rename"), initial: admin.remote?.hostName ?? host.info.name,
-          note: String(localized: "Every device of yours shows this name for the computer.")
-        ) { name in
-          try await admin.update(HostSettingsPatch().hostName(name))
+    WithPerceptionTracking {
+      Form {
+        if let settings = admin.settings, let status = admin.remote {
+          content(settings, status)
+        } else {
+          Section { LoadingRow(host: host) }
         }
       }
+      .formPage(Text("Remote access"), computer: host)
+      .sheet(isPresented: $renaming) {
+        WithPerceptionTracking {
+          NavigationStack {
+            NameEditPage(
+              title: String(localized: "Rename"), initial: admin.remote?.hostName ?? host.info.name,
+              note: String(localized: "Every device of yours shows this name for the computer.")
+            ) { name in
+              try await admin.update(HostSettingsPatch().hostName(name))
+            }
+          }
+        }
+      }
+      .failureAlert($failure)
     }
-    .failureAlert($failure)
   }
 
   /// The host lets its owner choose among the Kettu relay, the owner's own relay and none.
@@ -603,23 +607,25 @@ private func found(_ status: RemoteAccessStatus, own: [DirectAddress]) -> [Direc
 /// display name, live connection state, and host-measured round-trip latency.
 private struct RegionRow: View {
   let relay: KettuKit.RelayRegionStatus
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let (state, color) = look
-    let title = app.account.regionStatus.name(for: relay, main: app.account.services.relay)
-    HStack(spacing: 10) {
-      Circle().fill(color).frame(width: 7, height: 7).frame(width: 20)
-      Text(verbatim: title).lineLimit(1)
-      Spacer(minLength: 8)
-      if let rtt = relay.rtt, relay.connection.state == "connected" {
-        Pill(Text(verbatim: "\(rtt) ms"), tone: rtt < 80 ? .ok : .neutral)
+    WithPerceptionTracking {
+      let (state, color) = look
+      let title = app.account.regionStatus.name(for: relay, main: app.account.services.relay)
+      HStack(spacing: 10) {
+        Circle().fill(color).frame(width: 7, height: 7).frame(width: 20)
+        Text(verbatim: title).lineLimit(1)
+        Spacer(minLength: 8)
+        if let rtt = relay.rtt, relay.connection.state == "connected" {
+          Pill(Text(verbatim: "\(rtt) ms"), tone: rtt < 80 ? .ok : .neutral)
+        }
+        state
+          .font(Typography.scaled(14, relativeTo: .subheadline))
+          .foregroundStyle(color == Palette.ok ? AnyShapeStyle(Palette.ink3) : AnyShapeStyle(color))
       }
-      state
-        .font(Typography.scaled(14, relativeTo: .subheadline))
-        .foregroundStyle(color == Palette.ok ? AnyShapeStyle(Palette.ink3) : AnyShapeStyle(color))
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   private var look: (Text, Color) {
@@ -793,7 +799,7 @@ struct DeviceIcon: View {
 struct DevicePage: View {
   let host: HostModel
   let deviceId: String
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var activity: [DeviceActivity]?
   @State private var renaming = false
@@ -804,27 +810,31 @@ struct DevicePage: View {
   private var isThis: Bool { deviceId == app.deviceId }
 
   var body: some View {
-    Group {
-      if let device {
-        page(device)
-      } else {
-        KettuContentUnavailableView("This device was removed", image: .close)
-      }
-    }
-    .formPage(Text(verbatim: device?.name ?? ""))
-    .confirmation($confirm)
-    .failureAlert($failure)
-    .sheet(isPresented: $renaming) {
-      NavigationStack {
-        NameEditPage(
-          title: String(localized: "Name"), initial: device?.name ?? "",
-          note: String(localized: "\(host.displayName) and every device of yours show this name.")
-        ) { name in
-          try await host.client.renameDevice(deviceId, name: name)
+    WithPerceptionTracking {
+      Group {
+        if let device {
+          page(device)
+        } else {
+          KettuContentUnavailableView("This device was removed", image: .close)
         }
       }
+      .formPage(Text(verbatim: device?.name ?? ""))
+      .confirmation($confirm)
+      .failureAlert($failure)
+      .sheet(isPresented: $renaming) {
+        WithPerceptionTracking {
+          NavigationStack {
+            NameEditPage(
+              title: String(localized: "Name"), initial: device?.name ?? "",
+              note: String(localized: "\(host.displayName) and every device of yours show this name.")
+            ) { name in
+              try await host.client.renameDevice(deviceId, name: name)
+            }
+          }
+        }
+      }
+      .task(id: deviceId) { activity = try? await host.client.deviceActivity(deviceId) }
     }
-    .task(id: deviceId) { activity = try? await host.client.deviceActivity(deviceId) }
   }
 
   private func page(_ device: PairedDevice) -> some View {
@@ -972,16 +982,18 @@ private struct ActivityRow: View {
   let host: HostModel
 
   var body: some View {
-    LabeledContent {
-      Text(verbatim: ActivityTime.text(event.at))
-    } label: {
-      Label {
-        Text(verbatim: text).lineLimit(1)
-      } icon: {
-        Image(icon: icon)
+    WithPerceptionTracking {
+      LabeledContent {
+        Text(verbatim: ActivityTime.text(event.at))
+      } label: {
+        Label {
+          Text(verbatim: text).lineLimit(1)
+        } icon: {
+          Image(icon: icon)
+        }
       }
+      .accessibilityElement(children: .combine)
     }
-    .accessibilityElement(children: .combine)
   }
 
   private var title: String { event.title ?? String(localized: "New session") }
@@ -1022,25 +1034,27 @@ struct DeviceActivityPage: View {
   @State private var activity: [DeviceActivity]?
 
   var body: some View {
-    Form {
-      Section {
-        if let activity {
-          ForEach(Array(activity.enumerated()), id: \.offset) { _, event in
-            ActivityRow(event: event, host: host)
+    WithPerceptionTracking {
+      Form {
+        Section {
+          if let activity {
+            ForEach(Array(activity.enumerated()), id: \.offset) { _, event in
+              ActivityRow(event: event, host: host)
+            }
+          } else {
+            DotMatrix(phase: .think, size: 15, tint: Palette.ink3).frame(maxWidth: .infinity)
           }
-        } else {
-          DotMatrix(phase: .think, size: 15, tint: Palette.ink3).frame(maxWidth: .infinity)
-        }
-      } header: {
-        ComputerHeader(info: host.info, name: host.displayName)
-      } footer: {
-        FormFootnoteMark {
-          Text("Kept for 30 days: connections, terminals, and sessions by their titles, never what was said or run.")
+        } header: {
+          ComputerHeader(info: host.info, name: host.displayName)
+        } footer: {
+          FormFootnoteMark {
+            Text("Kept for 30 days: connections, terminals, and sessions by their titles, never what was said or run.")
+          }
         }
       }
+      .formPage(Text("Activity"))
+      .task { activity = try? await host.client.deviceActivity(deviceId) }
     }
-    .formPage(Text("Activity"))
-    .task { activity = try? await host.client.deviceActivity(deviceId) }
   }
 }
 
@@ -1052,28 +1066,30 @@ struct AddDevicePage: View {
   let host: HostModel
 
   var body: some View {
-    Form {
-      Section {
-        VStack(spacing: 10) {
-          Image(icon: .computer).font(Typography.icon(32)).foregroundStyle(Palette.ink2)
-          Text("Add devices on \(host.displayName)")
-            .font(.subheadline.weight(.semibold))
+    WithPerceptionTracking {
+      Form {
+        Section {
+          VStack(spacing: 10) {
+            Image(icon: .computer).font(Typography.icon(32)).foregroundStyle(Palette.ink2)
+            Text("Add devices on \(host.displayName)")
+              .font(.subheadline.weight(.semibold))
+              .multilineTextAlignment(.center)
+            Text(
+              "Open Settings › Remote access on \(host.displayName), or run kettu pair on it, to generate a pairing code."
+            )
+            .font(.footnote)
+            .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-          Text(
-            "Open Settings › Remote access on \(host.displayName), or run kettu pair on it, to generate a pairing code."
-          )
-          .font(.footnote)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
+            .fixedSize(horizontal: false, vertical: true)
+          }
+          .padding(.vertical, 16)
+          .frame(maxWidth: .infinity)
+        } header: {
+          ComputerHeader(info: host.info, name: host.displayName)
         }
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-      } header: {
-        ComputerHeader(info: host.info, name: host.displayName)
       }
+      .formPage(Text("Add a device"))
     }
-    .formPage(Text("Add a device"))
   }
 }
 
@@ -1114,45 +1130,47 @@ private struct AddressesPage: View {
   let own: [DirectAddress]
 
   var body: some View {
-    let status = host.admin.remote
-    Form {
-      Section {
-        if let status, case .listening = status.direct {
-          let list = found(status, own: own)
-          if list.isEmpty {
-            Text("No private or VPN address found yet.").foregroundStyle(.secondary)
+    WithPerceptionTracking {
+      let status = host.admin.remote
+      Form {
+        Section {
+          if let status, case .listening = status.direct {
+            let list = found(status, own: own)
+            if list.isEmpty {
+              Text("No private or VPN address found yet.").foregroundStyle(.secondary)
+            }
+            ForEach(list, id: \.self) { address in
+              Text(verbatim: "\(address.host):\(address.port)").font(Typography.mono(14.5, relativeTo: .body))
+                .textSelection(.enabled)
+            }
+          } else {
+            Text("Shown once the port is listening.").foregroundStyle(.secondary)
           }
-          ForEach(list, id: \.self) { address in
+        } header: {
+          Text("Found on \(host.displayName)")
+        } footer: {
+          FormFootnoteMark {
+            Text("Private and VPN addresses found on \(host.displayName).")
+          }
+        }
+
+        Section {
+          if own.isEmpty {
+            Text("None configured.").foregroundStyle(.secondary)
+          }
+          ForEach(own, id: \.self) { address in
             Text(verbatim: "\(address.host):\(address.port)").font(Typography.mono(14.5, relativeTo: .body))
               .textSelection(.enabled)
           }
-        } else {
-          Text("Shown once the port is listening.").foregroundStyle(.secondary)
-        }
-      } header: {
-        Text("Found on \(host.displayName)")
-      } footer: {
-        FormFootnoteMark {
-          Text("Private and VPN addresses found on \(host.displayName).")
+        } header: {
+          Text("Your own addresses")
+        } footer: {
+          FormFootnoteMark {
+            Text("Such as a public address that frp forwards here. Edit custom addresses on \(host.displayName).")
+          }
         }
       }
-
-      Section {
-        if own.isEmpty {
-          Text("None configured.").foregroundStyle(.secondary)
-        }
-        ForEach(own, id: \.self) { address in
-          Text(verbatim: "\(address.host):\(address.port)").font(Typography.mono(14.5, relativeTo: .body))
-            .textSelection(.enabled)
-        }
-      } header: {
-        Text("Your own addresses")
-      } footer: {
-        FormFootnoteMark {
-          Text("Such as a public address that frp forwards here. Edit custom addresses on \(host.displayName).")
-        }
-      }
+      .formPage(Text("Addresses devices try"))
     }
-    .formPage(Text("Addresses devices try"))
   }
 }

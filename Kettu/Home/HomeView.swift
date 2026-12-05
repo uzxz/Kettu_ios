@@ -12,7 +12,7 @@ enum HomeGrouping: String {
 /// and Recent with the menu that groups, filters and opens the archive. A session's sub-sessions
 /// and a task's started steps hang under it as a tree that folds; sub-agents are a badge on the row.
 struct HomeView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
   @State private var asks = PendingAsks()
   @State private var runs = RunLines()
@@ -67,101 +67,103 @@ struct HomeView: View {
   }
 
   var body: some View {
-    let groups = covered?.groups ?? self.groups(on: hosts)
-    let nodes = groups.all
-    let needsYou = groups.needsYou
-    let running = groups.running
-    // Pinned ones lead Recent, in the order they were pinned.
-    let recent = groups.recent
-    let botWaiting = hosts.flatMap { host in host.waitingBotWorkSessions.map { (host, $0) } }
-    let items = NeedItem.items(needsYou, botWaiting: botWaiting, asks: asks)
-    List {
-      Group {
-        if !app.pairingRequests.dismissedCards.isEmpty {
-          PendingPairingBanner()
-            .padding(.horizontal, 16)
-            .padding(.top, 8)
-            .padding(.bottom, 4)
+    WithPerceptionTracking {
+      let groups = covered?.groups ?? self.groups(on: hosts)
+      let nodes = groups.all
+      let needsYou = groups.needsYou
+      let running = groups.running
+      // Pinned ones lead Recent, in the order they were pinned.
+      let recent = groups.recent
+      let botWaiting = hosts.flatMap { host in host.waitingBotWorkSessions.map { (host, $0) } }
+      let items = NeedItem.items(needsYou, botWaiting: botWaiting, asks: asks)
+      List {
+        Group {
+          if !app.pairingRequests.dismissedCards.isEmpty {
+            PendingPairingBanner()
+              .padding(.horizontal, 16)
+              .padding(.top, 8)
+              .padding(.bottom, 4)
+          }
+          if inSplitLayout {
+            HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
+          }
+          HomeGreeting(
+            line: greetingLine(nodes: nodes, needsYou: needsYou, botWaiting: botWaiting, running: running),
+            chosen: filtered
+          )
+          .padding(.bottom, 4)
+          // D7: Renders 0px (EmptyView) when connected hosts have 0 Bots.
+          HomeBotsSection(hosts: hosts, filteredHostId: filtered?.id)
+          if isEmpty {
+            HomeEmpty()
+          } else if grouping == .project {
+            if !items.isEmpty {
+              SectionTitle("Needs you", count: items.count)
+              NeedsYouCard(items: items, openId: $openNeed, asks: asks, views: views)
+            }
+            SectionTitle(text: Text("By project"), count: nil) { viewMenu(nodes) }
+            HomeByProject(hosts: hosts, project: projectFilter.isEmpty ? nil : projectFilter, runs: runs) {
+              targetHost, targetProject in
+              iconPickerTarget = ProjectIconTarget(host: targetHost, project: targetProject)
+            }
+          } else {
+            if !items.isEmpty {
+              SectionTitle("Needs you", count: items.count)
+              NeedsYouCard(items: items, openId: $openNeed, asks: asks, views: views)
+              // The parents of what asks, opened, so the row that asks keeps its orange mark there.
+              ForEach(needsYou.filter { !$0.children.isEmpty }) { node in rows(node, .needsYou) }
+            }
+            if !running.isEmpty {
+              SectionTitle("Running", count: running.count)
+              ForEach(running) { node in rows(node, .running) }
+            }
+            recentSection(recent, all: nodes)
+          }
         }
-        if inSplitLayout {
-          HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
+        .plainRow()
+      }
+      // Allow compact rows without forcing a minimum list row height.
+      .environment(\.defaultMinListRowHeight, 0)
+      .plainList()
+      .kettuContentMargins(.bottom, 24, for: .scrollContent)
+      .modifier(HomeBars())
+      .kettuOnChange(of: app.hostFilter) { projectFilter = "" }
+      .kettuOnChange(of: app.selection, initial: true) { _, selected in
+        guard grouping == .project else { return }
+        guard let selected else {
+          lastAutoExpanded = nil
+          return
         }
-        HomeGreeting(
-          line: greetingLine(nodes: nodes, needsYou: needsYou, botWaiting: botWaiting, running: running),
-          chosen: filtered
-        )
-        .padding(.bottom, 4)
-        // D7: Renders 0px (EmptyView) when connected hosts have 0 Bots.
-        HomeBotsSection(hosts: hosts, filteredHostId: filtered?.id)
-        if isEmpty {
-          HomeEmpty()
-        } else if grouping == .project {
-          if !items.isEmpty {
-            SectionTitle("Needs you", count: items.count)
-            NeedsYouCard(items: items, openId: $openNeed, asks: asks, views: views)
-          }
-          SectionTitle(text: Text("By project"), count: nil) { viewMenu(nodes) }
-          HomeByProject(hosts: hosts, project: projectFilter.isEmpty ? nil : projectFilter, runs: runs) {
-            targetHost, targetProject in
-            iconPickerTarget = ProjectIconTarget(host: targetHost, project: targetProject)
-          }
-        } else {
-          if !items.isEmpty {
-            SectionTitle("Needs you", count: items.count)
-            NeedsYouCard(items: items, openId: $openNeed, asks: asks, views: views)
-            // The parents of what asks, opened, so the row that asks keeps its orange mark there.
-            ForEach(needsYou.filter { !$0.children.isEmpty }) { node in rows(node, .needsYou) }
-          }
-          if !running.isEmpty {
-            SectionTitle("Running", count: running.count)
-            ForEach(running) { node in rows(node, .running) }
-          }
-          recentSection(recent, all: nodes)
+        guard selected != lastAutoExpanded else { return }
+        guard let host = app.host(selected.hostId), host.summaries[selected.sessionId] != nil else { return }
+        lastAutoExpanded = selected
+        if let rootId = SessionSubagents.rootParentId(of: selected.sessionId, in: host.summaries) {
+          app.folds.set(key: "\(host.id)/\(rootId)", open: true)
         }
       }
-      .plainRow()
-    }
-    // Allow compact rows without forcing a minimum list row height.
-    .environment(\.defaultMinListRowHeight, 0)
-    .plainList()
-    .kettuContentMargins(.bottom, 24, for: .scrollContent)
-    .modifier(HomeBars())
-    .kettuOnChange(of: app.hostFilter) { projectFilter = "" }
-    .kettuOnChange(of: app.selection, initial: true) { _, selected in
-      guard grouping == .project else { return }
-      guard let selected else {
-        lastAutoExpanded = nil
-        return
+      .onAppear {
+        onScreen = true
+        covered = nil
       }
-      guard selected != lastAutoExpanded else { return }
-      guard let host = app.host(selected.hostId), host.summaries[selected.sessionId] != nil else { return }
-      lastAutoExpanded = selected
-      if let rootId = SessionSubagents.rootParentId(of: selected.sessionId, in: host.summaries) {
-        app.folds.set(key: "\(host.id)/\(rootId)", open: true)
+      .onDisappear {
+        onScreen = false
+        covered = Covered(groups: groups, empty: isEmpty)
       }
-    }
-    .onAppear {
-      onScreen = true
-      covered = nil
-    }
-    .onDisappear {
-      onScreen = false
-      covered = Covered(groups: groups, empty: isEmpty)
-    }
-    .task(id: onScreen ? asks.key(askSources(needsYou, botWaiting: botWaiting)) : nil) {
-      if onScreen { await asks.refresh(askSources(needsYou, botWaiting: botWaiting)) }
-    }
-    .task(id: onScreen ? runs.key(followed(nodes)) : nil) {
-      if onScreen { await runs.follow(followed(nodes)) }
-    }
-    .task(id: onScreen ? views.key(viewed(nodes, needsYou: needsYou)) : nil) {
-      if onScreen { await views.refresh(viewed(nodes, needsYou: needsYou)) }
-    }
-    .task(id: onScreen ? missingSteps(nodes) : nil) {
-      if onScreen { await loadSteps(nodes) }
-    }
-    .sheet(item: $iconPickerTarget) { target in
-      ProjectIconPickerSheet(host: target.host, project: target.project)
+      .task(id: onScreen ? asks.key(askSources(needsYou, botWaiting: botWaiting)) : nil) {
+        if onScreen { await asks.refresh(askSources(needsYou, botWaiting: botWaiting)) }
+      }
+      .task(id: onScreen ? runs.key(followed(nodes)) : nil) {
+        if onScreen { await runs.follow(followed(nodes)) }
+      }
+      .task(id: onScreen ? views.key(viewed(nodes, needsYou: needsYou)) : nil) {
+        if onScreen { await views.refresh(viewed(nodes, needsYou: needsYou)) }
+      }
+      .task(id: onScreen ? missingSteps(nodes) : nil) {
+        if onScreen { await loadSteps(nodes) }
+      }
+      .sheet(item: $iconPickerTarget) { target in
+        ProjectIconPickerSheet(host: target.host, project: target.project)
+      }
     }
   }
 
@@ -378,36 +380,38 @@ struct HomeView: View {
 /// Home's bars: the tabs' own top bar on iPhone; on iPad, where Home is the detail column, the
 /// navigation bar with search and, when the split sidebar is collapsed, the account entry.
 private struct HomeBars: ViewModifier {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   func body(content: Content) -> some View {
-    if inSplitLayout {
-      content
-        .navigationTitle("Sessions")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .principal) { Text(verbatim: "") }
-          AccountToolbarItem()
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              app.open(.overview)
-            } label: {
-              Image(icon: .overview)
+    WithPerceptionTracking {
+      if inSplitLayout {
+        content
+          .navigationTitle("Sessions")
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .principal) { Text(verbatim: "") }
+            AccountToolbarItem()
+            ToolbarItem(placement: .topBarTrailing) {
+              Button {
+                app.open(.overview)
+              } label: {
+                Image(icon: .overview)
+              }
+              .accessibilityLabel("Overview")
             }
-            .accessibilityLabel("Overview")
-          }
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              app.open(.search)
-            } label: {
-              Image(icon: .search)
+            ToolbarItem(placement: .topBarTrailing) {
+              Button {
+                app.open(.search)
+              } label: {
+                Image(icon: .search)
+              }
+              .accessibilityLabel("Search")
             }
-            .accessibilityLabel("Search")
           }
-        }
-    } else {
-      content.tabTopBar(overview: true)
+      } else {
+        content.tabTopBar(overview: true)
+      }
     }
   }
 }

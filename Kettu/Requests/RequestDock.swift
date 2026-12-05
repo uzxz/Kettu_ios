@@ -28,35 +28,37 @@ struct RequestDock: View {
   @State private var answered = 0
 
   var body: some View {
-    Group {
-      switch request {
-      case .questions(let tool):
-        QuestionDock(
-          tool: tool, draft: drafts.questions(tool), answerer: answerer, pager: { pager }, answered: $answered)
-      case .plan(let tool):
-        PlanDock(
-          tool: tool, drafts: drafts, answerer: answerer, agentName: agentName, pager: { pager }, answered: $answered)
-      case .mcpAsk, .publish, .report, .suggestion, .genui:
-        own?(request) ?? AnyView(EmptyView())
-      default:
-        AnswerDock(waiting: !request.calm) {
-          DockHead(icon: icon) {
-            headline
-          } trail: {
-            trail
+    WithPerceptionTracking {
+      Group {
+        switch request {
+        case .questions(let tool):
+          QuestionDock(
+            tool: tool, draft: drafts.questions(tool), answerer: answerer, pager: { pager }, answered: $answered)
+        case .plan(let tool):
+          PlanDock(
+            tool: tool, drafts: drafts, answerer: answerer, agentName: agentName, pager: { pager }, answered: $answered)
+        case .mcpAsk, .publish, .report, .suggestion, .genui:
+          own?(request) ?? AnyView(EmptyView())
+        default:
+          AnswerDock(waiting: !request.calm) {
+            DockHead(icon: icon) {
+              headline
+            } trail: {
+              trail
+            }
+          } content: {
+            content
+          } actions: {
+            actions
           }
-        } content: {
-          content
-        } actions: {
-          actions
         }
       }
+      .disabled(!connected)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Request"))
     }
-    .disabled(!connected)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("Request"))
   }
 
   /// A sideways swipe moves between the requests that wait.
@@ -238,28 +240,30 @@ struct StepDots: View {
 /// The field for a question's answer in the user's own words: white on the control tint, ringed in
 /// the control blue; dots for a secret.
 struct AnswerField: View {
-  @Bindable var draft: QuestionDraft
+  @Perception.Bindable var draft: QuestionDraft
   var secret = false
   var focused: FocusState<Bool>.Binding
 
   var body: some View {
-    let text = Binding(get: { draft.texts[draft.current] ?? "" }, set: { draft.setText($0) })
-    Group {
-      if secret {
-        SecureField("Your answer", text: text)
-      } else {
-        TextField("Your answer", text: text, axis: .vertical).lineLimit(1...5)
+    WithPerceptionTracking {
+      let text = Binding(get: { draft.texts[draft.current] ?? "" }, set: { draft.setText($0) })
+      Group {
+        if secret {
+          SecureField("Your answer", text: text)
+        } else {
+          TextField("Your answer", text: text, axis: .vertical).lineLimit(1...5)
+        }
       }
+      .font(Typography.scaled(16, relativeTo: .callout))
+      .foregroundStyle(Palette.ink)
+      .focused(focused)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 11)
+      .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+      .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Palette.control, lineWidth: 1.5))
+      .padding(3)
+      .background(Palette.controlTint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
-    .font(Typography.scaled(16, relativeTo: .callout))
-    .foregroundStyle(Palette.ink)
-    .focused(focused)
-    .padding(.horizontal, 12)
-    .padding(.vertical, 11)
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Palette.control, lineWidth: 1.5))
-    .padding(3)
-    .background(Palette.controlTint, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
   }
 }
 
@@ -285,7 +289,7 @@ struct DockCountdown: View {
 /// into a field over the keyboard, and Skip or Back beside Next, or Submit on the last.
 private struct QuestionDock<Pager: View>: View {
   let tool: ToolEntry
-  @Bindable var draft: QuestionDraft
+  @Perception.Bindable var draft: QuestionDraft
   let answerer: RequestAnswerer
   @ViewBuilder let pager: Pager
   @Binding var answered: Int
@@ -297,109 +301,111 @@ private struct QuestionDock<Pager: View>: View {
   }
 
   var body: some View {
-    AnswerDock {
-      DockHead {
-        if draft.writing && question?.secret != true {
-          Button {
-            withAnimation(.easeOut(duration: 0.2)) { draft.writing = false }
-          } label: {
-            HStack(spacing: 6) {
-              Image(icon: .chevronLeft).font(Typography.icon(14))
-              Text("Options")
-            }
-            .frame(minHeight: 30)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-        } else {
-          HStack(spacing: 6) {
-            // A middle question goes back from here, so its actions keep Skip.
-            if draft.current > 0 && !draft.isLast {
-              Button {
-                go(draft.current - 1)
-              } label: {
-                Image(icon: .chevronLeft).font(Typography.icon(15))
-                  .frame(width: 26, height: 30)
-                  .contentShape(Rectangle())
+    WithPerceptionTracking {
+      AnswerDock {
+        DockHead {
+          if draft.writing && question?.secret != true {
+            Button {
+              withAnimation(.easeOut(duration: 0.2)) { draft.writing = false }
+            } label: {
+              HStack(spacing: 6) {
+                Image(icon: .chevronLeft).font(Typography.icon(14))
+                Text("Options")
               }
-              .buttonStyle(.plain)
-              .accessibilityLabel("Previous question")
+              .frame(minHeight: 30)
+              .contentShape(Rectangle())
             }
-            hint
-          }
-        }
-      } trail: {
-        HStack(spacing: 10) {
-          pager
-          if draft.questions.count > 1 {
-            StepDots(count: draft.questions.count, current: draft.current) { draft.given($0) }
-          }
-        }
-      }
-    } content: {
-      if let question {
-        VStack(alignment: .leading, spacing: 8) {
-          Text(verbatim: question.question)
-            .font(Typography.scaled(15.5, .medium, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            .lineSpacing(2)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 4)
-          if draft.writing || question.secret {
-            field(question)
+            .buttonStyle(.plain)
           } else {
-            options(question)
+            HStack(spacing: 6) {
+              // A middle question goes back from here, so its actions keep Skip.
+              if draft.current > 0 && !draft.isLast {
+                Button {
+                  go(draft.current - 1)
+                } label: {
+                  Image(icon: .chevronLeft).font(Typography.icon(15))
+                    .frame(width: 26, height: 30)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Previous question")
+              }
+              hint
+            }
+          }
+        } trail: {
+          HStack(spacing: 10) {
+            pager
+            if draft.questions.count > 1 {
+              StepDots(count: draft.questions.count, current: draft.current) { draft.given($0) }
+            }
           }
         }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-      }
-    } actions: {
-      DockActions(steps: true) {
-        Button {
-          if draft.isLast { submit() } else { next() }
-        } label: {
-          if draft.isLast {
-            let count = draft.givenCount
-            if count == 0 {
-              Text("Submit")
+      } content: {
+        if let question {
+          VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: question.question)
+              .font(Typography.scaled(15.5, .medium, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+              .lineSpacing(2)
+              .multilineTextAlignment(.leading)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 4)
+            if draft.writing || question.secret {
+              field(question)
             } else {
-              Text("Submit \(count) answers")
-            }
-          } else {
-            HStack(spacing: 6) {
-              Text("Next")
-              Image(icon: .arrowRight)
+              options(question)
             }
           }
+          .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         }
-        .buttonStyle(.dock(.primary))
-        .disabled(draft.isLast && draft.givenCount == 0)
-      } others: {
-        if draft.isLast && draft.current > 0 {
+      } actions: {
+        DockActions(steps: true) {
           Button {
-            go(draft.current - 1)
-          } label: {
-            HStack(spacing: 6) {
-              Image(icon: .arrowLeft)
-              Text("Back")
-            }
-          }
-          .buttonStyle(.dock(.ghost))
-        } else {
-          Button {
-            draft.skip()
             if draft.isLast { submit() } else { next() }
           } label: {
-            Text("Skip")
+            if draft.isLast {
+              let count = draft.givenCount
+              if count == 0 {
+                Text("Submit")
+              } else {
+                Text("Submit \(count) answers")
+              }
+            } else {
+              HStack(spacing: 6) {
+                Text("Next")
+                Image(icon: .arrowRight)
+              }
+            }
           }
-          .buttonStyle(.dock(.ghost))
+          .buttonStyle(.dock(.primary))
+          .disabled(draft.isLast && draft.givenCount == 0)
+        } others: {
+          if draft.isLast && draft.current > 0 {
+            Button {
+              go(draft.current - 1)
+            } label: {
+              HStack(spacing: 6) {
+                Image(icon: .arrowLeft)
+                Text("Back")
+              }
+            }
+            .buttonStyle(.dock(.ghost))
+          } else {
+            Button {
+              draft.skip()
+              if draft.isLast { submit() } else { next() }
+            } label: {
+              Text("Skip")
+            }
+            .buttonStyle(.dock(.ghost))
+          }
         }
       }
+      .kettuSensoryFeedback(.selection, trigger: picked)
+      .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
     }
-    .kettuSensoryFeedback(.selection, trigger: picked)
-    .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
   }
 
   private var hint: Text {
@@ -494,7 +500,7 @@ private struct QuestionDock<Pager: View>: View {
 /// building, and Keep planning…, which turns the dock into a field for what should change.
 private struct PlanDock<Pager: View>: View {
   let tool: ToolEntry
-  @Bindable var drafts: RequestDrafts
+  @Perception.Bindable var drafts: RequestDrafts
   let answerer: RequestAnswerer
   let agentName: String
   @ViewBuilder let pager: Pager
@@ -512,89 +518,91 @@ private struct PlanDock<Pager: View>: View {
   }
 
   var body: some View {
-    AnswerDock {
-      DockHead {
-        if writing {
-          Button {
-            withAnimation(.easeOut(duration: 0.2)) { writing = false }
-          } label: {
-            HStack(spacing: 6) {
-              Image(icon: .chevronLeft).font(Typography.icon(14))
-              Text("Start building in")
+    WithPerceptionTracking {
+      AnswerDock {
+        DockHead {
+          if writing {
+            Button {
+              withAnimation(.easeOut(duration: 0.2)) { writing = false }
+            } label: {
+              HStack(spacing: 6) {
+                Image(icon: .chevronLeft).font(Typography.icon(14))
+                Text("Start building in")
+              }
+              .frame(minHeight: 30)
+              .contentShape(Rectangle())
             }
-            .frame(minHeight: 30)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+          } else {
+            Text("Start building in")
           }
-          .buttonStyle(.plain)
-        } else {
-          Text("Start building in")
+        } trail: {
+          pager
         }
-      } trail: {
-        pager
-      }
-    } content: {
-      if writing {
-        TextField("What should change?", text: note, axis: .vertical)
-          .lineLimit(1...5)
-          .font(Typography.scaled(16, relativeTo: .callout))
-          .foregroundStyle(Palette.ink)
-          .focused($focused)
-          .padding(.horizontal, 12)
-          .padding(.vertical, 11)
-          .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-          .overlay(
-            RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Palette.control, lineWidth: 1.5)
-          )
-          .onAppear { focused = true }
-      } else if modes.count > 1 {
-        VStack(alignment: .leading, spacing: 10) {
-          Segmented(
-            selection: Binding(get: { chosen?.id ?? "" }, set: { drafts.planModes[tool.id] = $0 }),
-            options: modes.map(\.id)
-          ) { id in
-            let option = modes.first { $0.id == id }
-            return Text("\(Image(icon: PlanDock.icon(option))) \(option?.name ?? "")")
-          }
-          if let description = chosen?.description {
-            Text(description).font(Typography.scaled(14, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
-              .padding(.horizontal, 6)
+      } content: {
+        if writing {
+          TextField("What should change?", text: note, axis: .vertical)
+            .lineLimit(1...5)
+            .font(Typography.scaled(16, relativeTo: .callout))
+            .foregroundStyle(Palette.ink)
+            .focused($focused)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Palette.control, lineWidth: 1.5)
+            )
+            .onAppear { focused = true }
+        } else if modes.count > 1 {
+          VStack(alignment: .leading, spacing: 10) {
+            Segmented(
+              selection: Binding(get: { chosen?.id ?? "" }, set: { drafts.planModes[tool.id] = $0 }),
+              options: modes.map(\.id)
+            ) { id in
+              let option = modes.first { $0.id == id }
+              return Text("\(Image(icon: PlanDock.icon(option))) \(option?.name ?? "")")
+            }
+            if let description = chosen?.description {
+              Text(description).font(Typography.scaled(14, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+                .padding(.horizontal, 6)
+            }
           }
         }
-      }
-    } actions: {
-      if writing {
-        Button(action: sendFeedback) {
-          Label {
-            Text("Send feedback")
-          } icon: {
-            Image(icon: .send)
-          }
-        }
-        .buttonStyle(.dock(.primary))
-        .disabled(note.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-      } else {
-        DockActions {
-          Button(action: approve) {
+      } actions: {
+        if writing {
+          Button(action: sendFeedback) {
             Label {
-              Text("Start building")
+              Text("Send feedback")
             } icon: {
-              Image(icon: .check)
+              Image(icon: .send)
             }
           }
           .buttonStyle(.dock(.primary))
-          .disabled(chosen == nil)
-        } others: {
-          if noteOption != nil {
-            Button {
-              withAnimation(.easeOut(duration: 0.2)) { writing = true }
-            } label: {
+          .disabled(note.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } else {
+          DockActions {
+            Button(action: approve) {
               Label {
-                Text("Keep planning…")
+                Text("Start building")
               } icon: {
-                Image(icon: .edit)
+                Image(icon: .check)
               }
             }
-            .buttonStyle(.dock(.secondary))
+            .buttonStyle(.dock(.primary))
+            .disabled(chosen == nil)
+          } others: {
+            if noteOption != nil {
+              Button {
+                withAnimation(.easeOut(duration: 0.2)) { writing = true }
+              } label: {
+                Label {
+                  Text("Keep planning…")
+                } icon: {
+                  Image(icon: .edit)
+                }
+              }
+              .buttonStyle(.dock(.secondary))
+            }
           }
         }
       }

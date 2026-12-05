@@ -17,7 +17,7 @@ struct BotProjectsSheet: View {
   /// 从对话页打开时提供，用于把项目名称以 `@project` 插入输入框。
   var onMentionProject: ((String) -> Void)? = nil
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
 
   @State private var anyProject: Bool
@@ -185,62 +185,64 @@ struct BotProjectsSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      header
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          anyProjectToggleCard
-            .padding(.horizontal, 16)
-            .padding(.top, 2)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        header
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            anyProjectToggleCard
+              .padding(.horizontal, 16)
+              .padding(.top, 2)
 
-          ForEach(sections) { section in
-            sectionHeader(section)
-            if section.projects.isEmpty {
-              Text("No projects listed on this computer yet.")
+            ForEach(sections) { section in
+              sectionHeader(section)
+              if section.projects.isEmpty {
+                Text("No projects listed on this computer yet.")
+                  .font(Typography.facts)
+                  .foregroundStyle(Palette.ink3)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .padding(.horizontal, 14)
+                  .padding(.vertical, 14)
+                  .hairlineCard(radius: 18)
+                  .padding(.horizontal, 16)
+              } else {
+                projectsCard(section)
+                  .padding(.horizontal, 16)
+              }
+            }
+
+            if let errorMessage {
+              Text(verbatim: errorMessage)
                 .font(Typography.facts)
-                .foregroundStyle(Palette.ink3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 14)
-                .hairlineCard(radius: 18)
-                .padding(.horizontal, 16)
-            } else {
-              projectsCard(section)
-                .padding(.horizontal, 16)
+                .foregroundStyle(Palette.danger)
+                .padding(.horizontal, 20)
+                .padding(.top, 12)
             }
           }
-
-          if let errorMessage {
-            Text(verbatim: errorMessage)
-              .font(Typography.facts)
-              .foregroundStyle(Palette.danger)
-              .padding(.horizontal, 20)
-              .padding(.top, 12)
-          }
+          .padding(.bottom, 24)
         }
-        .padding(.bottom, 24)
-      }
-      .scrollIndicators(.hidden)
+        .scrollIndicators(.hidden)
 
-      SheetFooter(line: true) {
-        Button(action: save) {
-          if saving {
-            ProgressView().controlSize(.small)
-          } else {
-            Text(saveButtonTitle)
+        SheetFooter(line: true) {
+          Button(action: save) {
+            if saving {
+              ProgressView().controlSize(.small)
+            } else {
+              Text(saveButtonTitle)
+            }
           }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(saving || (isLiveMode && !host.state.isConnected))
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(saving || (isLiveMode && !host.state.isConnected))
       }
-    }
-    .kettuSheet(desk: true)
-    .presentationDetents([.medium, .large])
-    .task {
-      if host.state.isConnected {
-        await host.refreshBotTargets()
+      .kettuSheet(desk: true)
+      .presentationDetents([.medium, .large])
+      .task {
+        if host.state.isConnected {
+          await host.refreshBotTargets()
+        }
+        hydrateAllProjectsSelectionsIfNeeded()
       }
-      hydrateAllProjectsSelectionsIfNeeded()
     }
   }
 

@@ -4,65 +4,67 @@ import SwiftUI
 /// What narrows the figures besides the range: the computer, with each one's tokens today; the
 /// agent, with each one's amount in the range; where the figures come from; and what they count.
 struct UsageFilterSheet: View {
-  @Bindable var model: UsagePageModel
+  @Perception.Bindable var model: UsagePageModel
   /// The computers the page shows, whose agents it lists.
   let hosts: [HostModel]
   let names: UsageNames
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private var kind: UsageMetric.Kind { model.metric.kind(model.scope) }
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(title: Text("Filters")) {
-        HStack(spacing: 14) {
-          Button("Reset") {
-            model.agent = nil
-            model.scope = .computer
-            model.metric = .tokens
-            app.hostFilter = nil
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(title: Text("Filters")) {
+          HStack(spacing: 14) {
+            Button("Reset") {
+              model.agent = nil
+              model.scope = .computer
+              model.metric = .tokens
+              app.hostFilter = nil
+            }
+            .font(Typography.scaled(15, relativeTo: .subheadline))
+            .foregroundStyle(Palette.primaryInk)
+            .buttonStyle(.plain)
+            .disabled(model.filterCount == 0 && app.hostFilter == nil)
+            SheetCloseButton()
           }
-          .font(Typography.scaled(15, relativeTo: .subheadline))
-          .foregroundStyle(Palette.primaryInk)
-          .buttonStyle(.plain)
-          .disabled(model.filterCount == 0 && app.hostFilter == nil)
-          SheetCloseButton()
+        }
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            title(Text("Computer"), end: Text("Today"), first: true)
+            computers
+            if agents.count > 1 || model.agent != nil {
+              title(Text("Agent"))
+              agentList
+            }
+            if model.status?.fromComputer == true {
+              title(Text("Source"))
+              Segmented(selection: $model.scope, options: [.computer, .kettu], large: true) { scope in
+                scope == .computer ? Text("This computer") : Text("Only Kettu")
+              }
+              .accessibilityLabel("Source")
+              note(Text("Only Kettu counts sessions started in Kettu, and turns instead of requests."))
+            }
+            title(Text("Show"))
+            Segmented(selection: $model.metric, options: [.tokens, .requests, .cost], large: true) { metric in
+              switch metric {
+              case .tokens: Text("Tokens")
+              case .requests: model.scope == .kettu ? Text("Turns") : Text("Requests")
+              case .cost: Text("Cost")
+              }
+            }
+            .accessibilityLabel("Show")
+            note(Text("Cost is estimated at API prices."))
+          }
+          .padding(.horizontal, 16)
+          .padding(.bottom, 24)
         }
       }
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          title(Text("Computer"), end: Text("Today"), first: true)
-          computers
-          if agents.count > 1 || model.agent != nil {
-            title(Text("Agent"))
-            agentList
-          }
-          if model.status?.fromComputer == true {
-            title(Text("Source"))
-            Segmented(selection: $model.scope, options: [.computer, .kettu], large: true) { scope in
-              scope == .computer ? Text("This computer") : Text("Only Kettu")
-            }
-            .accessibilityLabel("Source")
-            note(Text("Only Kettu counts sessions started in Kettu, and turns instead of requests."))
-          }
-          title(Text("Show"))
-          Segmented(selection: $model.metric, options: [.tokens, .requests, .cost], large: true) { metric in
-            switch metric {
-            case .tokens: Text("Tokens")
-            case .requests: model.scope == .kettu ? Text("Turns") : Text("Requests")
-            case .cost: Text("Cost")
-            }
-          }
-          .accessibilityLabel("Show")
-          note(Text("Cost is estimated at API prices."))
-        }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 24)
-      }
+      .presentationDetents([.large])
+      .kettuSheet()
+      .task { await model.readToday(of: app.hosts.filter { $0.state.isConnected }) }
     }
-    .presentationDetents([.large])
-    .kettuSheet()
-    .task { await model.readToday(of: app.hosts.filter { $0.state.isConnected }) }
   }
 
   /// The agents the figures can be narrowed to.

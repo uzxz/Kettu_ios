@@ -5,7 +5,7 @@ import SwiftUI
 /// tokens and the fullest week, the plan limits, then the range and the filters over the figures,
 /// the trend, the breakdown, the hours of the day and every day of the year.
 struct UsageView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
   @State private var model = UsagePageModel()
   @State private var scrolled = false
@@ -33,76 +33,78 @@ struct UsageView: View {
   private var ownBar: Bool { !pushed && !inSplitLayout }
 
   var body: some View {
-    let hosts = hosts
-    let names = UsageNames(hosts: hosts)
-    ScrollView {
-      // 改为懒加载容器，避免首次切入 Usage Tab 同步构造全部图表与热力图造成首帧冻结。
-      LazyVStack(alignment: .leading, spacing: 0) {
-        if !pushed, inSplitLayout {
-          HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
-        }
-        if hosts.isEmpty {
-          KettuContentUnavailableView(
-            "No computer yet", image: .computer,
-            description: Text("Usage shows here once a computer is added.")
-          )
-          .padding(.top, 60)
-        } else {
-          content(hosts, names: names)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.bottom, 24)
-    }
-    .modifier(UsageScrollPositionModifier(scrollToY: $scrollToY))
-    .kettuOnScrollGeometryChange(for: Bool.self) {
-      $0.contentOffset.y + $0.contentInsets.top > 4
-    } action: { _, now in
-      scrolled = now
-    }
-    .overlay(alignment: .top) {
-      if ownBar { TopBarGround(shown: scrolled) }
-    }
-    .listGround()
-    .modifier(
-      UsageBars(
-        pushed: pushed, host: pushed && hosts.count == 1 ? hosts.first : nil,
-        busy: model.readingLimits || model.syncing
-      ) {
-        Task { await model.refresh(live) }
-      }
-    )
-    .overlay(alignment: .bottom) {
-      if let notice {
-        ToastPill(icon: .check, text: Text(verbatim: notice))
-          .padding(.bottom, 90)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .task(id: notice) {
-            kettuAnnounce(notice)
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation { self.notice = nil }
+    WithPerceptionTracking {
+      let hosts = hosts
+      let names = UsageNames(hosts: hosts)
+      ScrollView {
+        // 改为懒加载容器，避免首次切入 Usage Tab 同步构造全部图表与热力图造成首帧冻结。
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if !pushed, inSplitLayout {
+            HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
           }
+          if hosts.isEmpty {
+            KettuContentUnavailableView(
+              "No computer yet", image: .computer,
+              description: Text("Usage shows here once a computer is added.")
+            )
+            .padding(.top, 60)
+          } else {
+            content(hosts, names: names)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, 24)
       }
-    }
-    .task(id: hosts.map { "\($0.id)/\($0.state.isConnected)" }) { await model.open(hosts) }
-    #if DEBUG
-      .task { await stage() }
-    #endif
-    .kettuOnChange(of: model.range) { reload() }
-    .kettuOnChange(of: model.scope) { reload() }
-    .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-      // Today, and the heatmap that ends on it, move on.
-      reload()
-    }
-    .sheet(isPresented: $model.choosingRange) {
-      UsageRangeSheet(model: model)
-    }
-    .sheet(isPresented: $model.filtering) {
-      UsageFilterSheet(model: model, hosts: hosts, names: names)
-    }
-    .sheet(item: $spending) { request in
-      UsageResetSheet(card: request.card, title: request.title) { message in
-        withAnimation { notice = message }
+      .modifier(UsageScrollPositionModifier(scrollToY: $scrollToY))
+      .kettuOnScrollGeometryChange(for: Bool.self) {
+        $0.contentOffset.y + $0.contentInsets.top > 4
+      } action: { _, now in
+        scrolled = now
+      }
+      .overlay(alignment: .top) {
+        if ownBar { TopBarGround(shown: scrolled) }
+      }
+      .listGround()
+      .modifier(
+        UsageBars(
+          pushed: pushed, host: pushed && hosts.count == 1 ? hosts.first : nil,
+          busy: model.readingLimits || model.syncing
+        ) {
+          Task { await model.refresh(live) }
+        }
+      )
+      .overlay(alignment: .bottom) {
+        if let notice {
+          ToastPill(icon: .check, text: Text(verbatim: notice))
+            .padding(.bottom, 90)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .task(id: notice) {
+              kettuAnnounce(notice)
+              try? await Task.sleep(for: .seconds(4))
+              withAnimation { self.notice = nil }
+            }
+        }
+      }
+      .task(id: hosts.map { "\($0.id)/\($0.state.isConnected)" }) { await model.open(hosts) }
+      #if DEBUG
+        .task { await stage() }
+      #endif
+      .kettuOnChange(of: model.range) { reload() }
+      .kettuOnChange(of: model.scope) { reload() }
+      .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+        // Today, and the heatmap that ends on it, move on.
+        reload()
+      }
+      .sheet(isPresented: $model.choosingRange) {
+        UsageRangeSheet(model: model)
+      }
+      .sheet(isPresented: $model.filtering) {
+        UsageFilterSheet(model: model, hosts: hosts, names: names)
+      }
+      .sheet(item: $spending) { request in
+        UsageResetSheet(card: request.card, title: request.title) { message in
+          withAnimation { notice = message }
+        }
       }
     }
   }
@@ -225,26 +227,28 @@ private struct UsageBars: ViewModifier {
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   func body(content: Content) -> some View {
-    if pushed {
-      content
-        .kettuNavigationTitle(Text("Usage"), subtitle: host?.displayName)
-        .navigationBarTitleDisplayMode(.inline)
-        .kettuToolbarVisibility(.hidden, for: .tabBar)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { barButton } }
-    } else if inSplitLayout {
-      content
-        .navigationTitle("Usage")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          AccountToolbarItem()
-          ToolbarItem(placement: .topBarTrailing) { barButton }
+    WithPerceptionTracking {
+      if pushed {
+        content
+          .kettuNavigationTitle(Text("Usage"), subtitle: host?.displayName)
+          .navigationBarTitleDisplayMode(.inline)
+          .kettuToolbarVisibility(.hidden, for: .tabBar)
+          .toolbar { ToolbarItem(placement: .topBarTrailing) { barButton } }
+      } else if inSplitLayout {
+        content
+          .navigationTitle("Usage")
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            AccountToolbarItem()
+            ToolbarItem(placement: .topBarTrailing) { barButton }
+          }
+      } else {
+        content.tabTopBar {
+          GlassButton(action: refresh) { face }
+            .disabled(busy)
+            .accessibilityLabel("Refresh")
+            .accessibilityHint("Reads the plan limits again and syncs the agents' logs")
         }
-    } else {
-      content.tabTopBar {
-        GlassButton(action: refresh) { face }
-          .disabled(busy)
-          .accessibilityLabel("Refresh")
-          .accessibilityHint("Reads the plan limits again and syncs the agents' logs")
       }
     }
   }
@@ -297,32 +301,34 @@ private struct UsageHello: View {
   @AppStorage(PlanLimitDisplayMode.storageKey) private var displayMode = PlanLimitDisplayMode.used
 
   var body: some View {
-    let totals = hosts.compactMap { model.todayTotal($0.id) }
-    let tokens = totals.reduce(0) { $0 + $1.total }
-    TabHello(title: title(totals: totals, tokens: tokens)) {
-      TimelineView(.periodic(from: .now, by: 60)) { context in
-        if let fullest = fullest(now: context.date.timeIntervalSince1970 * 1000) {
-          HStack(spacing: 5) {
-            AgentMark(fullest.card.agentId, size: 16)
-            Group {
-              if displayMode == .left {
-                Text(LocalizedStringResource("Plan limit hello left", defaultValue: "\(fullest.title) has"))
-              } else {
-                Text("\(fullest.title) is at")
+    WithPerceptionTracking {
+      let totals = hosts.compactMap { model.todayTotal($0.id) }
+      let tokens = totals.reduce(0) { $0 + $1.total }
+      TabHello(title: title(totals: totals, tokens: tokens)) {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+          if let fullest = fullest(now: context.date.timeIntervalSince1970 * 1000) {
+            HStack(spacing: 5) {
+              AgentMark(fullest.card.agentId, size: 16)
+              Group {
+                if displayMode == .left {
+                  Text(LocalizedStringResource("Plan limit hello left", defaultValue: "\(fullest.title) has"))
+                } else {
+                  Text("\(fullest.title) is at")
+                }
               }
+              .lineLimit(1)
+              LimitRing(window: fullest.window, size: 15, showRemaining: displayMode.showsRemaining)
+              Text(fullest.window.limit.sentence(fullest.window.shownPercent(in: displayMode), mode: displayMode))
+                .fontWeight(.medium)
+                .foregroundStyle(Palette.ink)
+                .fixedSize()
             }
-            .lineLimit(1)
-            LimitRing(window: fullest.window, size: 15, showRemaining: displayMode.showsRemaining)
-            Text(fullest.window.limit.sentence(fullest.window.shownPercent(in: displayMode), mode: displayMode))
-              .fontWeight(.medium)
-              .foregroundStyle(Palette.ink)
-              .fixedSize()
+            .accessibilityElement(children: .combine)
           }
-          .accessibilityElement(children: .combine)
         }
       }
+      .padding(.top, 6)
     }
-    .padding(.top, 6)
   }
 
   private func title(totals: [UsageTotal], tokens: Int) -> Text {
@@ -352,16 +358,18 @@ private struct UsageHostLine: View {
   let text: Text
 
   var body: some View {
-    HStack(spacing: 7) {
-      HostIcon(host.info, size: 13, relativeTo: .footnote)
-      Text(verbatim: host.displayName).fontWeight(.medium).foregroundStyle(Palette.ink2).fixedSize()
-      text.lineLimit(1)
+    WithPerceptionTracking {
+      HStack(spacing: 7) {
+        HostIcon(host.info, size: 13, relativeTo: .footnote)
+        Text(verbatim: host.displayName).fontWeight(.medium).foregroundStyle(Palette.ink2).fixedSize()
+        text.lineLimit(1)
+      }
+      .font(Typography.scaled(13.5, relativeTo: .footnote))
+      .foregroundStyle(Palette.ink3)
+      .padding(.horizontal, 20)
+      .padding(.top, 10)
+      .accessibilityElement(children: .combine)
     }
-    .font(Typography.scaled(13.5, relativeTo: .footnote))
-    .foregroundStyle(Palette.ink3)
-    .padding(.horizontal, 20)
-    .padding(.top, 10)
-    .accessibilityElement(children: .combine)
   }
 }
 
@@ -390,7 +398,7 @@ struct UsagePage {
 
 /// The page's filters and figures; the filters last while the app runs, as on the desktop. Each
 /// computer keeps its own usage, so the page reads every one shown and adds the answers up.
-@Observable
+@Perceptible
 final class UsagePageModel {
   struct Filters {
     var range = UsageRange.days(1)
@@ -415,12 +423,12 @@ final class UsagePageModel {
   /// How the page's own read of an agent's plan limits goes.
   enum LimitRead { case reading, failed }
 
-  @ObservationIgnored private static var kept = Filters()
-  @ObservationIgnored static var saved: [String: Saved] = [:]
+  @PerceptionIgnored private static var kept = Filters()
+  @PerceptionIgnored static var saved: [String: Saved] = [:]
   /// Each host's tokens today, kept while the app runs.
-  @ObservationIgnored static var todayKept: [String: Today] = [:]
+  @PerceptionIgnored static var todayKept: [String: Today] = [:]
   /// When opening the page last asked each host's agents for their plan limits.
-  @ObservationIgnored private static var limitsAsked: [String: Date] = [:]
+  @PerceptionIgnored private static var limitsAsked: [String: Date] = [:]
   /// How long a host's read may take before the page says the host has not answered.
   private static let patience = Duration.seconds(5)
 
@@ -460,22 +468,22 @@ final class UsagePageModel {
   /// The hosts whose read has gone unanswered for a while.
   private(set) var late: Set<String> = []
 
-  @ObservationIgnored private var pages: [String: UsagePage] = [:]
-  @ObservationIgnored private var statuses: [String: UsageStatus] = [:]
+  @PerceptionIgnored private var pages: [String: UsagePage] = [:]
+  @PerceptionIgnored private var statuses: [String: UsageStatus] = [:]
   /// The hosts the page shows, as it last opened or read them.
-  @ObservationIgnored private var hosts: [HostModel] = []
+  @PerceptionIgnored private var hosts: [HostModel] = []
   /// Per host: the read under way, and whether it is to read again once it ends because the filters
   /// or the host's usage changed meanwhile. A host has one read at a time, so no burst of changes
   /// can make the page ask a host more than once more.
-  @ObservationIgnored private var readers: [String: Task<Void, Never>] = [:]
-  @ObservationIgnored private var stale: Set<String> = []
+  @PerceptionIgnored private var readers: [String: Task<Void, Never>] = [:]
+  @PerceptionIgnored private var stale: Set<String> = []
   /// Per host: what its last read failed with.
-  @ObservationIgnored private var failures: [String: String] = [:]
+  @PerceptionIgnored private var failures: [String: String] = [:]
   /// Per host: the range catching up last read it for, so it does so once per range.
-  @ObservationIgnored private var caughtUp: [String: DayRange] = [:]
+  @PerceptionIgnored private var caughtUp: [String: DayRange] = [:]
   /// The host read last, whose range the page shows.
-  @ObservationIgnored private var latest: String?
-  @ObservationIgnored private var syncs: Set<String> = []
+  @PerceptionIgnored private var latest: String?
+  @PerceptionIgnored private var syncs: Set<String> = []
 
   init() {
     range = Self.kept.range

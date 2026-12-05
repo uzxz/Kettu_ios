@@ -1,11 +1,10 @@
 import AuthenticationServices
 import KettuKit
-import Observation
 import SwiftUI
 
 /// One pairing, from a scanned or pasted code to the host's answer. The connection it makes is
 /// the host's channel once the host adds this device.
-@Observable
+@Perceptible
 final class PairingModel {
   enum Step {
     case scanning
@@ -25,12 +24,12 @@ final class PairingModel {
   /// Goes up whenever scanning starts over, so a code still in view is read again.
   private(set) var scans = 0
 
-  @ObservationIgnored let app: AppModel
+  @PerceptionIgnored let app: AppModel
   /// The code being paired with, kept for trying it again.
   private(set) var code: PairingCode?
   /// A pending 8-character short code kept so Retry can re-attempt redemption after network errors.
   private var pendingShortCode: String?
-  @ObservationIgnored private var task: Task<Void, Never>?
+  @PerceptionIgnored private var task: Task<Void, Never>?
 
   init(app: AppModel) {
     self.app = app

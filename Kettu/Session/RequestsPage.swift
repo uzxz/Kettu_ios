@@ -24,30 +24,32 @@ struct RequestsPage: View {
   private var host: HostModel { session.host }
 
   var body: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        switch state {
-        case .loading:
-          ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
-        case .unavailable:
-          PanelEmpty(
-            icon: .activity, title: Text("Not available for this agent yet"),
-            detail: Text("Kettu can't read this agent's record of its sessions yet."))
-        case .failed(let message):
-          PanelEmpty(icon: .activity, title: Text("Couldn't read the requests"), detail: Text(message)) {
-            Button("Retry") { Task { await load() } }
+    WithPerceptionTracking {
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          switch state {
+          case .loading:
+            ProgressView().frame(maxWidth: .infinity).padding(.top, 60)
+          case .unavailable:
+            PanelEmpty(
+              icon: .activity, title: Text("Not available for this agent yet"),
+              detail: Text("Kettu can't read this agent's record of its sessions yet."))
+          case .failed(let message):
+            PanelEmpty(icon: .activity, title: Text("Couldn't read the requests"), detail: Text(message)) {
+              Button("Retry") { Task { await load() } }
+            }
+          case .shown:
+            content
           }
-        case .shown:
-          content
         }
+        .padding(.bottom, 24)
       }
-      .padding(.bottom, 24)
+      .kettuOnScrollPhaseChange { _, phase in
+        if phase == .interacting { scrolled = true }
+      }
+      .panelPage(Text("Requests"), subtitle: subtitle)
+      .task { await load() }
     }
-    .kettuOnScrollPhaseChange { _, phase in
-      if phase == .interacting { scrolled = true }
-    }
-    .panelPage(Text("Requests"), subtitle: subtitle)
-    .task { await load() }
   }
 
   private var subtitle: String? {
@@ -448,41 +450,43 @@ private struct RequestDetail: View {
   @State private var copied = false
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      facts
-      if let error = request.error {
-        Label(error, icon: .alert)
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.dangerStrong)
-          .padding(.top, 10)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        facts
+        if let error = request.error {
+          Label(error, icon: .alert)
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.dangerStrong)
+            .padding(.top, 10)
+        }
+        tokenSplit
+        label(Text("Sent this time"))
+        if let kept = request.kept, let added = request.added {
+          Text("\(kept.formatted()) kept from the request before, \(added.formatted()) added")
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+            .padding(.bottom, 3)
+        }
+        if request.sent.isEmpty {
+          none(Text("Nothing new"))
+        } else {
+          ForEach(request.sent.indices, id: \.self) { PartLine(part: request.sent[$0]) }
+        }
+        label(Text("Received"))
+        if request.received.isEmpty {
+          none(Text("Nothing yet"))
+        } else {
+          ForEach(request.received.indices, id: \.self) { PartLine(part: request.received[$0]) }
+        }
+        rawSection
       }
-      tokenSplit
-      label(Text("Sent this time"))
-      if let kept = request.kept, let added = request.added {
-        Text("\(kept.formatted()) kept from the request before, \(added.formatted()) added")
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink3)
-          .padding(.bottom, 3)
-      }
-      if request.sent.isEmpty {
-        none(Text("Nothing new"))
-      } else {
-        ForEach(request.sent.indices, id: \.self) { PartLine(part: request.sent[$0]) }
-      }
-      label(Text("Received"))
-      if request.received.isEmpty {
-        none(Text("Nothing yet"))
-      } else {
-        ForEach(request.received.indices, id: \.self) { PartLine(part: request.received[$0]) }
-      }
-      rawSection
+      .padding(12)
+      .kitCard(padding: 0)
+      .padding(.horizontal, 16)
+      .padding(.top, 2)
+      .padding(.bottom, 8)
+      .task(id: full) { await readRaw() }
     }
-    .padding(12)
-    .kitCard(padding: 0)
-    .padding(.horizontal, 16)
-    .padding(.top, 2)
-    .padding(.bottom, 8)
-    .task(id: full) { await readRaw() }
   }
 
   private var facts: some View {

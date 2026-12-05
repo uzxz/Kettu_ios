@@ -152,64 +152,66 @@ struct PluginConsentSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        switch phase {
-        case .loading:
-          Section { FormLoadingRow().padding(.vertical, 40).formBareRow() }
-        case .failed(let message):
-          Section {
-            Banner(tone: .bad, icon: .alert) { Text("Couldn't read the plugin: \(message)") }.formBareRow()
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          switch phase {
+          case .loading:
+            Section { FormLoadingRow().padding(.vertical, 40).formBareRow() }
+          case .failed(let message):
+            Section {
+              Banner(tone: .bad, icon: .alert) { Text("Couldn't read the plugin: \(message)") }.formBareRow()
+            }
+            Section {
+              Button {
+                Task { await read() }
+              } label: {
+                Label("Try again", icon: .refresh)
+              }
+            }
+          case .ready(let plan):
+            ready(plan)
           }
-          Section {
-            Button {
-              Task { await read() }
-            } label: {
-              Label("Try again", icon: .refresh)
+        }
+        .formPage(replaces ? Text("Replace \(name)") : Text("Install \(name)"))
+        .toolbar {
+          ToolbarItem(placement: .principal) {
+            VStack(spacing: 1) {
+              Group { replaces ? Text("Replace \(name)") : Text("Install \(name)") }
+                .font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
+              HStack(spacing: 4) {
+                HostIcon(host.info, size: 11, relativeTo: .caption)
+                Text(verbatim: host.displayName).lineLimit(1)
+              }
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+            }
+            .accessibilityElement(children: .combine)
+          }
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { dismiss() }
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            if busy {
+              ProgressView()
+            } else if case .ready(let plan) = phase {
+              Button {
+                Task { await install(plan) }
+              } label: {
+                Text("Install").foregroundStyle(plan.blocked == nil ? Palette.primaryInk : Palette.faint)
+              }
+              .disabled(plan.blocked != nil)
             }
           }
-        case .ready(let plan):
-          ready(plan)
         }
       }
-      .formPage(replaces ? Text("Replace \(name)") : Text("Install \(name)"))
-      .toolbar {
-        ToolbarItem(placement: .principal) {
-          VStack(spacing: 1) {
-            Group { replaces ? Text("Replace \(name)") : Text("Install \(name)") }
-              .font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
-            HStack(spacing: 4) {
-              HostIcon(host.info, size: 11, relativeTo: .caption)
-              Text(verbatim: host.displayName).lineLimit(1)
-            }
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-          }
-          .accessibilityElement(children: .combine)
-        }
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy {
-            ProgressView()
-          } else if case .ready(let plan) = phase {
-            Button {
-              Task { await install(plan) }
-            } label: {
-              Text("Install").foregroundStyle(plan.blocked == nil ? Palette.primaryInk : Palette.faint)
-            }
-            .disabled(plan.blocked != nil)
-          }
-        }
+      .interactiveDismissDisabled(busy)
+      .task { await read() }
+      .onDisappear {
+        guard !done, case .ready(let plan) = phase else { return }
+        let client = host.client
+        Task { try? await client.discardPlugin(token: plan.token) }
       }
-    }
-    .interactiveDismissDisabled(busy)
-    .task { await read() }
-    .onDisappear {
-      guard !done, case .ready(let plan) = phase else { return }
-      let client = host.client
-      Task { try? await client.discardPlugin(token: plan.token) }
     }
   }
 
@@ -324,49 +326,51 @@ struct PluginUpdateSheet: View {
   private var plugin: InstalledKettuPlugin? { model.kettuPlugins.plugin(pluginId) }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        if let plugin, let held = plugin.held {
-          content(plugin, held)
-        } else {
-          Section {
-            Banner(tone: .neutral, icon: .info) { Text("This update is no longer waiting.") }.formBareRow()
-          }
-        }
-      }
-      .formPage(Text("Update"))
-      .toolbar {
-        ToolbarItem(placement: .principal) {
-          VStack(spacing: 1) {
-            heading.font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
-            HStack(spacing: 4) {
-              HostIcon(host.info, size: 11, relativeTo: .caption)
-              Text(verbatim: host.displayName).lineLimit(1)
-            }
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-          }
-          .accessibilityElement(children: .combine)
-        }
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Stay on current version") { Task { await stay() } }
-            .disabled(busy || plugin?.held == nil)
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          if busy {
-            ProgressView()
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
+          if let plugin, let held = plugin.held {
+            content(plugin, held)
           } else {
-            Button {
-              Task { await apply() }
-            } label: {
-              Text("Update").foregroundStyle(plugin?.held == nil ? Palette.faint : Palette.primaryInk)
+            Section {
+              Banner(tone: .neutral, icon: .info) { Text("This update is no longer waiting.") }.formBareRow()
             }
-            .disabled(plugin?.held == nil)
+          }
+        }
+        .formPage(Text("Update"))
+        .toolbar {
+          ToolbarItem(placement: .principal) {
+            VStack(spacing: 1) {
+              heading.font(Typography.navTitle).foregroundStyle(Palette.ink).lineLimit(1)
+              HStack(spacing: 4) {
+                HostIcon(host.info, size: 11, relativeTo: .caption)
+                Text(verbatim: host.displayName).lineLimit(1)
+              }
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+            }
+            .accessibilityElement(children: .combine)
+          }
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Stay on current version") { Task { await stay() } }
+              .disabled(busy || plugin?.held == nil)
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            if busy {
+              ProgressView()
+            } else {
+              Button {
+                Task { await apply() }
+              } label: {
+                Text("Update").foregroundStyle(plugin?.held == nil ? Palette.faint : Palette.primaryInk)
+              }
+              .disabled(plugin?.held == nil)
+            }
           }
         }
       }
+      .interactiveDismissDisabled(busy)
     }
-    .interactiveDismissDisabled(busy)
   }
 
   @MainActor private var heading: Text {
@@ -459,33 +463,35 @@ struct AddPluginSheet: View {
   private var link: String { url.trimmingCharacters(in: .whitespaces) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      MarketSheetHead(
-        title: String(localized: "Add a plugin from GitHub"),
-        note: String(
-          localized:
-            "\(model.host.displayName) reads the plugin and shows what it adds and may do before anything is installed."
-        ))
-      MarketSheetCard {
-        SheetField(prompt: "https://github.com/owner/repo", text: $url).keyboardType(.URL)
-      }
-      Group {
-        if !link.isEmpty && !isGithubAddress(link) {
-          Text("Enter an address on github.com.")
-        } else {
-          Text("A repository, or a folder in one, on github.com.")
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        MarketSheetHead(
+          title: String(localized: "Add a plugin from GitHub"),
+          note: String(
+            localized:
+              "\(model.host.displayName) reads the plugin and shows what it adds and may do before anything is installed."
+          ))
+        MarketSheetCard {
+          SheetField(prompt: "https://github.com/owner/repo", text: $url).keyboardType(.URL)
         }
+        Group {
+          if !link.isEmpty && !isGithubAddress(link) {
+            Text("Enter an address on github.com.")
+          } else {
+            Text("A repository, or a folder in one, on github.com.")
+          }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+        .padding(.top, 8)
+        SheetButton(title: Text("Continue"), busy: false) {
+          let source = PluginSource.github(url: link)
+          let title = link.split(separator: "/").last.map(String.init) ?? link
+          dismiss()
+          follow(.pluginInstall(source, title: title))
+        }
+        .disabled(!isGithubAddress(link))
       }
-      .font(.footnote)
-      .foregroundStyle(.secondary)
-      .padding(.top, 8)
-      SheetButton(title: Text("Continue"), busy: false) {
-        let source = PluginSource.github(url: link)
-        let title = link.split(separator: "/").last.map(String.init) ?? link
-        dismiss()
-        follow(.pluginInstall(source, title: title))
-      }
-      .disabled(!isGithubAddress(link))
     }
   }
 }

@@ -22,70 +22,72 @@ struct AgentKeySheet: View {
   @State private var shown = false
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(
-        title: Text("API key for \(agent.name)"), note: Text("\(harness) on \(host.displayName)"))
-      Form {
-        Section {
-          if providers {
-            row(Text("Base URL")) {
-              field(TextField("Base URL", text: $baseUrl, prompt: Text(verbatim: "https://api.anthropic.com")))
-                .keyboardType(.URL)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(
+          title: Text("API key for \(agent.name)"), note: Text("\(harness) on \(host.displayName)"))
+        Form {
+          Section {
+            if providers {
+              row(Text("Base URL")) {
+                field(TextField("Base URL", text: $baseUrl, prompt: Text(verbatim: "https://api.anthropic.com")))
+                  .keyboardType(.URL)
+              }
             }
-          }
-          row(Text("API key")) {
-            HStack(spacing: 8) {
-              Group {
-                if shown {
-                  field(TextField("API key", text: $key))
-                } else {
-                  field(SecureField("API key", text: $key))
+            row(Text("API key")) {
+              HStack(spacing: 8) {
+                Group {
+                  if shown {
+                    field(TextField("API key", text: $key))
+                  } else {
+                    field(SecureField("API key", text: $key))
+                  }
                 }
+                Button {
+                  shown.toggle()
+                } label: {
+                  Image(icon: shown ? .eye : .eyeOff).font(Typography.icon(17)).foregroundStyle(Palette.faint)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(shown ? "Hide the key" : "Show the key")
               }
-              Button {
-                shown.toggle()
-              } label: {
-                Image(icon: shown ? .eye : .eyeOff).font(Typography.icon(17)).foregroundStyle(Palette.faint)
-              }
-              .buttonStyle(.plain)
-              .accessibilityLabel(shown ? "Hide the key" : "Show the key")
             }
-          }
-          if providers {
-            row(Text("Model")) {
-              field(TextField("Model", text: $model, prompt: Text("\(harness)’s default")))
-            }
-          }
-        } footer: {
-          FormFootnoteMark {
-            VStack(alignment: .leading, spacing: 6) {
-              Label {
-                Text(
-                  "Sent to \(host.displayName) over the encrypted channel and kept there. This \(UIDevice.current.model) keeps nothing."
-                )
-              } icon: {
-                Image(icon: .lock)
+            if providers {
+              row(Text("Model")) {
+                field(TextField("Model", text: $model, prompt: Text("\(harness)’s default")))
               }
-              note
+            }
+          } footer: {
+            FormFootnoteMark {
+              VStack(alignment: .leading, spacing: 6) {
+                Label {
+                  Text(
+                    "Sent to \(host.displayName) over the encrypted channel and kept there. This \(UIDevice.current.model) keeps nothing."
+                  )
+                } icon: {
+                  Image(icon: .lock)
+                }
+                note
+              }
             }
           }
         }
+        .deskForm()
+        SheetFooter {
+          Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
+          Button("Save key", action: save)
+            .buttonStyle(.primary(.large, fill: true))
+            .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
+            .disabled(trimmed.isEmpty || saving)
+        }
       }
-      .deskForm()
-      SheetFooter {
-        Button("Cancel") { dismiss() }.buttonStyle(.secondary(.large, fill: true))
-        Button("Save key", action: save)
-          .buttonStyle(.primary(.large, fill: true))
-          .kettuContainerRelativeFrame(.horizontal) { width, _ in width * 0.58 }
-          .disabled(trimmed.isEmpty || saving)
-      }
+      .background(Palette.desk.ignoresSafeArea())
+      .failureAlert($failure)
+      .interactiveDismissDisabled(saving)
+      .onDisappear(perform: forget)
+      .presentationDetents([.height(providers ? 440 : 380), .large])
+      .kettuSheet(desk: true)
     }
-    .background(Palette.desk.ignoresSafeArea())
-    .failureAlert($failure)
-    .interactiveDismissDisabled(saving)
-    .onDisappear(perform: forget)
-    .presentationDetents([.height(providers ? 440 : 380), .large])
-    .kettuSheet(desk: true)
   }
 
   private func row(_ title: Text, @ViewBuilder content: () -> some View) -> some View {
@@ -203,37 +205,39 @@ struct AgentColorSection: View {
   @State private var picked: String?
 
   var body: some View {
-    let current = picked ?? host.agentColor(agent)
-    Section {
-      VStack(alignment: .leading, spacing: 12) {
-        LabeledContent {
-          if let current { Text(AgentDot.name(current)) }
-        } label: {
-          Label("Color", icon: .paint)
-        }
-        HStack(spacing: 0) {
-          ForEach(AgentStatus.colors, id: \.self) { color in
-            Button {
-              choose(color)
-            } label: {
-              Circle().fill(AgentDot.color(color)).frame(width: 28, height: 28)
-                .overlay {
-                  if color == current { Circle().stroke(AgentDot.color(color), lineWidth: 2).padding(-5) }
-                }
-                .frame(maxWidth: .infinity, minHeight: 40)
-                .contentShape(Rectangle())
+    WithPerceptionTracking {
+      let current = picked ?? host.agentColor(agent)
+      Section {
+        VStack(alignment: .leading, spacing: 12) {
+          LabeledContent {
+            if let current { Text(AgentDot.name(current)) }
+          } label: {
+            Label("Color", icon: .paint)
+          }
+          HStack(spacing: 0) {
+            ForEach(AgentStatus.colors, id: \.self) { color in
+              Button {
+                choose(color)
+              } label: {
+                Circle().fill(AgentDot.color(color)).frame(width: 28, height: 28)
+                  .overlay {
+                    if color == current { Circle().stroke(AgentDot.color(color), lineWidth: 2).padding(-5) }
+                  }
+                  .frame(maxWidth: .infinity, minHeight: 40)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(Text(AgentDot.name(color)))
+              .accessibilityAddTraits(color == current ? .isSelected : [])
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(AgentDot.name(color)))
-            .accessibilityAddTraits(color == current ? .isSelected : [])
           }
         }
-      }
-      .padding(.vertical, 4)
-      .kettuOnChange(of: host.agentColor(agent)) { picked = nil }
-    } footer: {
-      FormFootnoteMark {
-        Text("The dot on its mark, wherever its sessions show.")
+        .padding(.vertical, 4)
+        .kettuOnChange(of: host.agentColor(agent)) { picked = nil }
+      } footer: {
+        FormFootnoteMark {
+          Text("The dot on its mark, wherever its sessions show.")
+        }
       }
     }
   }

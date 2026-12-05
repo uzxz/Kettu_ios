@@ -39,33 +39,35 @@ struct FilePreview: View {
   }
 
   var body: some View {
-    content
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .panelPage(Text(verbatim: FilePath.name(target.path)), subtitle: folderLine, gradient: false)
-      .toolbar {
-        if blocks != nil {
-          ToolbarItem(placement: .topBarTrailing) { viewPicker }
-          KettuToolbarSpacer(placement: .topBarTrailing)
-        }
-        if let text {
-          // The system's share sheet stands in for the desktop's copy and save as.
-          ToolbarItem(placement: .topBarTrailing) {
-            ShareLink(
-              item: TextFileExport(name: FilePath.name(target.path), text: text),
-              preview: SharePreview(FilePath.name(target.path))
-            ) {
-              Label("Share", icon: .share)
+    WithPerceptionTracking {
+      content
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .panelPage(Text(verbatim: FilePath.name(target.path)), subtitle: folderLine, gradient: false)
+        .toolbar {
+          if blocks != nil {
+            ToolbarItem(placement: .topBarTrailing) { viewPicker }
+            KettuToolbarSpacer(placement: .topBarTrailing)
+          }
+          if let text {
+            // The system's share sheet stands in for the desktop's copy and save as.
+            ToolbarItem(placement: .topBarTrailing) {
+              ShareLink(
+                item: TextFileExport(name: FilePath.name(target.path), text: text),
+                preview: SharePreview(FilePath.name(target.path))
+              ) {
+                Label("Share", icon: .share)
+              }
             }
           }
         }
-      }
-      .task(id: target) { await load() }
-      .kettuNavigationDestination(item: $linkedFile) { next in
-        FilePreview(host: host, projectPath: projectPath, target: next, change: nil)
-      }
-      .fullScreenCover(item: $viewingMedia) { media in
-        MediaViewer(host: host, items: media.items, start: media.index)
-      }
+        .task(id: target) { await load() }
+        .kettuNavigationDestination(item: $linkedFile) { next in
+          FilePreview(host: host, projectPath: projectPath, target: next, change: nil)
+        }
+        .fullScreenCover(item: $viewingMedia) { media in
+          MediaViewer(host: host, items: media.items, start: media.index)
+        }
+    }
   }
 
   @ViewBuilder private var content: some View {
@@ -258,19 +260,21 @@ private struct ProjectMarkdownMedia: View {
   let onOpen: (MediaItem) -> Void
 
   var body: some View {
-    let items: [MediaItem] = references.compactMap { ref in
-      guard ref.origin == .image,
-        let resolved = LocalFileLink.resolveRelativeMedia(ref.path, relativeToFile: filePath, projectPath: projectPath)
-      else { return nil }
-      return MediaItem(path: resolved, projectPath: projectPath, sessionId: nil)
-    }
-    if !items.isEmpty {
-      VStack(alignment: .leading, spacing: 8) {
-        ForEach(items) { item in
-          ProjectInlinePicture(item: item, host: host, onOpen: onOpen)
-        }
+    WithPerceptionTracking {
+      let items: [MediaItem] = references.compactMap { ref in
+        guard ref.origin == .image,
+          let resolved = LocalFileLink.resolveRelativeMedia(ref.path, relativeToFile: filePath, projectPath: projectPath)
+        else { return nil }
+        return MediaItem(path: resolved, projectPath: projectPath, sessionId: nil)
       }
-      .padding(.top, 10)
+      if !items.isEmpty {
+        VStack(alignment: .leading, spacing: 8) {
+          ForEach(items) { item in
+            ProjectInlinePicture(item: item, host: host, onOpen: onOpen)
+          }
+        }
+        .padding(.top, 10)
+      }
     }
   }
 }
@@ -291,46 +295,48 @@ private struct ProjectInlinePicture: View {
   }
 
   var body: some View {
-    Group {
-      if let image {
-        Button {
-          onOpen(item)
-        } label: {
-          Image(uiImage: image)
-            .resizable()
-            .scaledToFit()
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-              RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
-            )
-            .frame(maxWidth: min(image.size.width, InlineMedia.largest.width), maxHeight: InlineMedia.largest.height)
+    WithPerceptionTracking {
+      Group {
+        if let image {
+          Button {
+            onOpen(item)
+          } label: {
+            Image(uiImage: image)
+              .resizable()
+              .scaledToFit()
+              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 0.5)
+              )
+              .frame(maxWidth: min(image.size.width, InlineMedia.largest.width), maxHeight: InlineMedia.largest.height)
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text(item.name))
+          .accessibilityAddTraits(.isImage)
+        } else if let (kind, message) = failure {
+          InlineMedia.FailureCard(name: item.name, message: message, retries: kind?.retries ?? true) {
+            failure = nil
+            attempt += 1
+          }
+        } else {
+          RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Palette.subtle)
+            .frame(width: 220, height: 160)
+            .overlay { ProgressView() }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(item.name))
-        .accessibilityAddTraits(.isImage)
-      } else if let (kind, message) = failure {
-        InlineMedia.FailureCard(name: item.name, message: message, retries: kind?.retries ?? true) {
-          failure = nil
-          attempt += 1
-        }
-      } else {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .fill(Palette.subtle)
-          .frame(width: 220, height: 160)
-          .overlay { ProgressView() }
       }
-    }
-    .task(id: LoadKey(id: item.id, attempt: attempt, scale: displayScale)) {
-      image = nil
-      failure = nil
-      do {
-        let fitted = try await MediaLoading.picture(item, host: host, fitting: InlineMedia.largest, scale: displayScale)
-        guard !Task.isCancelled else { return }
-        image = fitted.image
-      } catch is CancellationError {
-      } catch {
-        guard !Task.isCancelled else { return }
-        failure = (error as? MediaFailure, error.localizedDescription)
+      .task(id: LoadKey(id: item.id, attempt: attempt, scale: displayScale)) {
+        image = nil
+        failure = nil
+        do {
+          let fitted = try await MediaLoading.picture(item, host: host, fitting: InlineMedia.largest, scale: displayScale)
+          guard !Task.isCancelled else { return }
+          image = fitted.image
+        } catch is CancellationError {
+        } catch {
+          guard !Task.isCancelled else { return }
+          failure = (error as? MediaFailure, error.localizedDescription)
+        }
       }
     }
   }

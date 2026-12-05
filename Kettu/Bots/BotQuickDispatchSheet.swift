@@ -14,7 +14,7 @@ struct BotQuickDispatchSheet: View {
   /// Optional callback invoked when a request starts running or queues in concurrency slots.
   var onDispatched: ((BotRequest) -> Void)? = nil
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
 
   @State private var selectedHostKey: String = "__self__"
@@ -138,86 +138,88 @@ struct BotQuickDispatchSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      header
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          if let blocker = capInfo.dispatchBlocker {
-            blockerBanner(blocker)
-              .padding(.horizontal, 16)
-              .padding(.top, 4)
-          }
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        header
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            if let blocker = capInfo.dispatchBlocker {
+              blockerBanner(blocker)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+            }
 
-          if let queued = queuedOfflineRequest {
-            queuedOfflineResultCard(queued)
-              .padding(.horizontal, 16)
-              .padding(.top, 10)
-          }
+            if let queued = queuedOfflineRequest {
+              queuedOfflineResultCard(queued)
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+            }
 
-          targetSection
-          permissionCeilingSection
-          taskSection
-          optionsSection
+            targetSection
+            permissionCeilingSection
+            taskSection
+            optionsSection
 
-          if let errorMessage {
-            dispatchErrorCard(message: errorMessage)
-              .padding(.horizontal, 16)
-              .padding(.top, 14)
-          }
-        }
-        .padding(.bottom, 24)
-      }
-      .scrollIndicators(.hidden)
-      .scrollDismissesKeyboard(.interactively)
-
-      SheetFooter(line: true) {
-        if queuedOfflineRequest != nil {
-          Button("Done") { dismiss() }
-            .buttonStyle(.primary(.large, fill: true))
-        } else {
-          Button(action: submit) {
-            if submitting {
-              ProgressView().controlSize(.small)
-            } else if targetIsOffline {
-              Label("Queue offline", icon: .clock)
-            } else {
-              Label("Dispatch work session", icon: .bolt)
+            if let errorMessage {
+              dispatchErrorCard(message: errorMessage)
+                .padding(.horizontal, 16)
+                .padding(.top, 14)
             }
           }
-          .buttonStyle(.primary(.large, fill: true))
-          .disabled(!canSubmit)
+          .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+
+        SheetFooter(line: true) {
+          if queuedOfflineRequest != nil {
+            Button("Done") { dismiss() }
+              .buttonStyle(.primary(.large, fill: true))
+          } else {
+            Button(action: submit) {
+              if submitting {
+                ProgressView().controlSize(.small)
+              } else if targetIsOffline {
+                Label("Queue offline", icon: .clock)
+              } else {
+                Label("Dispatch work session", icon: .bolt)
+              }
+            }
+            .buttonStyle(.primary(.large, fill: true))
+            .disabled(!canSubmit)
+          }
         }
       }
-    }
-    .kettuSheet(desk: true)
-    .presentationDetents([.large])
-    .sheet(
-      isPresented: $projectsSheetOpen,
-      onDismiss: {
-        Task {
-          if host.state.isConnected { await host.refreshBotTargets() }
-          syncDefaultSelection(preserveCurrent: true)
+      .kettuSheet(desk: true)
+      .presentationDetents([.large])
+      .sheet(
+        isPresented: $projectsSheetOpen,
+        onDismiss: {
+          Task {
+            if host.state.isConnected { await host.refreshBotTargets() }
+            syncDefaultSelection(preserveCurrent: true)
+          }
         }
+      ) {
+        BotProjectsSheet(host: host, bot: liveBot)
       }
-    ) {
-      BotProjectsSheet(host: host, bot: liveBot)
-    }
-    .sheet(isPresented: $editorSheetOpen) {
-      BotEditorSheet(host: host, editingBot: liveBot)
-    }
-    .task {
-      syncDefaultSelection(preserveCurrent: false)
-      guard host.state.isConnected else { return }
-      refreshingTargets = true
-      await host.refreshBotTargets()
-      refreshingTargets = false
-      syncDefaultSelection(preserveCurrent: true)
-    }
-    .kettuOnChange(of: selectedHostKey) { _, _ in
-      syncProjectSelectionForCurrentHost()
-      agentChoice = .botDefault
-      errorMessage = nil
-      failedRequest = nil
+      .sheet(isPresented: $editorSheetOpen) {
+        BotEditorSheet(host: host, editingBot: liveBot)
+      }
+      .task {
+        syncDefaultSelection(preserveCurrent: false)
+        guard host.state.isConnected else { return }
+        refreshingTargets = true
+        await host.refreshBotTargets()
+        refreshingTargets = false
+        syncDefaultSelection(preserveCurrent: true)
+      }
+      .kettuOnChange(of: selectedHostKey) { _, _ in
+        syncProjectSelectionForCurrentHost()
+        agentChoice = .botDefault
+        errorMessage = nil
+        failedRequest = nil
+      }
     }
   }
 

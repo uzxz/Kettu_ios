@@ -1,3 +1,4 @@
+import KettuKit
 import SwiftUI
 
 /// What the pairing page opens with: the scanner, or the code of a pasted or opened link.
@@ -25,32 +26,34 @@ struct PairingView: View {
   }
 
   var body: some View {
-    Group {
-      switch model.step {
-      case .scanning:
-        ScannerView(model: model) {
-          model.cancel()
-          close()
+    WithPerceptionTracking {
+      Group {
+        switch model.step {
+        case .scanning:
+          ScannerView(model: model) {
+            model.cancel()
+            close()
+          }
+        case .connecting, .confirming:
+          ConfirmOnComputerView(model: model) {
+            model.cancel()
+            close()
+          }
+        case .failed(let error):
+          PairingFailureView(model: model, error: error, close: close)
+        case .added(let host):
+          AddedHostView(host: host, onboarding: onboarding, done: close)
         }
-      case .connecting, .confirming:
-        ConfirmOnComputerView(model: model) {
-          model.cancel()
-          close()
-        }
-      case .failed(let error):
-        PairingFailureView(model: model, error: error, close: close)
-      case .added(let host):
-        AddedHostView(host: host, onboarding: onboarding, done: close)
       }
-    }
-    .onDisappear { model.cancel() }
-    .task {
-      #if DEBUG
-        if PairingGallery.isOn && PairingGallery.page == "scan" {
-          return model.showGallery(.failed(.closing(.otherAccount)))
-        }
-      #endif
-      if let link { model.read(link) }
+      .onDisappear { model.cancel() }
+      .task {
+        #if DEBUG
+          if PairingGallery.isOn && PairingGallery.page == "scan" {
+            return model.showGallery(.failed(.closing(.otherAccount)))
+          }
+        #endif
+        if let link { model.read(link) }
+      }
     }
   }
 }

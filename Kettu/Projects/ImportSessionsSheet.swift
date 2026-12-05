@@ -45,67 +45,69 @@ struct ImportSessionsSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      Form {
-        Section {
-          Text("Sessions your agents already have for this folder, such as ones started in a terminal.")
-            .font(Typography.facts)
-            .foregroundStyle(Palette.ink3)
-            .padding(.horizontal, 16)
-            .formBareRow()
-          if agents.isEmpty {
-            Text("No agent here can list its sessions.").foregroundStyle(Palette.ink3).padding(.horizontal, 16)
-              .formBareRow()
-          } else if let shown {
-            cells(shown).formBareRow()
-          }
-        }
-        if let shown, let agent = agents.first(where: { $0.id == shown }) {
+    WithPerceptionTracking {
+      NavigationStack {
+        Form {
           Section {
-            sessions(shown)
-          } header: {
-            HStack {
-              CountedHeader(title: Text(verbatim: agent.name), count: lists[shown]?.sessions.count ?? 0)
-              Spacer()
-              if !keys.isEmpty {
-                let all = keys.allSatisfy(selected.contains)
-                Button(all ? "Select none" : "Select all \(keys.count)") {
-                  if all { selected.subtract(keys) } else { selected.formUnion(keys) }
-                }
-                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-                .foregroundStyle(Palette.primaryInk)
-                .buttonStyle(.plain)
-                .disabled(running)
-              }
+            Text("Sessions your agents already have for this folder, such as ones started in a terminal.")
+              .font(Typography.facts)
+              .foregroundStyle(Palette.ink3)
+              .padding(.horizontal, 16)
+              .formBareRow()
+            if agents.isEmpty {
+              Text("No agent here can list its sessions.").foregroundStyle(Palette.ink3).padding(.horizontal, 16)
+                .formBareRow()
+            } else if let shown {
+              cells(shown).formBareRow()
             }
-          } footer: {
-            FormFootnoteMark {
-              if let cursor = lists[shown]?.nextCursor {
-                Button {
-                  more(shown, cursor)
-                } label: {
-                  if lists[shown]?.loading == true { ProgressView() } else { Text("Show older sessions") }
+          }
+          if let shown, let agent = agents.first(where: { $0.id == shown }) {
+            Section {
+              sessions(shown)
+            } header: {
+              HStack {
+                CountedHeader(title: Text(verbatim: agent.name), count: lists[shown]?.sessions.count ?? 0)
+                Spacer()
+                if !keys.isEmpty {
+                  let all = keys.allSatisfy(selected.contains)
+                  Button(all ? "Select none" : "Select all \(keys.count)") {
+                    if all { selected.subtract(keys) } else { selected.formUnion(keys) }
+                  }
+                  .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                  .foregroundStyle(Palette.primaryInk)
+                  .buttonStyle(.plain)
+                  .disabled(running)
                 }
-                .foregroundStyle(Palette.primaryInk)
-                .disabled(lists[shown]?.loading == true || running)
+              }
+            } footer: {
+              FormFootnoteMark {
+                if let cursor = lists[shown]?.nextCursor {
+                  Button {
+                    more(shown, cursor)
+                  } label: {
+                    if lists[shown]?.loading == true { ProgressView() } else { Text("Show older sessions") }
+                  }
+                  .foregroundStyle(Palette.primaryInk)
+                  .disabled(lists[shown]?.loading == true || running)
+                }
               }
             }
           }
         }
-      }
-      .deskForm()
-      .kettuNavigationTitle(Text("Import sessions"), subtitle: project.name)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel", icon: .close) { dismiss() }
+        .deskForm()
+        .kettuNavigationTitle(Text("Import sessions"), subtitle: project.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel", icon: .close) { dismiss() }
+          }
         }
+        .safeAreaInset(edge: .bottom) { foot }
       }
-      .safeAreaInset(edge: .bottom) { foot }
+      .presentationDetents([.large])
+      .interactiveDismissDisabled(running)
+      .task { await start() }
     }
-    .presentationDetents([.large])
-    .interactiveDismissDisabled(running)
-    .task { await start() }
   }
 
   /// One cell per agent, three to a row: its name over what it has to import.

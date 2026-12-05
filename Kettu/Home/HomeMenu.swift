@@ -12,112 +12,114 @@ struct HomeSessionMenu: View {
   let rename: () -> Void
   let archive: () -> Void
   let delete: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   @Environment(\.openURL) private var openURL
 
   var body: some View {
-    if summary.working {
-      Section {
-        Button {
-          host.stop(summary.id)
-        } label: {
-          Label("Stop", icon: .stop)
+    WithPerceptionTracking {
+      if summary.working {
+        Section {
+          Button {
+            host.stop(summary.id)
+          } label: {
+            Label("Stop", icon: .stop)
+          }
         }
       }
-    }
-    Section {
-      // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
-      if summary.parentId == nil {
+      Section {
+        // The computer pins and archives only top-level sessions; a sub-session goes with its parent.
+        if summary.parentId == nil {
+          Button {
+            host.pin(summary.id, summary.pinnedAt == nil)
+          } label: {
+            Label {
+              summary.pinnedAt == nil ? Text("Pin") : Text("Unpin")
+            } icon: {
+              Image(icon: summary.pinnedAt == nil ? .pin : .unpin)
+            }
+          }
+        }
         Button {
-          host.pin(summary.id, summary.pinnedAt == nil)
+          host.markUnread(summary.id, summary.attention != .unread)
         } label: {
           Label {
-            summary.pinnedAt == nil ? Text("Pin") : Text("Unpin")
+            summary.attention == .unread ? Text("Mark as read") : Text("Mark as unread")
           } icon: {
-            Image(icon: summary.pinnedAt == nil ? .pin : .unpin)
+            Image(icon: summary.attention == .unread ? .circle : .inbox)
+          }
+        }
+        Button(action: rename) {
+          Label("Rename…", icon: .edit)
+        }
+        if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
+          Button {
+            Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host) }
+          } label: {
+            Label {
+              muted ? Text("Unmute notifications") : Text("Mute notifications")
+            } icon: {
+              Image(icon: muted ? .bell : .bellOff)
+            }
           }
         }
       }
-      Button {
-        host.markUnread(summary.id, summary.attention != .unread)
-      } label: {
-        Label {
-          summary.attention == .unread ? Text("Mark as read") : Text("Mark as unread")
-        } icon: {
-          Image(icon: summary.attention == .unread ? .circle : .inbox)
-        }
-      }
-      Button(action: rename) {
-        Label("Rename…", icon: .edit)
-      }
-      if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
-        Button {
-          Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host) }
-        } label: {
-          Label {
-            muted ? Text("Unmute notifications") : Text("Mute notifications")
-          } icon: {
-            Image(icon: muted ? .bell : .bellOff)
-          }
-        }
-      }
-    }
-    Section {
-      Button {
-        Task {
-          if let id = await host.fork(summary.id) {
-            app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
-          }
-        }
-      } label: {
-        Label("Fork", icon: .gitFork)
-      }
-      Button {
-        app.open(.newSubSession(SessionRef(hostId: host.id, sessionId: summary.id)))
-      } label: {
-        Label("New sub-session", icon: .subsession)
-      }
-    }
-    let pr = summary.pr.flatMap { pr in URL(string: pr.url).map { (pr.number, $0) } }
-    let resume = ResumeCommand.of(summary)
-    if pr != nil || resume != nil {
       Section {
-        if let (number, url) = pr {
-          Button {
-            openURL(url)
-          } label: {
-            Label("Pull request #\(String(number))", icon: .pr)
+        Button {
+          Task {
+            if let id = await host.fork(summary.id) {
+              app.open(SessionRef(hostId: host.id, sessionId: id), regular: sizeClass == .regular)
+            }
           }
+        } label: {
+          Label("Fork", icon: .gitFork)
         }
-        if let resume {
-          Button {
-            UIPasteboard.general.string = resume
-          } label: {
-            Label("Copy resume command", icon: .terminal)
+        Button {
+          app.open(.newSubSession(SessionRef(hostId: host.id, sessionId: summary.id)))
+        } label: {
+          Label("New sub-session", icon: .subsession)
+        }
+      }
+      let pr = summary.pr.flatMap { pr in URL(string: pr.url).map { (pr.number, $0) } }
+      let resume = ResumeCommand.of(summary)
+      if pr != nil || resume != nil {
+        Section {
+          if let (number, url) = pr {
+            Button {
+              openURL(url)
+            } label: {
+              Label("Pull request #\(String(number))", icon: .pr)
+            }
+          }
+          if let resume {
+            Button {
+              UIPasteboard.general.string = resume
+            } label: {
+              Label("Copy resume command", icon: .terminal)
+            }
           }
         }
       }
-    }
-    Section {
-      if summary.parentId == nil {
-        if hasKids {
-          Button(action: archive) {
-            Label("Archive all", icon: .archive)
-          }
-          Button {
-            archiveOnly(app: app, host: host, summary: summary)
-          } label: {
-            Label("Archive only this session", icon: .doc)
-          }
-        } else {
-          Button(action: archive) {
-            Label("Archive", icon: .archive)
+      Section {
+        if summary.parentId == nil {
+          if hasKids {
+            Button(action: archive) {
+              Label("Archive all", icon: .archive)
+            }
+            Button {
+              archiveOnly(app: app, host: host, summary: summary)
+            } label: {
+              Label("Archive only this session", icon: .doc)
+            }
+          } else {
+            Button(action: archive) {
+              Label("Archive", icon: .archive)
+            }
           }
         }
+        Button("Delete…", icon: .trash, role: .destructive, action: delete)
+          .destructiveMenuIcon()
       }
-      Button("Delete…", icon: .trash, role: .destructive, action: delete)
-        .destructiveMenuIcon()
     }
   }
 }
@@ -201,20 +203,22 @@ private struct RenameSessionAlert: ViewModifier {
   @State private var title = ""
 
   func body(content: Content) -> some View {
-    content
-      .alert("Rename session", isPresented: $isPresented) {
-        TextField("Title", text: $title)
-        Button("Cancel", role: .cancel) {}
-        Button("Rename") {
-          let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
-          Task {
-            do { try await host.client.rename(summary.id, title: text.isEmpty ? nil : text) } catch {
-              host.actionError = host.words(for: error)
+    WithPerceptionTracking {
+      content
+        .alert("Rename session", isPresented: $isPresented) {
+          TextField("Title", text: $title)
+          Button("Cancel", role: .cancel) {}
+          Button("Rename") {
+            let text = title.trimmingCharacters(in: .whitespacesAndNewlines)
+            Task {
+              do { try await host.client.rename(summary.id, title: text.isEmpty ? nil : text) } catch {
+                host.actionError = host.words(for: error)
+              }
             }
           }
         }
-      }
-      .kettuOnChange(of: isPresented) { _, now in if now { title = summary.title ?? "" } }
+        .kettuOnChange(of: isPresented) { _, now in if now { title = summary.title ?? "" } }
+    }
   }
 }
 
@@ -231,70 +235,72 @@ struct ArchiveAsk: Identifiable {
 /// Cancel.
 struct ArchiveSheet: View {
   let ask: ArchiveAsk
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var work: [String: RunningWork] = [:]
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      Text("Archive \u{201C}\(ask.summary.shownTitle)\u{201D}?")
-        .font(Typography.scaled(20, .semibold, relativeTo: .title3))
-        .foregroundStyle(Palette.ink)
-        .lineLimit(2)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        Text("Archive \u{201C}\(ask.summary.shownTitle)\u{201D}?")
+          .font(Typography.scaled(20, .semibold, relativeTo: .title3))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(2)
+          .padding(.horizontal, 20)
+          .padding(.top, 28)
+        Text("It has \(ask.kids.count) sub-sessions:")
+          .font(Typography.scaled(15, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink2)
+          .padding(.horizontal, 20)
+          .padding(.top, 14)
+        VStack(spacing: 0) {
+          ForEach(Array(ask.kids.enumerated()), id: \.element.id) { index, kid in
+            kidRow(kid)
+              .overlay(alignment: .top) {
+                if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+              }
+          }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 2)
+        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal, 20)
-        .padding(.top, 28)
-      Text("It has \(ask.kids.count) sub-sessions:")
-        .font(Typography.scaled(15, relativeTo: .subheadline))
-        .foregroundStyle(Palette.ink2)
+        .padding(.top, 8)
+        Banner(tone: .warn, icon: .alert) {
+          Text("Archiving all stops what the sub-sessions are running, and Undo does not bring it back.")
+            .fixedSize(horizontal: false, vertical: true)
+        }
         .padding(.horizontal, 20)
-        .padding(.top, 14)
-      VStack(spacing: 0) {
-        ForEach(Array(ask.kids.enumerated()), id: \.element.id) { index, kid in
-          kidRow(kid)
-            .overlay(alignment: .top) {
-              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
-            }
+        .padding(.top, 12)
+        VStack(spacing: 8) {
+          Button {
+            archiveOnly(app: app, host: ask.host, summary: ask.summary)
+            dismiss()
+          } label: {
+            Text("Archive only this")
+          }
+          .buttonStyle(.secondary(.large, fill: true))
+          Button {
+            app.archive(ask.host, ask.summary)
+            dismiss()
+          } label: {
+            Text("Stop and archive all")
+          }
+          .buttonStyle(.danger(.large, fill: true))
+          Button("Cancel") { dismiss() }
+            .buttonStyle(.ghost(.large, fill: true))
         }
+        .padding(.horizontal, 16)
+        .padding(.top, 16)
+        Spacer(minLength: 0)
       }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 2)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-      .padding(.horizontal, 20)
-      .padding(.top, 8)
-      Banner(tone: .warn, icon: .alert) {
-        Text("Archiving all stops what the sub-sessions are running, and Undo does not bring it back.")
-          .fixedSize(horizontal: false, vertical: true)
+      .presentationDetents([.medium, .large])
+      .kettuSheet()
+      .task {
+        let ids = ask.kids.map(\.id)
+        guard let found = try? await ask.host.client.runningWork(ids) else { return }
+        work = Dictionary(found.map { ($0.sessionId, $0) }, uniquingKeysWith: { a, _ in a })
       }
-      .padding(.horizontal, 20)
-      .padding(.top, 12)
-      VStack(spacing: 8) {
-        Button {
-          archiveOnly(app: app, host: ask.host, summary: ask.summary)
-          dismiss()
-        } label: {
-          Text("Archive only this")
-        }
-        .buttonStyle(.secondary(.large, fill: true))
-        Button {
-          app.archive(ask.host, ask.summary)
-          dismiss()
-        } label: {
-          Text("Stop and archive all")
-        }
-        .buttonStyle(.danger(.large, fill: true))
-        Button("Cancel") { dismiss() }
-          .buttonStyle(.ghost(.large, fill: true))
-      }
-      .padding(.horizontal, 16)
-      .padding(.top, 16)
-      Spacer(minLength: 0)
-    }
-    .presentationDetents([.medium, .large])
-    .kettuSheet()
-    .task {
-      let ids = ask.kids.map(\.id)
-      guard let found = try? await ask.host.client.runningWork(ids) else { return }
-      work = Dictionary(found.map { ($0.sessionId, $0) }, uniquingKeysWith: { a, _ in a })
     }
   }
 

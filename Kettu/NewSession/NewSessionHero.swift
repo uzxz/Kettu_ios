@@ -4,29 +4,31 @@ import SwiftUI
 /// New session's opening: the brand's shaded fox over one serif line, the desktop's greeting for
 /// the moment.
 struct NewSessionHero: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   /// Which of the moment's lines shows, drawn once per page.
   @State private var seed = Int.random(in: 0..<1000)
   @ScaledMetric(relativeTo: .title) private var fox: CGFloat = 40
 
   var body: some View {
-    VStack(spacing: 16) {
-      Image(.onboardingSiteFox).resizable().interpolation(.high).frame(width: fox, height: fox)
-        .accessibilityHidden(true)
-      TimelineView(.everyMinute) { context in
-        Text(verbatim: NewSessionGreeting.line(at: context.date, app: app, seed: seed))
-          .font(Typography.prose(28, relativeTo: .title))
-          .tracking(-0.4)
-          .foregroundStyle(Palette.ink)
-          .multilineTextAlignment(.center)
-          .lineSpacing(2)
-          .fixedSize(horizontal: false, vertical: true)
+    WithPerceptionTracking {
+      VStack(spacing: 16) {
+        Image(.onboardingSiteFox).resizable().interpolation(.high).frame(width: fox, height: fox)
+          .accessibilityHidden(true)
+        TimelineView(.everyMinute) { context in
+          Text(verbatim: NewSessionGreeting.line(at: context.date, app: app, seed: seed))
+            .font(Typography.prose(28, relativeTo: .title))
+            .tracking(-0.4)
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
+            .lineSpacing(2)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityAddTraits(.isHeader)
       }
-      .accessibilityAddTraits(.isHeader)
+      .frame(maxWidth: .infinity)
+      .padding(.horizontal, 28)
+      .padding(.top, 40)
     }
-    .frame(maxWidth: .infinity)
-    .padding(.horizontal, 28)
-    .padding(.top, 40)
   }
 }
 
@@ -96,7 +98,7 @@ enum NewSessionGreeting {
 /// Pick up where you left off: the user's latest three sessions on the computers shown, each with
 /// its agent's mark, its title and what it is doing; a tap opens it.
 struct PickUpList: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   private struct Item: Identifiable {
     let host: HostModel
@@ -116,20 +118,22 @@ struct PickUpList: View {
   }
 
   var body: some View {
-    let items = items
-    if !items.isEmpty {
-      VStack(alignment: .leading, spacing: 0) {
-        SectionTitle("Pick up where you left off")
-        ForEach(items) { item in
-          Button {
-            app.open(SessionRef(hostId: item.host.id, sessionId: item.summary.id), regular: app.regular)
-          } label: {
-            row(item)
+    WithPerceptionTracking {
+      let items = items
+      if !items.isEmpty {
+        VStack(alignment: .leading, spacing: 0) {
+          SectionTitle("Pick up where you left off")
+          ForEach(items) { item in
+            Button {
+              app.open(SessionRef(hostId: item.host.id, sessionId: item.summary.id), regular: app.regular)
+            } label: {
+              row(item)
+            }
+            .buttonStyle(.plain)
           }
-          .buttonStyle(.plain)
         }
+        .padding(.top, 16)
       }
-      .padding(.top, 16)
     }
   }
 

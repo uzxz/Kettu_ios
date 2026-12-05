@@ -30,7 +30,7 @@ enum YouPage: Hashable {
 /// You, from the account's picture: the account, the computers and what is on them, this iPhone's
 /// own settings, the connection and About, each a tap away.
 struct YouView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @AppStorage(AppLock.unlockKey) private var faceID = false
   @AppStorage(RunningSendMode.storageKey) private var runningSendMode = RunningSendMode.queue
@@ -48,209 +48,211 @@ struct YouView: View {
   private var online: [String] { app.hosts.filter { $0.state.isConnected }.map(\.id) }
 
   var body: some View {
-    let account = app.account.account
-    let device = UIDevice.current.model
-    Form {
-      Section {
-        if let account {
-          NavigationLink(value: AppRoute.you(.account)) {
-            YouAccountCard(account: account)
-          }
-          .navigationLinkIndicatorVisibility(.hidden)
-          .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-        } else {
-          Button(action: signIn) {
-            SignInCard()
-          }
-          .disabled(app.account.isSigningIn)
-          .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
-        }
-        if app.star.shown(app) {
-          StarCard().padding(.top, 14).formBareRow().transition(.opacity)
-        }
-      } footer: {
-        if app.star.shown(app) {
-          FormFootnoteMark { app.star.cardViaText(app) }
-        }
-      }
-
-      Section("Computers") {
-        ForEach(app.hosts) { computer($0) }
-        NavigationLink(value: AppRoute.addComputer) {
-          Label("Add a computer…", icon: .plus)
-        }
-      }
-
-      Section("On your computers") {
-        NavigationLink(value: AppRoute.bots(hostId: nil)) {
-          LabeledContent {
-            if app.totalBotCount > 0 {
-              CountBadge(count: app.totalBotCount, blue: true)
+    WithPerceptionTracking {
+      let account = app.account.account
+      let device = UIDevice.current.model
+      Form {
+        Section {
+          if let account {
+            NavigationLink(value: AppRoute.you(.account)) {
+              YouAccountCard(account: account)
             }
-          } label: {
-            Label("Bots", icon: .bot)
+            .navigationLinkIndicatorVisibility(.hidden)
+            .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+          } else {
+            Button(action: signIn) {
+              SignInCard()
+            }
+            .disabled(app.account.isSigningIn)
+            .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
+          }
+          if app.star.shown(app) {
+            StarCard().padding(.top, 14).formBareRow().transition(.opacity)
+          }
+        } footer: {
+          if app.star.shown(app) {
+            FormFootnoteMark { app.star.cardViaText(app) }
           }
         }
-        if let host = marketHost {
-          NavigationLink(value: AppRoute.marketplace(hostId: host.id, tab: .all)) {
-            Label("Marketplace", icon: .marketplace)
+
+        Section("Computers") {
+          ForEach(app.hosts) { computer($0) }
+          NavigationLink(value: AppRoute.addComputer) {
+            Label("Add a computer…", icon: .plus)
           }
-          NavigationLink(value: AppRoute.routines(hostId: nil)) {
+        }
+
+        Section("On your computers") {
+          NavigationLink(value: AppRoute.bots(hostId: nil)) {
             LabeledContent {
-              if let routinesOn { Text("\(routinesOn) on") }
-            } label: {
-              Label("Routines", icon: .routines)
-            }
-          }
-          NavigationLink(value: AppRoute.usage(hostId: nil)) {
-            LabeledContent {
-              TimelineView(.periodic(from: .now, by: 60)) { context in
-                if let fullest = YouUsage.fullest(
-                  app, now: context.date.timeIntervalSince1970 * 1000, mode: planLimitDisplayMode)
-                {
-                  HStack(spacing: 5) {
-                    LimitRing(
-                      window: fullest.window, size: 15, showRemaining: planLimitDisplayMode.showsRemaining)
-                    Text(verbatim: fullest.line)
-                  }
-                }
+              if app.totalBotCount > 0 {
+                CountBadge(count: app.totalBotCount, blue: true)
               }
             } label: {
-              Label("Usage", icon: .usage)
+              Label("Bots", icon: .bot)
+            }
+          }
+          if let host = marketHost {
+            NavigationLink(value: AppRoute.marketplace(hostId: host.id, tab: .all)) {
+              Label("Marketplace", icon: .marketplace)
+            }
+            NavigationLink(value: AppRoute.routines(hostId: nil)) {
+              LabeledContent {
+                if let routinesOn { Text("\(routinesOn) on") }
+              } label: {
+                Label("Routines", icon: .routines)
+              }
+            }
+            NavigationLink(value: AppRoute.usage(hostId: nil)) {
+              LabeledContent {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                  if let fullest = YouUsage.fullest(
+                    app, now: context.date.timeIntervalSince1970 * 1000, mode: planLimitDisplayMode)
+                  {
+                    HStack(spacing: 5) {
+                      LimitRing(
+                        window: fullest.window, size: 15, showRemaining: planLimitDisplayMode.showsRemaining)
+                      Text(verbatim: fullest.line)
+                    }
+                  }
+                }
+              } label: {
+                Label("Usage", icon: .usage)
+              }
             }
           }
         }
-      }
 
-      Section {
-        NavigationLink(value: AppRoute.you(.name)) {
-          LabeledContent {
-            Text(verbatim: app.deviceName)
-          } label: {
-            Label("Name", icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.notifications)) {
-          LabeledContent {
-            NotificationsModel.shared.authorization.isAllowed ? Text("On") : Text("Off")
-          } label: {
-            Label("Notifications", icon: .bell)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.lock)) {
-          LabeledContent {
-            faceID ? Text("On") : Text("Off")
-          } label: {
-            Label("Face ID", icon: .face)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.input)) {
-          LabeledContent {
-            Text(runningSendMode.name)
-          } label: {
-            Label("Input", icon: .keyboard)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.appearance)) {
-          LabeledContent {
-            Text(appearance.name)
-          } label: {
-            Label("Appearance", icon: .appearance)
-          }
-        }
-        NavigationLink(value: AppRoute.language) {
-          LabeledContent {
-            app.language.shownName
-          } label: {
-            Label("Language", icon: .language)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.appIcon)) {
-          LabeledContent {
-            AppIconValue(choice: icon)
-          } label: {
-            Label("App icon", icon: .apps)
-          }
-        }
-        NavigationLink(value: AppRoute.you(.storage)) {
-          LabeledContent {
-            if let stored { Text(verbatim: StoredPart.bytes(stored)) }
-          } label: {
-            Label("Storage", icon: .database)
-          }
-        }
-      } header: {
-        Text("This \(device)")
-      }
-
-      let relayUse = RelayUse(app: app)
-      Section {
-        NavigationLink(value: AppRoute.you(.connection)) {
-          LabeledContent {
-            relayValue(for: relayUse)
-              .lineLimit(1)
-          } label: {
-            Label("Relay", icon: .relay)
-          }
-        }
-      } header: {
-        Text("Connection")
-      } footer: {
-        if account == nil {
-          FormFootnoteMark {
-            if relayUse.hasOwnRelay {
-              Text(
-                "Without an account this \(device) uses your computers' own relays or your own network, and gets no notifications."
-              )
-            } else {
-              Text(
-                "Without an account this \(device) reaches your computers on your own network or VPN only, and gets no notifications."
-              )
-            }
-          }
-        }
-      }
-
-      Section("About") {
-        NavigationLink(value: AppRoute.you(.help)) {
-          Label("Help", icon: .help)
-        }
-        NavigationLink(value: AppRoute.you(.whatsNew)) {
-          Label("What's new", icon: .sparkles)
-        }
-        NavigationLink(value: AppRoute.you(.about)) {
-          LabeledContent {
-            Text(verbatim: AboutView.version)
-          } label: {
-            Label("About Kettu", icon: .info)
-          }
-        }
-      }
-
-      if account != nil {
         Section {
-          DestructiveRow(title: Text("Sign out")) { confirmingSignOut = true }
-            .fontWeight(.medium)
-            .signOutConfirmation(isPresented: $confirmingSignOut) { Task { await app.account.signOut() } }
+          NavigationLink(value: AppRoute.you(.name)) {
+            LabeledContent {
+              Text(verbatim: app.deviceName)
+            } label: {
+              Label("Name", icon: UIDevice.current.userInterfaceIdiom == .pad ? .tablet : .phone)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.notifications)) {
+            LabeledContent {
+              NotificationsModel.shared.authorization.isAllowed ? Text("On") : Text("Off")
+            } label: {
+              Label("Notifications", icon: .bell)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.lock)) {
+            LabeledContent {
+              faceID ? Text("On") : Text("Off")
+            } label: {
+              Label("Face ID", icon: .face)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.input)) {
+            LabeledContent {
+              Text(runningSendMode.name)
+            } label: {
+              Label("Input", icon: .keyboard)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.appearance)) {
+            LabeledContent {
+              Text(appearance.name)
+            } label: {
+              Label("Appearance", icon: .appearance)
+            }
+          }
+          NavigationLink(value: AppRoute.language) {
+            LabeledContent {
+              app.language.shownName
+            } label: {
+              Label("Language", icon: .language)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.appIcon)) {
+            LabeledContent {
+              AppIconValue(choice: icon)
+            } label: {
+              Label("App icon", icon: .apps)
+            }
+          }
+          NavigationLink(value: AppRoute.you(.storage)) {
+            LabeledContent {
+              if let stored { Text(verbatim: StoredPart.bytes(stored)) }
+            } label: {
+              Label("Storage", icon: .database)
+            }
+          }
+        } header: {
+          Text("This \(device)")
+        }
+
+        let relayUse = RelayUse(app: app)
+        Section {
+          NavigationLink(value: AppRoute.you(.connection)) {
+            LabeledContent {
+              relayValue(for: relayUse)
+                .lineLimit(1)
+            } label: {
+              Label("Relay", icon: .relay)
+            }
+          }
+        } header: {
+          Text("Connection")
+        } footer: {
+          if account == nil {
+            FormFootnoteMark {
+              if relayUse.hasOwnRelay {
+                Text(
+                  "Without an account this \(device) uses your computers' own relays or your own network, and gets no notifications."
+                )
+              } else {
+                Text(
+                  "Without an account this \(device) reaches your computers on your own network or VPN only, and gets no notifications."
+                )
+              }
+            }
+          }
+        }
+
+        Section("About") {
+          NavigationLink(value: AppRoute.you(.help)) {
+            Label("Help", icon: .help)
+          }
+          NavigationLink(value: AppRoute.you(.whatsNew)) {
+            Label("What's new", icon: .sparkles)
+          }
+          NavigationLink(value: AppRoute.you(.about)) {
+            LabeledContent {
+              Text(verbatim: AboutView.version)
+            } label: {
+              Label("About Kettu", icon: .info)
+            }
+          }
+        }
+
+        if account != nil {
+          Section {
+            DestructiveRow(title: Text("Sign out")) { confirmingSignOut = true }
+              .fontWeight(.medium)
+              .signOutConfirmation(isPresented: $confirmingSignOut) { Task { await app.account.signOut() } }
+          }
         }
       }
-    }
-    .formPage(Text("You"))
-    .animation(.easeInOut(duration: 0.3), value: app.star.shown(app))
-    .task { await app.account.refresh() }
-    .task { await NotificationsModel.shared.refreshAuthorization() }
-    .task(id: online) { await app.star.refresh(app) }
-    .task(id: online) { await countRoutines() }
-    .task { stored = await StoredPart.total(app) }
-    .onAppear { icon = AppIconChoice.current }
-    .alert(
-      "Couldn't sign in", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
-      presenting: failure
-    ) { failure in
-      if failure == .deviceLimit { Link("Manage devices on kettu.sh", destination: app.account.devicesURL) }
-      Button("OK", role: .cancel) {}
-    } message: { failure in
-      Text(failure.notice)
+      .formPage(Text("You"))
+      .animation(.easeInOut(duration: 0.3), value: app.star.shown(app))
+      .task { await app.account.refresh() }
+      .task { await NotificationsModel.shared.refreshAuthorization() }
+      .task(id: online) { await app.star.refresh(app) }
+      .task(id: online) { await countRoutines() }
+      .task { stored = await StoredPart.total(app) }
+      .onAppear { icon = AppIconChoice.current }
+      .alert(
+        "Couldn't sign in", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+        presenting: failure
+      ) { failure in
+        if failure == .deviceLimit { Link("Manage devices on kettu.sh", destination: app.account.devicesURL) }
+        Button("OK", role: .cancel) {}
+      } message: { failure in
+        Text(failure.notice)
+      }
     }
   }
 
@@ -570,7 +572,7 @@ extension View {
 
 /// This device's name on the hosts it pairs with from now on, suggested from the account's name.
 struct DeviceNameSettingView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @State private var name = ""
   @FocusState private var focused: Bool
@@ -578,29 +580,31 @@ struct DeviceNameSettingView: View {
   private var cleaned: String? { normalizedDeviceName(name) }
 
   var body: some View {
-    Form {
-      Section {
-        TextField(app.suggestedDeviceName, text: $name)
-          .focused($focused)
-          .submitLabel(.done)
-          .onSubmit(save)
-      } footer: {
-        FormFootnoteMark {
-          Text(
-            "Computers you pair with from now on show this name. To change it on a computer this \(UIDevice.current.model) already reaches, open that computer's page."
-          )
+    WithPerceptionTracking {
+      Form {
+        Section {
+          TextField(app.suggestedDeviceName, text: $name)
+            .focused($focused)
+            .submitLabel(.done)
+            .onSubmit(save)
+        } footer: {
+          FormFootnoteMark {
+            Text(
+              "Computers you pair with from now on show this name. To change it on a computer this \(UIDevice.current.model) already reaches, open that computer's page."
+            )
+          }
         }
       }
-    }
-    .formPage(Text("Name"))
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: save).disabled(cleaned == nil || cleaned == app.deviceName)
+      .formPage(Text("Name"))
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save", action: save).disabled(cleaned == nil || cleaned == app.deviceName)
+        }
       }
-    }
-    .onAppear {
-      name = app.deviceName
-      focused = true
+      .onAppear {
+        name = app.deviceName
+        focused = true
+      }
     }
   }
 

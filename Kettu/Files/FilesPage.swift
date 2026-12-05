@@ -45,50 +45,56 @@ struct FilesPage: View {
   private var host: HostModel { session.host }
 
   var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        VStack(spacing: 0) {
-          filterField
-          if model.query.isEmpty && !model.offline { showingPicker }
-          content
+    WithPerceptionTracking {
+      ScrollViewReader { proxy in
+        ScrollView {
+          VStack(spacing: 0) {
+            filterField
+            if model.query.isEmpty && !model.offline { showingPicker }
+            content
+          }
+          .padding(.bottom, 24)
         }
-        .padding(.bottom, 24)
+        .refreshable { await model.load() }
+        .scrollDismissesKeyboard(.immediately)
+        .kettuOnChange(of: model.revealCount) {
+          withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(model.selected, anchor: .center) }
+        }
       }
-      .refreshable { await model.load() }
-      .scrollDismissesKeyboard(.immediately)
-      .kettuOnChange(of: model.revealCount) {
-        withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(model.selected, anchor: .center) }
+      .kettuSafeAreaBar(edge: .top) {
+        if model.offline {
+          OfflineCapsule(host: host, since: host.cachedAt)
+            .padding(.top, 2)
+            .padding(.bottom, 8)
+        }
       }
-    }
-    .kettuSafeAreaBar(edge: .top) {
-      if model.offline {
-        OfflineCapsule(host: host, since: host.cachedAt)
-          .padding(.top, 2)
-          .padding(.bottom, 8)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if !model.offline && model.query.isEmpty { viewOnlyNote }
       }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if !model.offline && model.query.isEmpty { viewOnlyNote }
-    }
-    .panelPage(Text("Files"), subtitle: host.projectName(model.projectPath))
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) { moreMenu }
-    }
-    .kettuNavigationDestination(item: $opened) { target in
-      FilePreview(host: host, projectPath: model.projectPath, target: target, change: model.changes[target.path])
-    }
-    .task { await model.load() }
-    .task { await model.follow() }
-    .task(id: FilterKey(query: model.query, list: model.list)) { await model.update(for: model.query) }
-    .onDisappear { model.stopWatching() }
-    .navigationDestination(isPresented: $terminalOpened) {
-      SessionPanelPage(panel: .surfaces, session: session)
-    }
-    .fullScreenCover(item: $viewing) { target in
-      MediaViewer(host: host, items: target.items, start: target.index) { path in
-        viewing = nil
-        opened = nil
-        model.reveal(path)
+      .panelPage(Text("Files"), subtitle: host.projectName(model.projectPath))
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) { moreMenu }
+      }
+      .kettuNavigationDestination(item: $opened) { target in
+        WithPerceptionTracking {
+          FilePreview(host: host, projectPath: model.projectPath, target: target, change: model.changes[target.path])
+        }
+      }
+      .task { await model.load() }
+      .task { await model.follow() }
+      .task(id: FilterKey(query: model.query, list: model.list)) { await model.update(for: model.query) }
+      .onDisappear { model.stopWatching() }
+      .navigationDestination(isPresented: $terminalOpened) {
+        SessionPanelPage(panel: .surfaces, session: session)
+      }
+      .fullScreenCover(item: $viewing) { target in
+        WithPerceptionTracking {
+          MediaViewer(host: host, items: target.items, start: target.index) { path in
+            viewing = nil
+            opened = nil
+            model.reveal(path)
+          }
+        }
       }
     }
   }

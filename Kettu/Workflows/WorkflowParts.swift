@@ -59,35 +59,37 @@ struct StepPickLabel: View {
   var chevron = true
 
   var body: some View {
-    HStack(spacing: 5) {
-      switch who {
-      case .auto:
-        AutoSpark(size: 12)
-        Text("Auto").fontWeight(.medium).foregroundStyle(Palette.ink)
-      case .you:
-        Image(icon: .user).font(Typography.icon(14.5))
-        Text("You").fontWeight(.medium).foregroundStyle(Palette.ink)
-      case .agent(let pick):
-        let names = host.pickNames(pick)
-        AgentMark(pick.agentId, size: 14)
-        let model = Text(verbatim: names.model ?? host.agentName(pick.agentId)).fontWeight(.medium).foregroundStyle(
-          Palette.ink)
-        if let effort = names.effort {
-          Text("\(model) \(Text(verbatim: effort))").lineLimit(1)
-        } else {
-          model.lineLimit(1)
+    WithPerceptionTracking {
+      HStack(spacing: 5) {
+        switch who {
+        case .auto:
+          AutoSpark(size: 12)
+          Text("Auto").fontWeight(.medium).foregroundStyle(Palette.ink)
+        case .you:
+          Image(icon: .user).font(Typography.icon(14.5))
+          Text("You").fontWeight(.medium).foregroundStyle(Palette.ink)
+        case .agent(let pick):
+          let names = host.pickNames(pick)
+          AgentMark(pick.agentId, size: 14)
+          let model = Text(verbatim: names.model ?? host.agentName(pick.agentId)).fontWeight(.medium).foregroundStyle(
+            Palette.ink)
+          if let effort = names.effort {
+            Text("\(model) \(Text(verbatim: effort))").lineLimit(1)
+          } else {
+            model.lineLimit(1)
+          }
+        }
+        if chevron {
+          Image(icon: .upDown).font(Typography.icon(11)).foregroundStyle(
+            .tertiary)
         }
       }
-      if chevron {
-        Image(icon: .upDown).font(Typography.icon(11)).foregroundStyle(
-          .tertiary)
-      }
+      .font(.system(size: 13.5))
+      .foregroundStyle(.secondary)
+      .padding(.horizontal, 10)
+      .frame(height: 30)
+      .raised(.control, in: Capsule())
     }
-    .font(.system(size: 13.5))
-    .foregroundStyle(.secondary)
-    .padding(.horizontal, 10)
-    .frame(height: 30)
-    .raised(.control, in: Capsule())
   }
 }
 
@@ -142,10 +144,12 @@ struct StepRows: View {
   let choose: (WorkflowStep, Int) -> Void
 
   var body: some View {
-    VStack(spacing: 0) {
-      ForEach(Array(workflow.steps.enumerated()), id: \.element.id) { index, step in
-        if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 40) }
-        row(step, index: index)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        ForEach(Array(workflow.steps.enumerated()), id: \.element.id) { index, step in
+          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 40) }
+          row(step, index: index)
+        }
       }
     }
   }

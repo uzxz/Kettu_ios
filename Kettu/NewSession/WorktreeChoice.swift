@@ -1,10 +1,9 @@
 import Foundation
 import KettuKit
-import Observation
 
 /// Where New session starts the next session of a project: Local, its folder, or a new worktree,
 /// remembered per project as on the desktop, with the base and the branch name being picked.
-@MainActor @Observable
+@MainActor @Perceptible
 final class WorktreeChoice {
   static let shared = WorktreeChoice()
 

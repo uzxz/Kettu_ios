@@ -7,7 +7,7 @@ import SwiftUI
 /// project, the tightest plan limit and the context. A passage being answered swaps the whole for
 /// the small reply box. The mode and model buttons open their menus right at them.
 struct ComposerArea: View {
-  @Bindable var model: SessionModel
+  @Perception.Bindable var model: SessionModel
   let session: SessionView
   /// Bot coordinator context forwarded by `BotChatView` when presenting a Bot main session.
   var botContext: BotChatHeaderContext? = nil
@@ -176,18 +176,20 @@ struct ComposerArea: View {
   private static let pastedTextChars = 10_000
 
   var body: some View {
-    Group {
-      if let quote = model.replyQuote {
-        ReplyBox(model: model, quote: quote, agentName: model.host.agentName(session.agentId))
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-      } else {
-        stack
+    WithPerceptionTracking {
+      Group {
+        if let quote = model.replyQuote {
+          ReplyBox(model: model, quote: quote, agentName: model.host.agentName(session.agentId))
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else {
+          stack
+        }
       }
-    }
-    .animation(.easeOut(duration: 0.22), value: model.replyQuote == nil)
-    .attachmentPickers(model.attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
-    .kettuOnChange(of: model.choosingAgent) { _, asked in
-      if asked { openModelMenu() }
+      .animation(.easeOut(duration: 0.22), value: model.replyQuote == nil)
+      .attachmentPickers(model.attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
+      .kettuOnChange(of: model.choosingAgent) { _, asked in
+        if asked { openModelMenu() }
+      }
     }
   }
 
@@ -1124,12 +1126,14 @@ private struct ComposerModelMenu: View, Equatable {
   }
 
   var body: some View {
-    ModelMenu(
-      agentId: agentId, host: model.host, options: options, running: running, set: set,
-      agentNote: "Takes over from your next message", startsOnAgents: startsOnAgents,
-      choose: { agent, values in model.switchTo(agent, options: values) }, close: close,
-      maxHeight: maxHeight, slide: slide
-    )
+    WithPerceptionTracking {
+      ModelMenu(
+        agentId: agentId, host: model.host, options: options, running: running, set: set,
+        agentNote: "Takes over from your next message", startsOnAgents: startsOnAgents,
+        choose: { agent, values in model.switchTo(agent, options: values) }, close: close,
+        maxHeight: maxHeight, slide: slide
+      )
+    }
   }
 }
 
@@ -1331,120 +1335,122 @@ struct AttachMenu: View {
   var quickDispatch: (() -> Void)?
 
   var body: some View {
-    Menu {
-      if let quickDispatch {
-        Section {
-          Button(action: quickDispatch) {
-            Label {
-              Text("Quick dispatch")
-            } icon: {
-              Image(icon: .bolt)
-            }
-          }
-        }
-      }
-      Section {
-        Button(action: choosePhotos) {
-          Label {
-            Text("Photos")
-          } icon: {
-            Image(icon: .image)
-          }
-        }.disabled(!canAttach)
-        Button(action: takePhoto) {
-          Label {
-            Text("Take photo")
-          } icon: {
-            Image(icon: .camera)
-          }
-        }.disabled(!canAttach || !CameraPicker.isAvailable)
-        Button(action: chooseFiles) {
-          Label {
-            Text("Choose files")
-          } icon: {
-            Image(icon: .folder)
-          }
-        }.disabled(!canAttach)
-      }
-      Section {
-        Button {
-          mention?()
-        } label: {
-          Label {
-            Text("Mention")
-          } icon: {
-            Image(icon: .at)
-          }
-        }.disabled(mention == nil)
-        if let command {
-          Button(action: command) {
-            Label {
-              Text("Commands")
-            } icon: {
-              Image(icon: .slash)
-            }
-          }
-        } else {
-          Menu {
-            ForEach(commands, id: \.name) { command in
-              Button {
-                addCommand(command)
-              } label: {
-                Text("/\(command.name)")
-                Text(command.description)
+    WithPerceptionTracking {
+      Menu {
+        if let quickDispatch {
+          Section {
+            Button(action: quickDispatch) {
+              Label {
+                Text("Quick dispatch")
+              } icon: {
+                Image(icon: .bolt)
               }
             }
-          } label: {
-            Label {
-              Text("Slash commands")
-            } icon: {
-              Image(icon: .slash)
-            }
           }
-          .disabled(commands.isEmpty)
         }
-        if history != nil {
+        Section {
+          Button(action: choosePhotos) {
+            Label {
+              Text("Photos")
+            } icon: {
+              Image(icon: .image)
+            }
+          }.disabled(!canAttach)
+          Button(action: takePhoto) {
+            Label {
+              Text("Take photo")
+            } icon: {
+              Image(icon: .camera)
+            }
+          }.disabled(!canAttach || !CameraPicker.isAvailable)
+          Button(action: chooseFiles) {
+            Label {
+              Text("Choose files")
+            } icon: {
+              Image(icon: .folder)
+            }
+          }.disabled(!canAttach)
+        }
+        Section {
           Button {
-            history?()
+            mention?()
           } label: {
             Label {
-              Text("History")
+              Text("Mention")
             } icon: {
-              Image(icon: .history)
+              Image(icon: .at)
+            }
+          }.disabled(mention == nil)
+          if let command {
+            Button(action: command) {
+              Label {
+                Text("Commands")
+              } icon: {
+                Image(icon: .slash)
+              }
+            }
+          } else {
+            Menu {
+              ForEach(commands, id: \.name) { command in
+                Button {
+                  addCommand(command)
+                } label: {
+                  Text("/\(command.name)")
+                  Text(command.description)
+                }
+              }
+            } label: {
+              Label {
+                Text("Slash commands")
+              } icon: {
+                Image(icon: .slash)
+              }
+            }
+            .disabled(commands.isEmpty)
+          }
+          if history != nil {
+            Button {
+              history?()
+            } label: {
+              Label {
+                Text("History")
+              } icon: {
+                Image(icon: .history)
+              }
             }
           }
         }
-      }
-      if let sideChat {
-        Section {
-          Button(action: sideChat) {
-            Label {
-              Text("Side chat")
-            } icon: {
-              Image(icon: .sideChat)
+        if let sideChat {
+          Section {
+            Button(action: sideChat) {
+              Label {
+                Text("Side chat")
+              } icon: {
+                Image(icon: .sideChat)
+              }
             }
           }
         }
-      }
-      if let workflow {
-        Section {
-          Button(action: workflow) {
-            Label {
-              Text("Workflow")
-            } icon: {
-              Image(icon: .flowchart)
+        if let workflow {
+          Section {
+            Button(action: workflow) {
+              Label {
+                Text("Workflow")
+              } icon: {
+                Image(icon: .flowchart)
+              }
             }
           }
         }
+      } label: {
+        PlusLabel()
       }
-    } label: {
-      PlusLabel()
+      .menuOrder(.fixed)
+      // The rows' icons in ink, as the composer's other menus draw them.
+      .tint(Palette.ink)
+      .buttonStyle(.plain)
+      .accessibilityLabel("Add")
     }
-    .menuOrder(.fixed)
-    // The rows' icons in ink, as the composer's other menus draw them.
-    .tint(Palette.ink)
-    .buttonStyle(.plain)
-    .accessibilityLabel("Add")
   }
 
   private var canAttach: Bool { attachments?.canAttach ?? false }

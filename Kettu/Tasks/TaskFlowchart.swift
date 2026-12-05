@@ -28,69 +28,71 @@ struct TaskFlowchart<Accessory: View>: View {
   private static var bottom: CGFloat { 76 }
 
   var body: some View {
-    let layout = TaskFlowLayout.of(view.workflow) { TaskStepFacts(view, $0)?.height ?? 64 }
-    ScrollView([.horizontal, .vertical]) {
-      TaskFlowCanvas(view: view, host: host, layout: layout, actions: actions)
-        .scaleEffect(zoom, anchor: .topLeading)
-        .frame(width: layout.width * zoom, height: layout.height * zoom, alignment: .topLeading)
-        .frame(minWidth: viewport.width, alignment: .leading)
-    }
-    .modifier(TaskFlowScrollPositionModifier(command: scrollCommand))
-    .scrollIndicators(.hidden)
-    // The column starts just under the view switch, as the canvas sits under it.
-    .kettuContentMargins(.top, -20, for: .scrollContent)
-    .kettuContentMargins(.bottom, Self.bottom, for: .scrollContent)
-    .kettuOnScrollGeometryChange(for: CGRect.self) {
-      $0.visibleRect
-    } action: { _, rect in
-      if GeometrySafety.isValidRect(rect) { visibleBox.rect = rect }
-    }
-    .onGeometryChange(for: CGSize.self) {
-      $0.size
-    } action: { size in
-      guard GeometrySafety.isValidSize(size) else { return }
-      if GeometrySafety.valueChangedMeaningfully(from: viewport.width, to: size.width)
-        || GeometrySafety.valueChangedMeaningfully(from: viewport.height, to: size.height)
-      {
-        viewport = size
+    WithPerceptionTracking {
+      let layout = TaskFlowLayout.of(view.workflow) { TaskStepFacts(view, $0)?.height ?? 64 }
+      ScrollView([.horizontal, .vertical]) {
+        TaskFlowCanvas(view: view, host: host, layout: layout, actions: actions)
+          .scaleEffect(zoom, anchor: .topLeading)
+          .frame(width: layout.width * zoom, height: layout.height * zoom, alignment: .topLeading)
+          .frame(minWidth: viewport.width, alignment: .leading)
       }
-    }
-    .modifier(
-      TaskFlowPinchModifier(
-        onChanged: { magnification, location in
-          if pinchFrom == nil { pinchFrom = zoom }
-          let anchor = location ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
-          set((pinchFrom ?? zoom) * magnification, around: anchor)
-        },
-        onEnded: { pinchFrom = nil }
-      )
-    )
-    .background { TaskFlowDots().ignoresSafeArea(edges: .bottom) }
-    // 用顶部 14pt 纯色渐变叠加替代整屏 .mask，视觉一致且消除滚动时全屏 GPU 离屏遮罩合成。
-    .overlay(alignment: .top) {
-      LinearGradient(colors: [Palette.app, Palette.app.opacity(0)], startPoint: .top, endPoint: .bottom)
-        .frame(height: 14)
-        .allowsHitTesting(false)
-    }
-    .background(Palette.app.ignoresSafeArea())
-    .overlay(alignment: .bottom) {
-      if controls {
-        HStack(spacing: 6) {
-          zoomButtons(layout)
-          Spacer(minLength: 0)
-          accessory
+      .modifier(TaskFlowScrollPositionModifier(command: scrollCommand))
+      .scrollIndicators(.hidden)
+      // The column starts just under the view switch, as the canvas sits under it.
+      .kettuContentMargins(.top, -20, for: .scrollContent)
+      .kettuContentMargins(.bottom, Self.bottom, for: .scrollContent)
+      .kettuOnScrollGeometryChange(for: CGRect.self) {
+        $0.visibleRect
+      } action: { _, rect in
+        if GeometrySafety.isValidRect(rect) { visibleBox.rect = rect }
+      }
+      .onGeometryChange(for: CGSize.self) {
+        $0.size
+      } action: { size in
+        guard GeometrySafety.isValidSize(size) else { return }
+        if GeometrySafety.valueChangedMeaningfully(from: viewport.width, to: size.width)
+          || GeometrySafety.valueChangedMeaningfully(from: viewport.height, to: size.height)
+        {
+          viewport = size
         }
-        .padding(.horizontal, 16)
-        .transition(.opacity)
       }
-    }
-    .kettuOnChange(of: focus, initial: true) { _, id in
-      guard let id, let node = layout.nodes.first(where: { $0.id == id }) else { return }
-      // The arrow into it shows above it.
-      scrollCommand = TaskFlowScrollCommand(
-        target: .y(max(0, node.y * zoom - 30)),
-        smoothDuration: reduceMotion ? nil : 0.3
+      .modifier(
+        TaskFlowPinchModifier(
+          onChanged: { magnification, location in
+            if pinchFrom == nil { pinchFrom = zoom }
+            let anchor = location ?? CGPoint(x: viewport.width / 2, y: viewport.height / 2)
+            set((pinchFrom ?? zoom) * magnification, around: anchor)
+          },
+          onEnded: { pinchFrom = nil }
+        )
       )
+      .background { TaskFlowDots().ignoresSafeArea(edges: .bottom) }
+      // 用顶部 14pt 纯色渐变叠加替代整屏 .mask，视觉一致且消除滚动时全屏 GPU 离屏遮罩合成。
+      .overlay(alignment: .top) {
+        LinearGradient(colors: [Palette.app, Palette.app.opacity(0)], startPoint: .top, endPoint: .bottom)
+          .frame(height: 14)
+          .allowsHitTesting(false)
+      }
+      .background(Palette.app.ignoresSafeArea())
+      .overlay(alignment: .bottom) {
+        if controls {
+          HStack(spacing: 6) {
+            zoomButtons(layout)
+            Spacer(minLength: 0)
+            accessory
+          }
+          .padding(.horizontal, 16)
+          .transition(.opacity)
+        }
+      }
+      .kettuOnChange(of: focus, initial: true) { _, id in
+        guard let id, let node = layout.nodes.first(where: { $0.id == id }) else { return }
+        // The arrow into it shows above it.
+        scrollCommand = TaskFlowScrollCommand(
+          target: .y(max(0, node.y * zoom - 30)),
+          smoothDuration: reduceMotion ? nil : 0.3
+        )
+      }
     }
   }
 
@@ -197,25 +199,27 @@ private struct TaskFlowCanvas: View {
   let actions: TaskActions
 
   var body: some View {
-    ZStack(alignment: .topLeading) {
-      TaskFlowArrows(view: view, layout: layout)
-      ForEach(layout.edges) { edge in
-        TaskFlowLabel(
-          view: view, edge: edge, several: layout.edges.count { !$0.back && $0.from == edge.from } > 1)
+    WithPerceptionTracking {
+      ZStack(alignment: .topLeading) {
+        TaskFlowArrows(view: view, layout: layout)
+        ForEach(layout.edges) { edge in
+          TaskFlowLabel(
+            view: view, edge: edge, several: layout.edges.count { !$0.back && $0.from == edge.from } > 1)
+        }
+        ForEach(layout.outs) { out in
+          TaskFlowOut(view: view, out: out)
+        }
+        ForEach(layout.nodes, id: \.id) { node in
+          TaskFlowNode(view: view, host: host, stepId: node.id, width: node.width, height: node.height, actions: actions)
+            .position(x: node.x + node.width / 2, y: node.y + node.height / 2)
+        }
+        ForEach(layout.ends, id: \.end) { end in
+          TaskFlowEnd(end: end.end, reached: view.end == end.end)
+            .position(x: end.x, y: end.y)
+        }
       }
-      ForEach(layout.outs) { out in
-        TaskFlowOut(view: view, out: out)
-      }
-      ForEach(layout.nodes, id: \.id) { node in
-        TaskFlowNode(view: view, host: host, stepId: node.id, width: node.width, height: node.height, actions: actions)
-          .position(x: node.x + node.width / 2, y: node.y + node.height / 2)
-      }
-      ForEach(layout.ends, id: \.end) { end in
-        TaskFlowEnd(end: end.end, reached: view.end == end.end)
-          .position(x: end.x, y: end.y)
-      }
+      .frame(width: layout.width, height: layout.height, alignment: .topLeading)
     }
-    .frame(width: layout.width, height: layout.height, alignment: .topLeading)
   }
 }
 
@@ -507,25 +511,27 @@ private struct TaskFlowNode: View {
   private let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
   var body: some View {
-    if let facts = TaskStepFacts(view, stepId) {
-      if let session = facts.round?.sessionId {
-        Button {
-          actions.openSession(session)
-        } label: {
+    WithPerceptionTracking {
+      if let facts = TaskStepFacts(view, stepId) {
+        if let session = facts.round?.sessionId {
+          Button {
+            actions.openSession(session)
+          } label: {
+            card(facts)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint(Text("Opens the step's session"))
+        } else if view.status == .running, facts.step.by == .agent, !facts.live {
+          Button {
+            actions.pick(stepId)
+          } label: {
+            card(facts)
+          }
+          .buttonStyle(.plain)
+          .accessibilityHint(Text("Chooses who does it"))
+        } else {
           card(facts)
         }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("Opens the step's session"))
-      } else if view.status == .running, facts.step.by == .agent, !facts.live {
-        Button {
-          actions.pick(stepId)
-        } label: {
-          card(facts)
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(Text("Chooses who does it"))
-      } else {
-        card(facts)
       }
     }
   }

@@ -38,10 +38,12 @@ struct PluginDestination: View {
   let plugin: InstalledKettuPlugin
 
   var body: some View {
-    if case .kettu(let id) = plugin.source {
-      CommunityItemPage(model: model, listingId: id, name: model.pluginName(plugin))
-    } else {
-      KettuPluginPage(model: model, pluginId: plugin.id)
+    WithPerceptionTracking {
+      if case .kettu(let id) = plugin.source {
+        CommunityItemPage(model: model, listingId: id, name: model.pluginName(plugin))
+      } else {
+        KettuPluginPage(model: model, pluginId: plugin.id)
+      }
     }
   }
 }
@@ -136,27 +138,29 @@ struct PluginMenu: View {
   @Binding var uninstalling: Bool
 
   var body: some View {
-    Button {
-      Task { await model.checkPluginUpdate(plugin) }
-    } label: {
-      Label("Check for updates", icon: .refresh)
-    }
-    if let previous = plugin.previous {
+    WithPerceptionTracking {
       Button {
-        Task { await model.rollBackPlugin(plugin) }
+        Task { await model.checkPluginUpdate(plugin) }
       } label: {
-        Label(
-          previous.version.map { String(localized: "Roll back to \($0)") } ?? String(localized: "Roll back"),
-          icon: .undo)
+        Label("Check for updates", icon: .refresh)
       }
+      if let previous = plugin.previous {
+        Button {
+          Task { await model.rollBackPlugin(plugin) }
+        } label: {
+          Label(
+            previous.version.map { String(localized: "Roll back to \($0)") } ?? String(localized: "Roll back"),
+            icon: .undo)
+        }
+      }
+      Divider()
+      Button(role: .destructive) {
+        uninstalling = true
+      } label: {
+        Label("Uninstall…", icon: .trash)
+      }
+      .destructiveMenuIcon()
     }
-    Divider()
-    Button(role: .destructive) {
-      uninstalling = true
-    } label: {
-      Label("Uninstall…", icon: .trash)
-    }
-    .destructiveMenuIcon()
   }
 }
 
@@ -170,26 +174,28 @@ struct PluginBar: View {
   @Binding var uninstalling: Bool
 
   var body: some View {
-    let busy = model.busy.contains(MarketplaceModel.pluginBusy(plugin.id))
-    if plugin.held != nil {
-      MarketBar {
-        MarketBarAction(title: Text("Review update"), busy: busy) { sheet = .pluginUpdate(plugin.id) }
-        MarketBarMore { PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling) }
-      }
-    } else if let newer {
-      MarketBar {
-        MarketBarAction(title: Text("Update to \(newer)"), busy: busy) {
-          Task { await model.checkPluginUpdate(plugin) }
+    WithPerceptionTracking {
+      let busy = model.busy.contains(MarketplaceModel.pluginBusy(plugin.id))
+      if plugin.held != nil {
+        MarketBar {
+          MarketBarAction(title: Text("Review update"), busy: busy) { sheet = .pluginUpdate(plugin.id) }
+          MarketBarMore { PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling) }
         }
-        MarketBarMore { PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling) }
-      }
-    } else {
-      MarketInstalledBar(
-        note: plugin.stateText,
-        on: Binding(get: { plugin.enabled }, set: { on in Task { await model.setPluginOn(plugin, on) } }),
-        switchLabel: Text("\(model.pluginName(plugin)) on")
-      ) {
-        PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling)
+      } else if let newer {
+        MarketBar {
+          MarketBarAction(title: Text("Update to \(newer)"), busy: busy) {
+            Task { await model.checkPluginUpdate(plugin) }
+          }
+          MarketBarMore { PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling) }
+        }
+      } else {
+        MarketInstalledBar(
+          note: plugin.stateText,
+          on: Binding(get: { plugin.enabled }, set: { on in Task { await model.setPluginOn(plugin, on) } }),
+          switchLabel: Text("\(model.pluginName(plugin)) on")
+        ) {
+          PluginMenu(model: model, plugin: plugin, uninstalling: $uninstalling)
+        }
       }
     }
   }
@@ -201,12 +207,14 @@ struct PluginOriginSection: View {
   let plugin: InstalledKettuPlugin
 
   var body: some View {
-    Section {
-      NavigationLink {
-        PluginDestination(model: model, plugin: plugin)
-      } label: {
-        TwoLineLabel(
-          title: Text("From \(model.pluginName(plugin))"), note: Text("It leaves only with its plugin."), icon: .puzzle)
+    WithPerceptionTracking {
+      Section {
+        NavigationLink {
+          PluginDestination(model: model, plugin: plugin)
+        } label: {
+          TwoLineLabel(
+            title: Text("From \(model.pluginName(plugin))"), note: Text("It leaves only with its plugin."), icon: .puzzle)
+        }
       }
     }
   }
@@ -224,49 +232,51 @@ struct KettuPluginPage: View {
   private var plugin: InstalledKettuPlugin? { model.kettuPlugins.plugin(pluginId) }
 
   var body: some View {
-    Form {
-      if let plugin {
-        content(plugin)
-      } else if !model.kettuPlugins.loaded {
-        FormLoadingRow().padding(.vertical, 40).formBareRow()
-      } else {
-        MarketNote(text: Text("This plugin isn't installed on \(model.host.displayName)."))
-      }
-    }
-    .deskForm()
-    .kettuContentMargins(.top, -16, for: .scrollContent)
-    .navigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let plugin {
-        PluginBar(model: model, plugin: plugin, sheet: $sheet, uninstalling: $uninstalling)
-      }
-    }
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 80)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
-      }
-    }
-    .animation(.kettuSnappy, value: model.toast)
-    .confirmationDialog(
-      plugin.map { Text("Uninstall \(model.pluginName($0))?") } ?? Text("Uninstall?"), isPresented: $uninstalling,
-      titleVisibility: .visible
-    ) {
-      Button("Uninstall", role: .destructive) {
-        guard let plugin else { return }
-        Task {
-          await model.uninstallPlugin(plugin)
-          if model.kettuPlugins.plugin(pluginId) == nil { dismiss() }
+    WithPerceptionTracking {
+      Form {
+        if let plugin {
+          content(plugin)
+        } else if !model.kettuPlugins.loaded {
+          FormLoadingRow().padding(.vertical, 40).formBareRow()
+        } else {
+          MarketNote(text: Text("This plugin isn't installed on \(model.host.displayName)."))
         }
       }
-    } message: {
-      Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
+      .deskForm()
+      .kettuContentMargins(.top, -16, for: .scrollContent)
+      .navigationTitle(Text(verbatim: ""))
+      .navigationBarTitleDisplayMode(.inline)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let plugin {
+          PluginBar(model: model, plugin: plugin, sheet: $sheet, uninstalling: $uninstalling)
+        }
+      }
+      .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+      .overlay(alignment: .bottom) {
+        if let toast = model.toast, sheet == nil {
+          MarketToastView(toast: toast) { model.toast = nil }
+            .padding(.bottom, 80)
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .id(toast.id)
+        }
+      }
+      .animation(.kettuSnappy, value: model.toast)
+      .confirmationDialog(
+        plugin.map { Text("Uninstall \(model.pluginName($0))?") } ?? Text("Uninstall?"), isPresented: $uninstalling,
+        titleVisibility: .visible
+      ) {
+        Button("Uninstall", role: .destructive) {
+          guard let plugin else { return }
+          Task {
+            await model.uninstallPlugin(plugin)
+            if model.kettuPlugins.plugin(pluginId) == nil { dismiss() }
+          }
+        }
+      } message: {
+        Text("It leaves with everything it brought: its skills, MCP servers, commands, roles and Workflows.")
+      }
+      .task { await model.kettuPlugins.follow() }
     }
-    .task { await model.kettuPlugins.follow() }
   }
 
   @ViewBuilder private func content(_ plugin: InstalledKettuPlugin) -> some View {

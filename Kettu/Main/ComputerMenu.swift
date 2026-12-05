@@ -4,7 +4,7 @@ import SwiftUI
 /// The computer menu's state: open or not, where the pill is, and the row under a finger that
 /// slid onto the card from the pill. A tap on the pill opens the menu; a press that slides onto a
 /// row chooses it on release, as a system menu does.
-@Observable
+@Perceptible
 final class ComputerMenu {
   enum Row: Hashable {
     case all, host(String), manage, add
@@ -15,7 +15,7 @@ final class ComputerMenu {
   var anchor: CGRect = .zero
   var pressed: Row?
   /// Each row's frame in the window, for the slide from the pill.
-  @ObservationIgnored var frames: [Row: CGRect] = [:]
+  @PerceptionIgnored var frames: [Row: CGRect] = [:]
 
   var open: Bool { state.isOpen }
   var blocksBackground: Bool { state.blocksBackground }
@@ -80,40 +80,42 @@ final class ComputerMenu {
 /// The open computer menu over the whole window, the tab bar included: a dimmed page that closes
 /// it on a tap, and the card under the pill.
 struct ComputerMenuLayer: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let menu = app.computerMenu
-    GeometryReader { geometry in
-      let topOffset =
-        (GeometrySafety.isValidRect(menu.anchor) ? GeometrySafety.nonNegativeFinite(menu.anchor.maxY) : 0) + 6
-      let maxHeight = FloatingMenuLayout.maxHeightBelow(
-        containerHeight: geometry.size.height,
-        topOffset: topOffset,
-        bottomInset: geometry.safeAreaInsets.bottom
-      )
-      ZStack(alignment: .topLeading) {
-        if menu.open {
-          Color.black.opacity(scheme == .dark ? 0.4 : 0.12)
-            .contentShape(Rectangle())
-            .onTapGesture { menu.close() }
-            .simultaneousGesture(
-              DragGesture(minimumDistance: 6).onChanged { _ in menu.close() }
-            )
-            .accessibilityHidden(true)
-            .transition(.opacity)
-          ComputerMenuCard(maxHeight: maxHeight)
-            .frame(maxWidth: 420)
-            .padding(.top, topOffset)
-            .padding(.horizontal, 16)
-            .transition(.scale(scale: 0.92, anchor: .topLeading).combined(with: .opacity))
+    WithPerceptionTracking {
+      let menu = app.computerMenu
+      GeometryReader { geometry in
+        let topOffset =
+          (GeometrySafety.isValidRect(menu.anchor) ? GeometrySafety.nonNegativeFinite(menu.anchor.maxY) : 0) + 6
+        let maxHeight = FloatingMenuLayout.maxHeightBelow(
+          containerHeight: geometry.size.height,
+          topOffset: topOffset,
+          bottomInset: geometry.safeAreaInsets.bottom
+        )
+        ZStack(alignment: .topLeading) {
+          if menu.open {
+            Color.black.opacity(scheme == .dark ? 0.4 : 0.12)
+              .contentShape(Rectangle())
+              .onTapGesture { menu.close() }
+              .simultaneousGesture(
+                DragGesture(minimumDistance: 6).onChanged { _ in menu.close() }
+              )
+              .accessibilityHidden(true)
+              .transition(.opacity)
+            ComputerMenuCard(maxHeight: maxHeight)
+              .frame(maxWidth: 420)
+              .padding(.top, topOffset)
+              .padding(.horizontal, 16)
+              .transition(.scale(scale: 0.92, anchor: .topLeading).combined(with: .opacity))
+          }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .ignoresSafeArea()
+      .allowsHitTesting(menu.open)
     }
-    .ignoresSafeArea()
-    .allowsHitTesting(menu.open)
   }
 }
 
@@ -121,7 +123,7 @@ struct ComputerMenuLayer: View {
 /// what runs and waits there, the check at the chosen row's end; Manage and Add a computer below.
 private struct ComputerMenuCard: View {
   let maxHeight: CGFloat
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   private static let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
 
   init(maxHeight: CGFloat) {
@@ -129,33 +131,35 @@ private struct ComputerMenuCard: View {
   }
 
   var body: some View {
-    let menu = app.computerMenu
-    let pinFooter = FloatingMenuLayout.keepsPinnedChrome(
-      cardMaxHeight: maxHeight,
-      fixedChromeHeight: 62
-    )
-    let selectedID = app.hostFilter ?? ""
-    MenuMaxHeightCapLayout(maxHeight: maxHeight) {
-      VStack(spacing: 0) {
-        if pinFooter {
-          MenuAdaptiveScroll(scrollToID: selectedID) { hostRows }
-          footerRows
-        } else {
-          MenuAdaptiveScroll(scrollToID: selectedID) {
-            hostRows
+    WithPerceptionTracking {
+      let menu = app.computerMenu
+      let pinFooter = FloatingMenuLayout.keepsPinnedChrome(
+        cardMaxHeight: maxHeight,
+        fixedChromeHeight: 62
+      )
+      let selectedID = app.hostFilter ?? ""
+      MenuMaxHeightCapLayout(maxHeight: maxHeight) {
+        VStack(spacing: 0) {
+          if pinFooter {
+            MenuAdaptiveScroll(scrollToID: selectedID) { hostRows }
             footerRows
+          } else {
+            MenuAdaptiveScroll(scrollToID: selectedID) {
+              hostRows
+              footerRows
+            }
           }
         }
+        .padding(6)
       }
-      .padding(6)
+      .background(Palette.raised, in: Self.shape)
+      .overlay(Self.shape.strokeBorder(Palette.line, lineWidth: 0.5))
+      .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
+      .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+      .accessibilityElement(children: .contain)
+      .accessibilityAddTraits(.isModal)
+      .accessibilityAction(.escape) { menu.close() }
     }
-    .background(Palette.raised, in: Self.shape)
-    .overlay(Self.shape.strokeBorder(Palette.line, lineWidth: 0.5))
-    .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
-    .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-    .accessibilityElement(children: .contain)
-    .accessibilityAddTraits(.isModal)
-    .accessibilityAction(.escape) { menu.close() }
   }
 
   @ViewBuilder private var hostRows: some View {
@@ -213,67 +217,69 @@ private struct ComputerMenuRow<Icon: View, Title: View, Line: View>: View {
   @ViewBuilder var icon: Icon
   @ViewBuilder var title: Title
   @ViewBuilder var line: Line
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let menu = app.computerMenu
-    Button {
-      menu.pick(row, in: app)
-    } label: {
-      HStack(spacing: 12) {
-        icon
-          .foregroundStyle(Palette.ink)
-          .frame(width: Typography.iconSpace(36), height: Typography.iconSpace(36))
-          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-          .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
-          )
-          .opacity(dim ? 0.5 : 1)
-        VStack(alignment: .leading, spacing: 2) {
-          title
-            .font(Typography.scaled(16, .medium, relativeTo: .body))
+    WithPerceptionTracking {
+      let menu = app.computerMenu
+      Button {
+        menu.pick(row, in: app)
+      } label: {
+        HStack(spacing: 12) {
+          icon
             .foregroundStyle(Palette.ink)
-          line
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-        }
-        .lineLimit(1)
-        .opacity(dim ? 0.5 : 1)
-        Spacer(minLength: 10)
-        VStack(alignment: .trailing, spacing: 2) {
-          if needs > 0 {
-            HStack(spacing: 5) {
-              Circle().fill(Palette.attDot).frame(width: 6, height: 6)
-              Text("\(needs) need you")
+            .frame(width: Typography.iconSpace(36), height: Typography.iconSpace(36))
+            .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+              RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
+            )
+            .opacity(dim ? 0.5 : 1)
+          VStack(alignment: .leading, spacing: 2) {
+            title
+              .font(Typography.scaled(16, .medium, relativeTo: .body))
+              .foregroundStyle(Palette.ink)
+            line
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+          }
+          .lineLimit(1)
+          .opacity(dim ? 0.5 : 1)
+          Spacer(minLength: 10)
+          VStack(alignment: .trailing, spacing: 2) {
+            if needs > 0 {
+              HStack(spacing: 5) {
+                Circle().fill(Palette.attDot).frame(width: 6, height: 6)
+                Text("\(needs) need you")
+              }
+              .foregroundStyle(Palette.att)
+              .fontWeight(.medium)
             }
-            .foregroundStyle(Palette.att)
-            .fontWeight(.medium)
+            if running > 0 {
+              Text("\(running) running").foregroundStyle(Palette.ink3)
+            }
           }
-          if running > 0 {
-            Text("\(running) running").foregroundStyle(Palette.ink3)
-          }
+          .font(Typography.scaled(13, relativeTo: .footnote))
+          .lineLimit(1)
+          .fixedSize()
+          Image(icon: .check)
+            .font(Typography.icon(17, .semibold))
+            .foregroundStyle(Palette.control)
+            .opacity(on ? 1 : 0)
+            .frame(width: Typography.iconSpace(18))
         }
-        .font(Typography.scaled(13, relativeTo: .footnote))
-        .lineLimit(1)
-        .fixedSize()
-        Image(icon: .check)
-          .font(Typography.icon(17, .semibold))
-          .foregroundStyle(Palette.control)
-          .opacity(on ? 1 : 0)
-          .frame(width: Typography.iconSpace(18))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(minHeight: 60)
+        .background(on ? Palette.hover : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
       }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 8)
-      .frame(minHeight: 60)
-      .background(on ? Palette.hover : .clear, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+      .buttonStyle(ComputerMenuPress(lifted: menu.pressed == row, radius: 15))
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: { frame in
+        if GeometrySafety.isValidRect(frame) { menu.frames[row] = frame }
+      }
+      .accessibilityAddTraits(on ? .isSelected : [])
     }
-    .buttonStyle(ComputerMenuPress(lifted: menu.pressed == row, radius: 15))
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.isValidRect(frame) { menu.frames[row] = frame }
-    }
-    .accessibilityAddTraits(on ? .isSelected : [])
   }
 }
 
@@ -281,27 +287,29 @@ private struct ComputerMenuFootButton: View {
   let row: ComputerMenu.Row
   let icon: ImageResource
   let title: Text
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let menu = app.computerMenu
-    Button {
-      menu.pick(row, in: app)
-    } label: {
-      HStack(spacing: 6) {
-        Image(icon: icon).font(Typography.icon(17)).foregroundStyle(Palette.iconInk)
-        title.lineLimit(1)
+    WithPerceptionTracking {
+      let menu = app.computerMenu
+      Button {
+        menu.pick(row, in: app)
+      } label: {
+        HStack(spacing: 6) {
+          Image(icon: icon).font(Typography.icon(17)).foregroundStyle(Palette.iconInk)
+          title.lineLimit(1)
+        }
+        .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink)
+        .frame(maxWidth: .infinity, minHeight: 42)
+        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
       }
-      .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
-      .foregroundStyle(Palette.ink)
-      .frame(maxWidth: .infinity, minHeight: 42)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-    }
-    .buttonStyle(ComputerMenuPress(lifted: menu.pressed == row, radius: 13))
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.isValidRect(frame) { menu.frames[row] = frame }
+      .buttonStyle(ComputerMenuPress(lifted: menu.pressed == row, radius: 13))
+      .onGeometryChange(for: CGRect.self) {
+        $0.frame(in: .global)
+      } action: { frame in
+        if GeometrySafety.isValidRect(frame) { menu.frames[row] = frame }
+      }
     }
   }
 }

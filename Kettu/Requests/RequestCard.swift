@@ -23,16 +23,18 @@ struct RequestCard: View {
   @State private var answered = 0
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      card
-      if let failure {
-        Banner(tone: .bad, icon: .alert) { Text(verbatim: failure).fixedSize(horizontal: false, vertical: true) }
-          .transition(.opacity)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 10) {
+        card
+        if let failure {
+          Banner(tone: .bad, icon: .alert) { Text(verbatim: failure).fixedSize(horizontal: false, vertical: true) }
+            .transition(.opacity)
+        }
       }
+      .animation(.easeOut(duration: 0.2), value: failure)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(Text("Request"))
     }
-    .animation(.easeOut(duration: 0.2), value: failure)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel(Text("Request"))
   }
 
   private var card: some View {
@@ -462,7 +464,7 @@ private struct AnswerRow: Layout {
 /// Send answer, Next on all but the last of several.
 private struct CardQuestion: View {
   let tool: ToolEntry
-  @Bindable var draft: QuestionDraft
+  @Perception.Bindable var draft: QuestionDraft
   let answerer: RequestAnswerer
   @Binding var answered: Int
   @FocusState private var focused: Bool
@@ -473,52 +475,54 @@ private struct CardQuestion: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      if draft.questions.count > 1 {
-        AdaptiveHeaderRow(spacing: 8, stackedSpacing: 4) {
-          RequestLead(icon: .chatQuestion, text: Text("Question \(draft.current + 1) of \(draft.questions.count)"))
-        } trailing: {
-          StepDots(count: draft.questions.count, current: draft.current) { draft.given($0) }
-            .padding(.bottom, 8)
-        }
-      }
-      if let question {
-        Text(verbatim: question.question)
-          .font(Typography.scaled(16, relativeTo: .callout))
-          .foregroundStyle(Palette.ink)
-          .lineSpacing(3)
-          .multilineTextAlignment(.leading)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 2)
-          .padding(.bottom, 10)
-        if draft.writing || question.secret {
-          AnswerField(draft: draft, secret: question.secret, focused: $focused).onAppear { focused = true }
-        } else {
-          options(question)
-        }
-        CardAnswers {
-          other(question)
-          Button {
-            if draft.isLast { submit() } else { go(draft.current + 1) }
-          } label: {
-            if !draft.isLast {
-              Text("Next")
-            } else if draft.questions.count == 1 {
-              Text("Send answer")
-            } else {
-              Text("Submit \(draft.givenCount) answers")
-            }
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        if draft.questions.count > 1 {
+          AdaptiveHeaderRow(spacing: 8, stackedSpacing: 4) {
+            RequestLead(icon: .chatQuestion, text: Text("Question \(draft.current + 1) of \(draft.questions.count)"))
+          } trailing: {
+            StepDots(count: draft.questions.count, current: draft.current) { draft.given($0) }
+              .padding(.bottom, 8)
           }
-          .buttonStyle(.card(.primary))
-          .disabled(draft.isLast && draft.givenCount == 0)
         }
-        .padding(.top, 12)
+        if let question {
+          Text(verbatim: question.question)
+            .font(Typography.scaled(16, relativeTo: .callout))
+            .foregroundStyle(Palette.ink)
+            .lineSpacing(3)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 2)
+            .padding(.bottom, 10)
+          if draft.writing || question.secret {
+            AnswerField(draft: draft, secret: question.secret, focused: $focused).onAppear { focused = true }
+          } else {
+            options(question)
+          }
+          CardAnswers {
+            other(question)
+            Button {
+              if draft.isLast { submit() } else { go(draft.current + 1) }
+            } label: {
+              if !draft.isLast {
+                Text("Next")
+              } else if draft.questions.count == 1 {
+                Text("Send answer")
+              } else {
+                Text("Submit \(draft.givenCount) answers")
+              }
+            }
+            .buttonStyle(.card(.primary))
+            .disabled(draft.isLast && draft.givenCount == 0)
+          }
+          .padding(.top, 12)
+        }
       }
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      .kettuSensoryFeedback(.selection, trigger: picked)
+      .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
     }
-    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    .kettuSensoryFeedback(.selection, trigger: picked)
-    .kettuOnChange(of: draft.writing) { _, writing in focused = writing }
   }
 
   /// Something else… opens the field, Options goes back to the choices, and Skip passes a
@@ -628,51 +632,53 @@ private struct CardPlan: View {
   @Binding var answered: Int
 
   var body: some View {
-    let steps = PlanSteps.of(tool.permission?.plan?.markdown ?? "")
-    VStack(alignment: .leading, spacing: 0) {
-      RequestLead(icon: .plan, text: lead(steps.count))
-      if !steps.isEmpty {
-        VStack(spacing: 0) {
-          ForEach(Array(steps.prefix(3).enumerated()), id: \.offset) { index, step in
-            HStack(spacing: 9) {
-              Text(verbatim: "\(index + 1)")
-                .font(Typography.scaled(12, .medium, relativeTo: .caption))
-                .foregroundStyle(Palette.ink2)
-                .frame(width: 20, height: 20)
-                .raised(.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-              Text(step).foregroundStyle(Palette.ink).lineLimit(1)
-              Spacer(minLength: 0)
+    WithPerceptionTracking {
+      let steps = PlanSteps.of(tool.permission?.plan?.markdown ?? "")
+      VStack(alignment: .leading, spacing: 0) {
+        RequestLead(icon: .plan, text: lead(steps.count))
+        if !steps.isEmpty {
+          VStack(spacing: 0) {
+            ForEach(Array(steps.prefix(3).enumerated()), id: \.offset) { index, step in
+              HStack(spacing: 9) {
+                Text(verbatim: "\(index + 1)")
+                  .font(Typography.scaled(12, .medium, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink2)
+                  .frame(width: 20, height: 20)
+                  .raised(.card, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                Text(step).foregroundStyle(Palette.ink).lineLimit(1)
+                Spacer(minLength: 0)
+              }
+              .frame(height: 36)
+              .overlay(alignment: .top) {
+                if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+              }
             }
-            .frame(height: 36)
-            .overlay(alignment: .top) {
-              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+            if steps.count > 3 {
+              Text("\(steps.count - 3) more")
+                .foregroundStyle(Palette.ink3)
+                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+                .padding(.leading, 29)
+                .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
             }
           }
-          if steps.count > 3 {
-            Text("\(steps.count - 3) more")
-              .foregroundStyle(Palette.ink3)
-              .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-              .padding(.leading, 29)
-              .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+          .font(Typography.scaled(14.5, relativeTo: .subheadline))
+          .padding(.horizontal, 12)
+          .padding(.vertical, 2)
+          .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        CardAnswers {
+          Button(action: open) {
+            Label("View plan", icon: .plan)
           }
+          .buttonStyle(.card(.secondary))
+          Button(action: approve) {
+            Label("Approve", icon: .check)
+          }
+          .buttonStyle(.card(.primary))
+          .disabled(drafts.planMode(tool) == nil)
         }
-        .font(Typography.scaled(14.5, relativeTo: .subheadline))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 2)
-        .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.top, 12)
       }
-      CardAnswers {
-        Button(action: open) {
-          Label("View plan", icon: .plan)
-        }
-        .buttonStyle(.card(.secondary))
-        Button(action: approve) {
-          Label("Approve", icon: .check)
-        }
-        .buttonStyle(.card(.primary))
-        .disabled(drafts.planMode(tool) == nil)
-      }
-      .padding(.top, 12)
     }
   }
 

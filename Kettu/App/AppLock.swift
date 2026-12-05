@@ -1,12 +1,11 @@
 import Foundation
 import KettuKit
 import LocalAuthentication
-import Observation
 import SwiftUI
 
 /// Face ID or the passcode when the user turned it on: before Kettu shows, before an answer that
 /// allows an agent's request, and before choosing Full access in the composer.
-@Observable
+@Perceptible
 final class AppLock {
   static let unlockKey = "faceIDUnlock"
   static let allowKey = "faceIDBeforeAllowing"
@@ -20,7 +19,7 @@ final class AppLock {
   private var state: AppLockState
   private(set) var unlocking = false
   var failure: String?
-  @ObservationIgnored private let window = LockCoverWindow()
+  @PerceptionIgnored private let window = LockCoverWindow()
 
   init() {
     let enabled = UserDefaults.standard.bool(forKey: Self.unlockKey)
@@ -157,54 +156,56 @@ struct AppLockedView: View {
   @State private var biometry = LAContext().biometryKindNow
 
   var body: some View {
-    ZStack(alignment: .top) {
-      VStack(spacing: 0) {
-        AppIconChoice.current.preview
-          .resizable()
-          .frame(width: 88, height: 88)
-          .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-          .shadow(color: Color(red: 180 / 255, green: 60 / 255, blue: 10 / 255).opacity(0.3), radius: 15, y: 14)
-          .accessibilityHidden(true)
-        Text("Kettu is locked")
-          .font(.system(size: 22, weight: .semibold))
-          .tracking(-0.44)
-          .foregroundStyle(Palette.ink)
-          .padding(.top, 20)
-          .accessibilityAddTraits(.isHeader)
-        if let failure = lock.failure {
-          Text(failure)
-            .font(.system(size: 13))
-            .foregroundStyle(Palette.dangerStrong)
-            .multilineTextAlignment(.center)
-            .padding(.top, 12)
-        }
-      }
-      .padding(.top, 250)
-      .padding(.horizontal, 30)
-      VStack(spacing: 14) {
-        Spacer(minLength: 0)
-        Button {
-          Task { await lock.unlock() }
-        } label: {
-          glyph
+    WithPerceptionTracking {
+      ZStack(alignment: .top) {
+        VStack(spacing: 0) {
+          AppIconChoice.current.preview
+            .resizable()
+            .frame(width: 88, height: 88)
+            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: Color(red: 180 / 255, green: 60 / 255, blue: 10 / 255).opacity(0.3), radius: 15, y: 14)
+            .accessibilityHidden(true)
+          Text("Kettu is locked")
+            .font(.system(size: 22, weight: .semibold))
+            .tracking(-0.44)
             .foregroundStyle(Palette.ink)
-            .frame(width: 72, height: 72)
-            .kettuGlass(in: Circle(), interactive: true)
-            .contentShape(Circle())
+            .padding(.top, 20)
+            .accessibilityAddTraits(.isHeader)
+          if let failure = lock.failure {
+            Text(failure)
+              .font(.system(size: 13))
+              .foregroundStyle(Palette.dangerStrong)
+              .multilineTextAlignment(.center)
+              .padding(.top, 12)
+          }
         }
-        // unlock() ignores a tap while Face ID is already up, so the glyph stays at full ink.
-        .buttonStyle(.plain)
-        .accessibilityLabel(hint)
-        Text(hint)
-          .font(.system(size: 13))
-          .foregroundStyle(Palette.ink3)
-          .accessibilityHidden(true)
+        .padding(.top, 250)
+        .padding(.horizontal, 30)
+        VStack(spacing: 14) {
+          Spacer(minLength: 0)
+          Button {
+            Task { await lock.unlock() }
+          } label: {
+            glyph
+              .foregroundStyle(Palette.ink)
+              .frame(width: 72, height: 72)
+              .kettuGlass(in: Circle(), interactive: true)
+              .contentShape(Circle())
+          }
+          // unlock() ignores a tap while Face ID is already up, so the glyph stays at full ink.
+          .buttonStyle(.plain)
+          .accessibilityLabel(hint)
+          Text(hint)
+            .font(.system(size: 13))
+            .foregroundStyle(Palette.ink3)
+            .accessibilityHidden(true)
+        }
+        .padding(.bottom, 74)
       }
-      .padding(.bottom, 74)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .listGround()
+      .ignoresSafeArea()
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .listGround()
-    .ignoresSafeArea()
   }
 
   @ViewBuilder private var glyph: some View {

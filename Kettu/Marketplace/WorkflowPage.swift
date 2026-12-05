@@ -26,92 +26,98 @@ struct WorkflowPage: View {
   private var library: WorkflowLibrary { WorkflowLibrary.of(host) }
 
   var body: some View {
-    let entry = library.entry(workflowId)
-    Form {
-      if let entry {
-        head(entry)
-        if entry.awaitsApproval && entry.workflow != nil { approval(entry) }
-        if !entry.problems.isEmpty { problems(entry) }
-        if let workflow = entry.workflow {
-          steps(entry, workflow)
-          uses(workflow)
-          Section {
-            MarketFlowNotes(workflow: workflow)
+    WithPerceptionTracking {
+      let entry = library.entry(workflowId)
+      Form {
+        if let entry {
+          head(entry)
+          if entry.awaitsApproval && entry.workflow != nil { approval(entry) }
+          if !entry.problems.isEmpty { problems(entry) }
+          if let workflow = entry.workflow {
+            steps(entry, workflow)
+            uses(workflow)
+            Section {
+              MarketFlowNotes(workflow: workflow)
+            }
           }
-        }
-        if let file = entry.file {
-          Section {
-            Button {
-              viewingFile = true
-            } label: {
-              LabeledContent {
-                Text(verbatim: WorkflowFiles.shortPath(file)).font(Typography.mono(13)).lineLimit(1)
-                  .truncationMode(.head)
+          if let file = entry.file {
+            Section {
+              Button {
+                viewingFile = true
               } label: {
-                Label(
-                  entry.approval == .changed ? LocalizedStringKey("Changes") : LocalizedStringKey("File"), icon: .doc)
+                LabeledContent {
+                  Text(verbatim: WorkflowFiles.shortPath(file)).font(Typography.mono(13)).lineLimit(1)
+                    .truncationMode(.head)
+                } label: {
+                  Label(
+                    entry.approval == .changed ? LocalizedStringKey("Changes") : LocalizedStringKey("File"), icon: .doc)
+                }
               }
-            }
-            .foregroundStyle(Palette.ink)
-          } footer: {
-            if entry.approval == .changed, entry.workflow == nil,
-              entry.approvedAt != nil || entry.changedAt != nil
-            {
-              FormFootnoteMark {
-                WorkflowChangedTimes(approvedAt: entry.approvedAt, changedAt: entry.changedAt)
+              .foregroundStyle(Palette.ink)
+            } footer: {
+              if entry.approval == .changed, entry.workflow == nil,
+                entry.approvedAt != nil || entry.changedAt != nil
+              {
+                FormFootnoteMark {
+                  WorkflowChangedTimes(approvedAt: entry.approvedAt, changedAt: entry.changedAt)
+                }
               }
             }
           }
+        } else if !library.loaded {
+          FormLoadingRow().formBareRow()
+        } else {
+          KettuContentUnavailableView(
+            library.error == nil ? "This workflow isn't here" : "Couldn't read the workflows", image: .flowchart,
+            description: Text(library.error ?? String(localized: "It may have been deleted."))
+          )
+          .formBareRow()
         }
-      } else if !library.loaded {
-        FormLoadingRow().formBareRow()
-      } else {
-        KettuContentUnavailableView(
-          library.error == nil ? "This workflow isn't here" : "Couldn't read the workflows", image: .flowchart,
-          description: Text(library.error ?? String(localized: "It may have been deleted."))
-        )
-        .formBareRow()
       }
-    }
-    .formPage(Text(verbatim: ""))
-    .kettuContentMargins(.top, -16, for: .scrollContent)
-    .toolbar {
-      if let entry, entry.source != .official {
-        ToolbarItem(placement: .topBarTrailing) { menu(entry) }
+      .formPage(Text(verbatim: ""))
+      .kettuContentMargins(.top, -16, for: .scrollContent)
+      .toolbar {
+        if let entry, entry.source != .official {
+          ToolbarItem(placement: .topBarTrailing) { menu(entry) }
+        }
       }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      if let entry, entry.awaitsApproval, entry.workflow != nil { approvalBar(entry) }
-    }
-    .task { await library.follow() }
-    .task {
-      async let settings = try? host.client.marketplace()
-      async let links = try? host.client.marketConnections()
-      kept = await settings
-      connections = await links ?? [:]
-    }
-    .sheet(item: $picking) { choice in
-      if let entry { pinSheet(choice, entry: entry) }
-    }
-    .sheet(isPresented: $viewingFile) {
-      if let entry { WorkflowFileSheet(host: host, entry: entry) }
-    }
-    .confirmationDialog(
-      Text("Delete \(entry?.shownName ?? "")?"), isPresented: $removing, titleVisibility: .visible
-    ) {
-      Button("Delete", role: .destructive) { remove() }
-    } message: {
-      Text("Its file and its pins are removed. Tasks already running through it carry on with their own copy.")
-    }
-    .alert("Couldn't change the workflow", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
-    }
-    .alert(
-      Text(verbatim: checked ?? ""), isPresented: Binding(get: { checked != nil }, set: { _ in checked = nil })
-    ) {
-      Button("OK", role: .cancel) {}
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        if let entry, entry.awaitsApproval, entry.workflow != nil { approvalBar(entry) }
+      }
+      .task { await library.follow() }
+      .task {
+        async let settings = try? host.client.marketplace()
+        async let links = try? host.client.marketConnections()
+        kept = await settings
+        connections = await links ?? [:]
+      }
+      .sheet(item: $picking) { choice in
+        WithPerceptionTracking {
+          if let entry { pinSheet(choice, entry: entry) }
+        }
+      }
+      .sheet(isPresented: $viewingFile) {
+        WithPerceptionTracking {
+          if let entry { WorkflowFileSheet(host: host, entry: entry) }
+        }
+      }
+      .confirmationDialog(
+        Text("Delete \(entry?.shownName ?? "")?"), isPresented: $removing, titleVisibility: .visible
+      ) {
+        Button("Delete", role: .destructive) { remove() }
+      } message: {
+        Text("Its file and its pins are removed. Tasks already running through it carry on with their own copy.")
+      }
+      .alert("Couldn't change the workflow", isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
+      .alert(
+        Text(verbatim: checked ?? ""), isPresented: Binding(get: { checked != nil }, set: { _ in checked = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      }
     }
   }
 
@@ -615,19 +621,21 @@ struct WorkflowFileSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      VStack(spacing: 0) {
-        if read, failure == nil, hasDiff || hasTimes { header }
-        content
+    WithPerceptionTracking {
+      NavigationStack {
+        VStack(spacing: 0) {
+          if read, failure == nil, hasDiff || hasTimes { header }
+          content
+        }
+        .navigationTitle(Text(verbatim: title))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
+        }
       }
-      .navigationTitle(Text(verbatim: title))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) { SheetCloseButton() }
+      .task(id: LoadKey(id: entry.id, hash: entry.hash, approval: entry.approval, attempt: attempt)) {
+        await load()
       }
-    }
-    .task(id: LoadKey(id: entry.id, hash: entry.hash, approval: entry.approval, attempt: attempt)) {
-      await load()
     }
   }
 

@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// A harness's update on offer, as the Updates page names it.
@@ -41,7 +40,7 @@ struct HarnessOffer: Hashable {
 /// The harness updates asked for on one computer, as the desktop runs them: one after another,
 /// and never while one of the harness's sessions runs, unless the user stopped those for it. It
 /// lives as long as the app, so an update asked for keeps waiting after its page closes.
-@Observable
+@Perceptible
 final class HarnessUpdates {
   private static var byHost: [String: HarnessUpdates] = [:]
 
@@ -59,13 +58,13 @@ final class HarnessUpdates {
   /// Why a request failed before the computer ran anything, by agent.
   private(set) var errors: [String: String] = [:]
 
-  @ObservationIgnored private weak var host: HostModel?
-  @ObservationIgnored private var installing: String?
+  @PerceptionIgnored private weak var host: HostModel?
+  @PerceptionIgnored private var installing: String?
   /// Asked for with Now, after its sessions were stopped, so a late status cannot hold it.
-  @ObservationIgnored private var forced: Set<String> = []
+  @PerceptionIgnored private var forced: Set<String> = []
   /// The route a retry takes, which a failed update names.
-  @ObservationIgnored private var retries: [String: Bool] = [:]
-  @ObservationIgnored private var watching = false
+  @PerceptionIgnored private var retries: [String: Bool] = [:]
+  @PerceptionIgnored private var watching = false
 
   private init(host: HostModel) {
     self.host = host
@@ -141,7 +140,7 @@ final class HarnessUpdates {
   private func watch() {
     guard !watching, !waiting.isEmpty, let host else { return }
     watching = true
-    withObservationTracking {
+    withPerceptionTracking {
       _ = host.summaries
     } onChange: { [weak self] in
       Task { @MainActor in

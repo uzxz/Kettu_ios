@@ -8,7 +8,9 @@ struct QuestionCard: View {
   let model: SessionModel
 
   var body: some View {
-    QuestionCardBody(tool: tool, draft: model.requestDrafts.questions(tool), model: model)
+    WithPerceptionTracking {
+      QuestionCardBody(tool: tool, draft: model.requestDrafts.questions(tool), model: model)
+    }
   }
 
   /// 拆分 `"选项名 (Recommended)"` 的文本与推荐标记。
@@ -19,7 +21,7 @@ struct QuestionCard: View {
 
 private struct QuestionCardBody: View {
   let tool: ToolEntry
-  @Bindable var draft: QuestionDraft
+  @Perception.Bindable var draft: QuestionDraft
   let model: SessionModel
   @State private var sent = 0
   @State private var picked = 0
@@ -32,24 +34,26 @@ private struct QuestionCardBody: View {
   private var isLast: Bool { draft.isLast }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      header
-      if questions.count > 1 {
-        stepStrip
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        header
+        if questions.count > 1 {
+          stepStrip
+        }
+        if let item = draft.currentQuestion {
+          questionBody(item, at: current)
+          footer
+        }
       }
-      if let item = draft.currentQuestion {
-        questionBody(item, at: current)
-        footer
-      }
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      .requestCard()
+      .waitingCard(true)
+      .disabled(!connected)
+      .kettuSensoryFeedback(.success, trigger: sent)
+      .kettuSensoryFeedback(.selection, trigger: picked)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Questions")
     }
-    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    .requestCard()
-    .waitingCard(true)
-    .disabled(!connected)
-    .kettuSensoryFeedback(.success, trigger: sent)
-    .kettuSensoryFeedback(.selection, trigger: picked)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Questions")
   }
 
   /// 卡片头部：左侧展示提问智能体，多题时右侧展示进度点与题号，窄屏/大字号下自动折行。
@@ -350,54 +354,58 @@ struct PlanApprovalCard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 10) {
-        RequestHeading(
-          agentId: model.agentId ?? "",
-          text: Text(
-            "\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(Text("start this plan").fontWeight(.semibold))"
-          )
-        ) {
-          if let version = tool.planVersion, version > 1 {
-            Text("Plan \(version)").font(.footnote).foregroundStyle(.secondary).fixedSize()
-          }
-        }
-        if let plan = permission?.plan {
-          if previous != nil {
-            Segmented(selection: $showsPlan, options: [true, false], small: true) {
-              $0 ? Text("Plan") : Text("Changes")
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 10) {
+          RequestHeading(
+            agentId: model.agentId ?? "",
+            text: Text(
+              "\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(Text("start this plan").fontWeight(.semibold))"
+            )
+          ) {
+            if let version = tool.planVersion, version > 1 {
+              Text("Plan \(version)").font(.footnote).foregroundStyle(.secondary).fixedSize()
             }
-            .accessibilityLabel(Text("Show"))
           }
-          if let previous, !showsPlan {
-            PlanChanges(lines: PlanDiff.lines(from: previous, to: plan.markdown))
-              .padding(.horizontal, 2)
-              .padding(.bottom, 2)
-          } else {
-            paper(plan.markdown).padding(.horizontal, 2).padding(.bottom, 2)
+          if let plan = permission?.plan {
+            if previous != nil {
+              Segmented(selection: $showsPlan, options: [true, false], small: true) {
+                $0 ? Text("Plan") : Text("Changes")
+              }
+              .accessibilityLabel(Text("Show"))
+            }
+            if let previous, !showsPlan {
+              PlanChanges(lines: PlanDiff.lines(from: previous, to: plan.markdown))
+                .padding(.horizontal, 2)
+                .padding(.bottom, 2)
+            } else {
+              paper(plan.markdown).padding(.horizontal, 2).padding(.bottom, 2)
+            }
+          }
+          if !modes.isEmpty && !answersInDock {
+            VStack(spacing: 4) {
+              ForEach(modes) { option in modeRow(option) }
+              if noteOption != nil { feedbackField }
+            }
           }
         }
-        if !modes.isEmpty && !answersInDock {
-          VStack(spacing: 4) {
-            ForEach(modes) { option in modeRow(option) }
-            if noteOption != nil { feedbackField }
+        .padding(12)
+        if !answersInDock { footer }
+      }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .disabled(!model.host.state.isConnected)
+      .kettuSensoryFeedback(.success, trigger: sent)
+      .sheet(isPresented: $full) {
+        WithPerceptionTracking {
+          if let plan = permission?.plan {
+            FullPlanPage(markdown: plan.markdown, title: heading, subtitle: model.session?.title)
           }
         }
       }
-      .padding(12)
-      if !answersInDock { footer }
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Plan to approve")
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .disabled(!model.host.state.isConnected)
-    .kettuSensoryFeedback(.success, trigger: sent)
-    .sheet(isPresented: $full) {
-      if let plan = permission?.plan {
-        FullPlanPage(markdown: plan.markdown, title: heading, subtitle: model.session?.title)
-      }
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Plan to approve")
   }
 
   private var footer: some View {

@@ -6,7 +6,7 @@ import SwiftUI
 /// hosts. Approving requires Face ID, Touch ID, or the device passcode.
 struct PairingRequestSheet: View {
   let card: PairingRequests.Card
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var name: String
   @State private var submitting = false
   @State private var submittingAdd = false
@@ -35,82 +35,84 @@ struct PairingRequestSheet: View {
   }
 
   var body: some View {
-    ScrollView(.vertical, showsIndicators: false) {
-      VStack(spacing: 0) {
-        mark.padding(.top, 22)
+    WithPerceptionTracking {
+      ScrollView(.vertical, showsIndicators: false) {
+        VStack(spacing: 0) {
+          mark.padding(.top, 22)
 
-        title
-          .font(Typography.scaled(19, .semibold, relativeTo: .title3))
-          .foregroundStyle(Palette.ink)
-          .multilineTextAlignment(.center)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 24)
-          .padding(.top, 12)
+          title
+            .font(Typography.scaled(19, .semibold, relativeTo: .title3))
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
 
-        HStack(spacing: 6) {
-          Text(verbatim: about).lineLimit(1)
-          Text(verbatim: "·")
-          RequestCountdown(expiresAt: card.expiresAt)
-        }
-        .font(Typography.scaled(13.5, relativeTo: .footnote))
-        .foregroundStyle(Palette.ink3)
-        .padding(.top, 4)
-        .padding(.horizontal, 24)
-
-        PairCodeDigits(code: card.code, dim: !card.confirmed, size: 40)
-          .padding(.top, 16)
-          .padding(.horizontal, 20)
-
-        confirmationHint
-          .padding(.top, 10)
-          .padding(.horizontal, 24)
-
-        oneWayNotice
-          .padding(.top, 12)
-          .padding(.horizontal, 16)
-
-        detailsCard
-          .padding(.top, 12)
-          .padding(.horizontal, 16)
-
-        if let inlineError {
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(icon: .alertCircle).font(Typography.icon(14))
-            Text(verbatim: inlineError)
+          HStack(spacing: 6) {
+            Text(verbatim: about).lineLimit(1)
+            Text(verbatim: "·")
+            RequestCountdown(expiresAt: card.expiresAt)
           }
-          .font(Typography.scaled(13, relativeTo: .footnote))
-          .foregroundStyle(Palette.danger)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.horizontal, 20)
-          .padding(.top, 10)
+          .font(Typography.scaled(13.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink3)
+          .padding(.top, 4)
+          .padding(.horizontal, 24)
+
+          PairCodeDigits(code: card.code, dim: !card.confirmed, size: 40)
+            .padding(.top, 16)
+            .padding(.horizontal, 20)
+
+          confirmationHint
+            .padding(.top, 10)
+            .padding(.horizontal, 24)
+
+          oneWayNotice
+            .padding(.top, 12)
+            .padding(.horizontal, 16)
+
+          detailsCard
+            .padding(.top, 12)
+            .padding(.horizontal, 16)
+
+          if let inlineError {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+              Image(icon: .alertCircle).font(Typography.icon(14))
+              Text(verbatim: inlineError)
+            }
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.danger)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 20)
+            .padding(.top, 10)
+          }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.bottom, 12)
       }
-      .frame(maxWidth: .infinity)
-      .padding(.bottom, 12)
-    }
-    .scrollBounceBehavior(.basedOnSize)
-    .scrollDismissesKeyboard(.interactively)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      footer
-    }
-    .interactiveDismissDisabled(submitting)
-    .animation(.easeInOut(duration: 0.25), value: card.confirmed)
-    .animation(.easeInOut(duration: 0.2), value: inlineError)
-    .kettuOnChange(of: card.id) {
-      name = card.device.name
-      error = nil
-      submitting = false
-      submittingAdd = false
-      editingName = false
-    }
-    .kettuOnChange(of: name) {
-      if error != nil { error = nil }
-    }
-    .task(id: card.expiresAt) {
-      let left = card.expiresAt / 1000 - Date.now.timeIntervalSince1970
-      if left > 0 { try? await Task.sleep(for: .seconds(left)) }
-      app.pairingRequests.expire()
+      .scrollBounceBehavior(.basedOnSize)
+      .scrollDismissesKeyboard(.interactively)
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        footer
+      }
+      .interactiveDismissDisabled(submitting)
+      .animation(.easeInOut(duration: 0.25), value: card.confirmed)
+      .animation(.easeInOut(duration: 0.2), value: inlineError)
+      .kettuOnChange(of: card.id) {
+        name = card.device.name
+        error = nil
+        submitting = false
+        submittingAdd = false
+        editingName = false
+      }
+      .kettuOnChange(of: name) {
+        if error != nil { error = nil }
+      }
+      .task(id: card.expiresAt) {
+        let left = card.expiresAt / 1000 - Date.now.timeIntervalSince1970
+        if left > 0 { try? await Task.sleep(for: .seconds(left)) }
+        app.pairingRequests.expire()
+      }
     }
   }
 

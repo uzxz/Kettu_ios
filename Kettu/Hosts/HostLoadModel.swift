@@ -1,21 +1,20 @@
 import KettuKit
-import Observation
 import SwiftUI
 import os
 
 /// A host's load while something on screen follows it: the latest reading and the ones since the
 /// watch began, kept only in memory. The watch's lease is renewed while anything follows, and it
 /// ends, with what it read, soon after the last one leaves.
-@Observable
+@Perceptible
 final class HostLoadModel {
   /// The latest reading, while something follows the host.
   private(set) var live: LiveLoad?
 
-  @ObservationIgnored private unowned let host: HostModel
-  @ObservationIgnored private var followers = 0
-  @ObservationIgnored private var renewing: Task<Void, Never>?
-  @ObservationIgnored private var releasing: Task<Void, Never>?
-  @ObservationIgnored private var warned = false
+  @PerceptionIgnored private unowned let host: HostModel
+  @PerceptionIgnored private var followers = 0
+  @PerceptionIgnored private var renewing: Task<Void, Never>?
+  @PerceptionIgnored private var releasing: Task<Void, Never>?
+  @PerceptionIgnored private var warned = false
 
   init(host: HostModel) {
     self.host = host
@@ -127,10 +126,12 @@ private struct FollowsLoad: ViewModifier {
   @Environment(\.scenePhase) private var phase
 
   func body(content: Content) -> some View {
-    let on = phase == .active && host.state.isConnected && host.load.offered
-    content.task(id: on) {
-      guard on else { return }
-      await host.load.follow()
+    WithPerceptionTracking {
+      let on = phase == .active && host.state.isConnected && host.load.offered
+      content.task(id: on) {
+        guard on else { return }
+        await host.load.follow()
+      }
     }
   }
 }

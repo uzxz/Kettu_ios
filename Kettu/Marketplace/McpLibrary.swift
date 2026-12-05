@@ -4,7 +4,7 @@ import SwiftUI
 /// A computer's MCP library as its MCP servers tab and server pages show it: what discovery found
 /// in the agents' and apps' files, each server's last check, and the terminal and apps rows. The
 /// computer carries out every change; this keeps what it last said.
-@Observable
+@Perceptible
 @MainActor
 final class McpLibrary {
   let host: HostModel

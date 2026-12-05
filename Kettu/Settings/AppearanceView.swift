@@ -1,71 +1,74 @@
+import KettuKit
 import SwiftUI
 
 /// Appearance: the color mode as three small phones, the text size Kettu follows with a sample
 /// reply in it, then motion, the app icon and the language.
 struct AppearanceView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @AppStorage(TextSizeChoice.key) private var textSize = TextSizeChoice.followsIOS
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("appearance") private var appearance = Appearance.system
   @State private var icon = AppIconChoice.current
 
   var body: some View {
-    Form {
-      Section {
-        HStack(spacing: 12) {
-          ForEach(Appearance.allCases) { mode($0) }
+    WithPerceptionTracking {
+      Form {
+        Section {
+          HStack(spacing: 12) {
+            ForEach(Appearance.allCases) { mode($0) }
+          }
+          .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
+        } header: {
+          Text("Color mode")
         }
-        .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 12, trailing: 14))
-      } header: {
-        Text("Color mode")
-      }
 
-      Section {
-        VStack(spacing: 12) {
-          TextSizeSample()
-          TextSizeSlider(textSize: $textSize)
-        }
-        .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-      } header: {
-        Text("Text size")
-        Spacer(minLength: 8)
-        if textSize == TextSizeChoice.followsIOS {
-          Text("\(Text(TextSizeChoice.iosSize.name)), as in iOS").fontWeight(.regular)
-        } else {
-          Button("Use iOS size") { textSize = TextSizeChoice.followsIOS }
-            .fontWeight(.regular)
-            .foregroundStyle(Palette.control)
-        }
-      } footer: {
-        FormFootnoteMark {
-          Text("Follows the text size in iOS Settings until you move it. Replies, lists and menus scale together.")
-        }
-      }
-
-      Section {
-        LabeledContent {
-          Text(reduceMotion ? "On · follows iOS" : "Follows iOS")
-        } label: {
-          Label("Reduce motion", icon: .activity)
-        }
-        NavigationLink(value: AppRoute.you(.appIcon)) {
-          LabeledContent {
-            AppIconValue(choice: icon)
-          } label: {
-            Label("App icon", icon: .apps)
+        Section {
+          VStack(spacing: 12) {
+            TextSizeSample()
+            TextSizeSlider(textSize: $textSize)
+          }
+          .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+        } header: {
+          Text("Text size")
+          Spacer(minLength: 8)
+          if textSize == TextSizeChoice.followsIOS {
+            Text("\(Text(TextSizeChoice.iosSize.name)), as in iOS").fontWeight(.regular)
+          } else {
+            Button("Use iOS size") { textSize = TextSizeChoice.followsIOS }
+              .fontWeight(.regular)
+              .foregroundStyle(Palette.control)
+          }
+        } footer: {
+          FormFootnoteMark {
+            Text("Follows the text size in iOS Settings until you move it. Replies, lists and menus scale together.")
           }
         }
-        NavigationLink(value: AppRoute.language) {
+
+        Section {
           LabeledContent {
-            app.language.shownName
+            Text(reduceMotion ? "On · follows iOS" : "Follows iOS")
           } label: {
-            Label("Language", icon: .language)
+            Label("Reduce motion", icon: .activity)
+          }
+          NavigationLink(value: AppRoute.you(.appIcon)) {
+            LabeledContent {
+              AppIconValue(choice: icon)
+            } label: {
+              Label("App icon", icon: .apps)
+            }
+          }
+          NavigationLink(value: AppRoute.language) {
+            LabeledContent {
+              app.language.shownName
+            } label: {
+              Label("Language", icon: .language)
+            }
           }
         }
       }
+      .formPage(Text("Appearance"))
+      .onAppear { icon = AppIconChoice.current }
     }
-    .formPage(Text("Appearance"))
-    .onAppear { icon = AppIconChoice.current }
   }
 
   /// One color mode (`.mode`): a small phone in it, System half light and half dark, ringed when

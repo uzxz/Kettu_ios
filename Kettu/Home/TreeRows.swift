@@ -70,17 +70,19 @@ struct TreeKidsRow: View {
   let runs: RunLines
 
   var body: some View {
-    let children = node.children
-    let view = node.task.flatMap { views.view(node.host, $0.id) }
-    VStack(alignment: .leading, spacing: 0) {
-      ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-        TreeChildRow(
-          node: node, child: child, place: TreePlace(children, index),
-          view: view, runs: runs
-        )
+    WithPerceptionTracking {
+      let children = node.children
+      let view = node.task.flatMap { views.view(node.host, $0.id) }
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+          TreeChildRow(
+            node: node, child: child, place: TreePlace(children, index),
+            view: view, runs: runs
+          )
+        }
       }
+      .padding(.bottom, 6)
     }
-    .padding(.bottom, 6)
   }
 }
 
@@ -116,7 +118,7 @@ struct TreeChildRow: View {
   let place: TreePlace
   let view: TaskView?
   let runs: RunLines
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   private var host: HostModel { node.host }
@@ -124,9 +126,11 @@ struct TreeChildRow: View {
   private var live: Bool { child.running || child.waits }
 
   var body: some View {
-    Button(action: open) { content }
-      .buttonStyle(RowPressStyle())
-      .background(alignment: .topLeading) { lines }
+    WithPerceptionTracking {
+      Button(action: open) { content }
+        .buttonStyle(RowPressStyle())
+        .background(alignment: .topLeading) { lines }
+    }
   }
 
   private var content: some View {

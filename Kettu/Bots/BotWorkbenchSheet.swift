@@ -27,7 +27,7 @@ struct BotWorkbenchSheet: View {
   /// 重置主会话线程后的回调。
   var onResetMain: ((BotView) -> Void)? = nil
 
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.horizontalSizeClass) private var sizeClass
 
@@ -101,116 +101,120 @@ struct BotWorkbenchSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      header
-      Segmented(selection: $tab, options: Tab.allCases) { segment in
-        if segment == .work, activeRequests.count > 0 {
-          Text("Work \(Text(activeRequests.count, format: .number).foregroundStyle(Palette.faint))")
-        } else {
-          Text(segment.title)
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        header
+        Segmented(selection: $tab, options: Tab.allCases) { segment in
+          if segment == .work, activeRequests.count > 0 {
+            Text("Work \(Text(activeRequests.count, format: .number).foregroundStyle(Palette.faint))")
+          } else {
+            Text(segment.title)
+          }
         }
-      }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 12)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
 
-      Group {
-        switch tab {
-        case .work: workTab
-        case .files: filesTab
-        case .channels: channelsTab
-        case .details: detailsTab
+        Group {
+          switch tab {
+          case .work: workTab
+          case .files: filesTab
+          case .channels: channelsTab
+          case .details: detailsTab
+          }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+      .kettuSheet(desk: true)
+      .presentationDetents([.large])
+      .sheet(isPresented: $quickDispatchOpen) {
+        WithPerceptionTracking {
+          BotQuickDispatchSheet(host: host, bot: liveBot) { request in
+            let place = request.projectName.isEmpty ? request.targetHostName : request.projectName
+            let message =
+              request.status == .queued
+              ? String(localized: "Queued for \(place)")
+              : String(localized: "Dispatched to \(place)")
+            app.toast = Toast(message: message) {}
+          }
         }
       }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-    .kettuSheet(desk: true)
-    .presentationDetents([.large])
-    .sheet(isPresented: $quickDispatchOpen) {
-      BotQuickDispatchSheet(host: host, bot: liveBot) { request in
-        let place = request.projectName.isEmpty ? request.targetHostName : request.projectName
-        let message =
-          request.status == .queued
-          ? String(localized: "Queued for \(place)")
-          : String(localized: "Dispatched to \(place)")
-        app.toast = Toast(message: message) {}
+      .sheet(isPresented: $projectsSheetOpen) {
+        BotProjectsSheet(host: host, bot: liveBot)
       }
-    }
-    .sheet(isPresented: $projectsSheetOpen) {
-      BotProjectsSheet(host: host, bot: liveBot)
-    }
-    .sheet(isPresented: $editorOpen) {
-      BotEditorSheet(host: host, editingBot: liveBot)
-    }
-    .sheet(isPresented: $roleEditorOpen) {
-      BotRoleEditorSheet(host: host, bot: liveBot)
-    }
-    .sheet(item: $selectedChannel) { channel in
-      BotChannelConfigSheet(host: host, channel: channel, bot: liveBot)
-    }
-    .sheet(item: $previewEntry) { entry in
-      BotWorkspaceFilePreviewSheet(host: host, botId: liveBot.id, entry: entry)
-    }
-    .confirmationDialog(
-      "Move to regular session?",
-      isPresented: Binding(
-        get: { detachingRequest != nil },
-        set: { if !$0 { detachingRequest = nil } }
-      ),
-      titleVisibility: .visible
-    ) {
-      Button("Move to regular session") {
-        if let req = detachingRequest {
+      .sheet(isPresented: $editorOpen) {
+        BotEditorSheet(host: host, editingBot: liveBot)
+      }
+      .sheet(isPresented: $roleEditorOpen) {
+        BotRoleEditorSheet(host: host, bot: liveBot)
+      }
+      .sheet(item: $selectedChannel) { channel in
+        BotChannelConfigSheet(host: host, channel: channel, bot: liveBot)
+      }
+      .sheet(item: $previewEntry) { entry in
+        BotWorkspaceFilePreviewSheet(host: host, botId: liveBot.id, entry: entry)
+      }
+      .confirmationDialog(
+        "Move to regular session?",
+        isPresented: Binding(
+          get: { detachingRequest != nil },
+          set: { if !$0 { detachingRequest = nil } }
+        ),
+        titleVisibility: .visible
+      ) {
+        Button("Move to regular session") {
+          if let req = detachingRequest {
+            detachingRequest = nil
+            detachWorkRequest(req)
+          }
+        }
+        Button("Cancel", role: .cancel) {
           detachingRequest = nil
-          detachWorkRequest(req)
         }
+      } message: {
+        Text("Removes Bot ownership and moves this session into your regular project list.")
       }
-      Button("Cancel", role: .cancel) {
-        detachingRequest = nil
+      .confirmationDialog(
+        "Clean temporary workspace files?",
+        isPresented: $confirmingClean,
+        titleVisibility: .visible
+      ) {
+        Button("Clean temp", role: .destructive) { cleanWorkspace() }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Removes temporary scratch files inside this Bot's workspace without touching any project repositories.")
       }
-    } message: {
-      Text("Removes Bot ownership and moves this session into your regular project list.")
-    }
-    .confirmationDialog(
-      "Clean temporary workspace files?",
-      isPresented: $confirmingClean,
-      titleVisibility: .visible
-    ) {
-      Button("Clean temp", role: .destructive) { cleanWorkspace() }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Removes temporary scratch files inside this Bot's workspace without touching any project repositories.")
-    }
-    .confirmationDialog(
-      "Start a fresh main thread?",
-      isPresented: $confirmingResetMain,
-      titleVisibility: .visible
-    ) {
-      Button("Start fresh main thread", role: .destructive) { performResetMain() }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Clears the active main thread context for \(liveBot.name). Dispatched project sessions stay untouched.")
-    }
-    .confirmationDialog(
-      "Delete \(liveBot.name)?",
-      isPresented: $confirmingDelete,
-      titleVisibility: .visible
-    ) {
-      Button("Delete Bot (Keep sessions)", role: .destructive) { performDelete(keepSessions: true) }
-      Button("Delete Bot & sessions", role: .destructive) { performDelete(keepSessions: false) }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      Text("Choose whether historical work sessions should stay in your project lists as normal sessions.")
-    }
-    .task(id: tab) {
-      switch tab {
-      case .work:
-        if host.state.isConnected { await host.refreshBotTargets() }
-      case .files:
-        await loadWorkspace(path: workspacePath)
-      case .channels:
-        await loadBoundRoutines()
-      case .details:
-        break
+      .confirmationDialog(
+        "Start a fresh main thread?",
+        isPresented: $confirmingResetMain,
+        titleVisibility: .visible
+      ) {
+        Button("Start fresh main thread", role: .destructive) { performResetMain() }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Clears the active main thread context for \(liveBot.name). Dispatched project sessions stay untouched.")
+      }
+      .confirmationDialog(
+        "Delete \(liveBot.name)?",
+        isPresented: $confirmingDelete,
+        titleVisibility: .visible
+      ) {
+        Button("Delete Bot (Keep sessions)", role: .destructive) { performDelete(keepSessions: true) }
+        Button("Delete Bot & sessions", role: .destructive) { performDelete(keepSessions: false) }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        Text("Choose whether historical work sessions should stay in your project lists as normal sessions.")
+      }
+      .task(id: tab) {
+        switch tab {
+        case .work:
+          if host.state.isConnected { await host.refreshBotTargets() }
+        case .files:
+          await loadWorkspace(path: workspacePath)
+        case .channels:
+          await loadBoundRoutines()
+        case .details:
+          break
+        }
       }
     }
   }
@@ -1517,83 +1521,85 @@ private struct BotWorkspaceFilePreviewSheet: View {
   @State private var copied = false
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(
-        title: Text(verbatim: entry.name),
-        note: Text(verbatim: "\(BotDisplay.formatBytes(entry.size)) · \(entry.path)")
-      )
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(
+          title: Text(verbatim: entry.name),
+          note: Text(verbatim: "\(BotDisplay.formatBytes(entry.size)) · \(entry.path)")
+        )
 
-      Group {
-        if loading {
-          ProgressView()
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let errorMessage {
-          KettuContentUnavailableView("Couldn't read file", image: .alert, description: Text(verbatim: errorMessage))
-        } else if let fileContent {
-          if fileContent.binary {
-            KettuContentUnavailableView(
-              "Binary file",
-              image: .file,
-              description: Text("Reveal this file on \(host.displayName) to open it with a desktop app.")
-            )
-          } else {
-            ScrollView {
-              VStack(alignment: .leading, spacing: 10) {
-                if fileContent.truncated {
-                  Text("Showing a preview of the beginning of this file.")
-                    .font(Typography.facts)
-                    .foregroundStyle(Palette.ink3)
+        Group {
+          if loading {
+            ProgressView()
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+          } else if let errorMessage {
+            KettuContentUnavailableView("Couldn't read file", image: .alert, description: Text(verbatim: errorMessage))
+          } else if let fileContent {
+            if fileContent.binary {
+              KettuContentUnavailableView(
+                "Binary file",
+                image: .file,
+                description: Text("Reveal this file on \(host.displayName) to open it with a desktop app.")
+              )
+            } else {
+              ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                  if fileContent.truncated {
+                    Text("Showing a preview of the beginning of this file.")
+                      .font(Typography.facts)
+                      .foregroundStyle(Palette.ink3)
+                  }
+                  Text(verbatim: fileContent.content)
+                    .font(Typography.mono(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.ink)
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                      RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
                 }
-                Text(verbatim: fileContent.content)
-                  .font(Typography.mono(13, relativeTo: .footnote))
-                  .foregroundStyle(Palette.ink)
-                  .textSelection(.enabled)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .padding(14)
-                  .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                  .overlay(
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
               }
-              .padding(.horizontal, 16)
-              .padding(.bottom, 24)
             }
           }
         }
-      }
 
-      if let fileContent, !fileContent.binary, !fileContent.content.isEmpty {
-        SheetFooter(line: true) {
-          Button {
-            UIPasteboard.general.string = fileContent.content
-            copied = true
-            Task {
-              try? await Task.sleep(for: .seconds(1.5))
-              copied = false
+        if let fileContent, !fileContent.binary, !fileContent.content.isEmpty {
+          SheetFooter(line: true) {
+            Button {
+              UIPasteboard.general.string = fileContent.content
+              copied = true
+              Task {
+                try? await Task.sleep(for: .seconds(1.5))
+                copied = false
+              }
+            } label: {
+              Label(copied ? "Copied" : "Copy text", icon: copied ? .check : .copy)
             }
-          } label: {
-            Label(copied ? "Copied" : "Copy text", icon: copied ? .check : .copy)
-          }
-          .buttonStyle(.secondary(.regular, fill: true))
+            .buttonStyle(.secondary(.regular, fill: true))
 
-          Button {
-            Task { _ = try? await host.botWorkspaceReveal(botId, path: entry.path) }
-          } label: {
-            Label("Reveal", icon: .external)
+            Button {
+              Task { _ = try? await host.botWorkspaceReveal(botId, path: entry.path) }
+            } label: {
+              Label("Reveal", icon: .external)
+            }
+            .buttonStyle(.quiet(.regular))
+            .disabled(!host.state.isConnected)
           }
-          .buttonStyle(.quiet(.regular))
-          .disabled(!host.state.isConnected)
         }
       }
-    }
-    .kettuSheet(desk: true)
-    .presentationDetents([.medium, .large])
-    .task {
-      do {
-        fileContent = try await host.botWorkspaceRead(botId, path: entry.path)
-      } catch {
-        errorMessage = host.words(for: error)
+      .kettuSheet(desk: true)
+      .presentationDetents([.medium, .large])
+      .task {
+        do {
+          fileContent = try await host.botWorkspaceRead(botId, path: entry.path)
+        } catch {
+          errorMessage = host.words(for: error)
+        }
+        loading = false
       }
-      loading = false
     }
   }
 }
@@ -1615,49 +1621,51 @@ private struct BotRoleEditorSheet: View {
   }
 
   var body: some View {
-    VStack(spacing: 0) {
-      SheetHeader(
-        title: Text("ROLE.md"),
-        note: Text("Standing instructions for \(bot.name)")
-      )
+    WithPerceptionTracking {
+      VStack(spacing: 0) {
+        SheetHeader(
+          title: Text("ROLE.md"),
+          note: Text("Standing instructions for \(bot.name)")
+        )
 
-      VStack(spacing: 8) {
-        TextEditor(text: $draft)
-          .font(Typography.mono(13.5, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink)
-          .scrollContentBackground(.hidden)
-          .padding(10)
-          .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-          .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-          .padding(.horizontal, 16)
+        VStack(spacing: 8) {
+          TextEditor(text: $draft)
+            .font(Typography.mono(13.5, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink)
+            .scrollContentBackground(.hidden)
+            .padding(10)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+            .padding(.horizontal, 16)
 
-        if let errorMessage {
-          Text(verbatim: errorMessage)
-            .font(Typography.facts)
-            .foregroundStyle(Palette.danger)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-        }
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .padding(.bottom, 8)
-
-      SheetFooter(line: true) {
-        Button {
-          save()
-        } label: {
-          if saving {
-            ProgressView().controlSize(.small)
-          } else {
-            Text("Save ROLE.md")
+          if let errorMessage {
+            Text(verbatim: errorMessage)
+              .font(Typography.facts)
+              .foregroundStyle(Palette.danger)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(.horizontal, 20)
           }
         }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(saving || !host.state.isConnected)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.bottom, 8)
+
+        SheetFooter(line: true) {
+          Button {
+            save()
+          } label: {
+            if saving {
+              ProgressView().controlSize(.small)
+            } else {
+              Text("Save ROLE.md")
+            }
+          }
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(saving || !host.state.isConnected)
+        }
       }
+      .kettuSheet(desk: true)
+      .presentationDetents([.large])
     }
-    .kettuSheet(desk: true)
-    .presentationDetents([.large])
   }
 
   private func save() {

@@ -23,41 +23,45 @@
     private var name: String { Self.pages[page % Self.pages.count] }
 
     var body: some View {
-      VStack(spacing: 0) {
-        HStack {
-          Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
-          Spacer()
-          Button {
-            page += 1
-          } label: {
-            Text(verbatim: "Next")
+      WithPerceptionTracking {
+        VStack(spacing: 0) {
+          HStack {
+            Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
+            Spacer()
+            Button {
+              page += 1
+            } label: {
+              Text(verbatim: "Next")
+            }
+            .accessibilityIdentifier("gallery-next")
           }
-          .accessibilityIdentifier("gallery-next")
+          .padding(.horizontal, 20)
+          ScrollView {
+            content.padding(.vertical, 16)
+          }
+          if let request {
+            RequestDock(
+              request: request.0, answerer: RequestAnswerer(host: host, sessionId: request.1),
+              agentName: host.session(request.1).agentName, computer: host.displayName,
+              folder: "/Users/me/habit-tracker", drafts: drafts, replyInstead: request.2 ? {} : nil
+            )
+            .padding(.bottom, 4)
+          }
         }
-        .padding(.horizontal, 20)
-        ScrollView {
-          content.padding(.vertical, 16)
+        .background(Palette.app.ignoresSafeArea())
+        .sheet(isPresented: sheetShown) {
+          WithPerceptionTracking {
+            if name == "review" {
+              McpToolReviewSheet(host: host, serverId: "github", title: "GitHub", changes: Self.githubChanges)
+            } else {
+              ContextSheet(session: host.session(name == "session-servers" ? "info" : "info-run"))
+            }
+          }
         }
-        if let request {
-          RequestDock(
-            request: request.0, answerer: RequestAnswerer(host: host, sessionId: request.1),
-            agentName: host.session(request.1).agentName, computer: host.displayName,
-            folder: "/Users/me/habit-tracker", drafts: drafts, replyInstead: request.2 ? {} : nil
-          )
-          .padding(.bottom, 4)
+        .task {
+          while !host.state.isConnected { try? await Task.sleep(for: .milliseconds(50)) }
+          for id in ["folder", "agent", "info", "info-run"] { await host.session(id).open() }
         }
-      }
-      .background(Palette.app.ignoresSafeArea())
-      .sheet(isPresented: sheetShown) {
-        if name == "review" {
-          McpToolReviewSheet(host: host, serverId: "github", title: "GitHub", changes: Self.githubChanges)
-        } else {
-          ContextSheet(session: host.session(name == "session-servers" ? "info" : "info-run"))
-        }
-      }
-      .task {
-        while !host.state.isConnected { try? await Task.sleep(for: .milliseconds(50)) }
-        for id in ["folder", "agent", "info", "info-run"] { await host.session(id).open() }
       }
     }
 

@@ -49,73 +49,75 @@ struct MarkdownText: View {
   @Environment(\.threadMarks) private var marks
 
   var body: some View {
-    let context = ReferenceContext(
-      table: references, repository: projectPath.flatMap { references?.repositories[$0] }, session: pr,
-      enabled: references != nil)
-    let parsed = Self.linked(blocks ?? MarkdownBlock.text(markdown, keep: !streaming), context)
-    let media = mediaUnder == nil ? [:] : Self.mediaByBlock(parsed, after: mediaBefore)
-    let formulas = Self.formulaNumbers(parsed, after: formulasBefore)
-    let inlineMath = Self.inlineFormulas(parsed)
-    let dark = colorScheme == .dark
-    let named = Self.named(parsed, context)
-    let rawLinks: [URL] = parsed.flatMap { block in block.text.runs.compactMap(\.link) }
-    let links: [URL] = rawLinks.filter { url in
-      (url.scheme == "http" || url.scheme == "https") && (!context.enabled || GitHubReference(link: url) == nil)
-    }
-    // A bare number and the short form need the project's own repository.
-    let repositoryOf = references != nil && (!named.isEmpty || markdown.contains("#")) ? projectPath : nil
-    let replyFont = ReplyType.font()
-    let font = self.font ?? Font(replyFont)
-    let spacing = self.font == nil ? ReplyType.lineSpacing(replyFont) : Self.lineSpacing
-    // The reply's own type is UIKit text, which draws inline code's rounded box. Without selection,
-    // as in a preview, the text is SwiftUI's, which costs far less than a text view.
-    let selectable = selectsText && (onReply != nil || self.font == nil)
-    VStack(alignment: .leading, spacing: 0) {
-      if selectable && self.font == nil {
-        let drawn = Drawn(parsed: parsed, media: media, context: context, font: replyFont, spacing: spacing)
-        ForEach(Self.pieces(parsed, media: media)) { piece in
-          if piece.run {
-            let first = parsed[piece.range.lowerBound]
-            let last = parsed[piece.range.upperBound - 1]
-            SelectableReplyText(text: runText(piece.range, drawn), onReply: onReply)
-              .padding(
-                .top,
-                Self.gap(
-                  first.kind, after: piece.range.lowerBound > 0 ? parsed[piece.range.lowerBound - 1].kind : follows,
-                  em: replyFont.pointSize, leading: spacing))
-            if let paths = media[last.id], let mediaUnder {
-              mediaUnder(paths)
+    WithPerceptionTracking {
+      let context = ReferenceContext(
+        table: references, repository: projectPath.flatMap { references?.repositories[$0] }, session: pr,
+        enabled: references != nil)
+      let parsed = Self.linked(blocks ?? MarkdownBlock.text(markdown, keep: !streaming), context)
+      let media = mediaUnder == nil ? [:] : Self.mediaByBlock(parsed, after: mediaBefore)
+      let formulas = Self.formulaNumbers(parsed, after: formulasBefore)
+      let inlineMath = Self.inlineFormulas(parsed)
+      let dark = colorScheme == .dark
+      let named = Self.named(parsed, context)
+      let rawLinks: [URL] = parsed.flatMap { block in block.text.runs.compactMap(\.link) }
+      let links: [URL] = rawLinks.filter { url in
+        (url.scheme == "http" || url.scheme == "https") && (!context.enabled || GitHubReference(link: url) == nil)
+      }
+      // A bare number and the short form need the project's own repository.
+      let repositoryOf = references != nil && (!named.isEmpty || markdown.contains("#")) ? projectPath : nil
+      let replyFont = ReplyType.font()
+      let font = self.font ?? Font(replyFont)
+      let spacing = self.font == nil ? ReplyType.lineSpacing(replyFont) : Self.lineSpacing
+      // The reply's own type is UIKit text, which draws inline code's rounded box. Without selection,
+      // as in a preview, the text is SwiftUI's, which costs far less than a text view.
+      let selectable = selectsText && (onReply != nil || self.font == nil)
+      VStack(alignment: .leading, spacing: 0) {
+        if selectable && self.font == nil {
+          let drawn = Drawn(parsed: parsed, media: media, context: context, font: replyFont, spacing: spacing)
+          ForEach(Self.pieces(parsed, media: media)) { piece in
+            if piece.run {
+              let first = parsed[piece.range.lowerBound]
+              let last = parsed[piece.range.upperBound - 1]
+              SelectableReplyText(text: runText(piece.range, drawn), onReply: onReply)
+                .padding(
+                  .top,
+                  Self.gap(
+                    first.kind, after: piece.range.lowerBound > 0 ? parsed[piece.range.lowerBound - 1].kind : follows,
+                    em: replyFont.pointSize, leading: spacing))
+              if let paths = media[last.id], let mediaUnder {
+                mediaUnder(paths)
+              }
+            } else {
+              blockView(
+                piece.range.lowerBound, parsed, media: media, formulas: formulas, context: context,
+                replyFont: replyFont, font: font, spacing: spacing, selectable: selectable)
             }
-          } else {
+          }
+        } else {
+          ForEach(Array(parsed.indices), id: \.self) { index in
             blockView(
-              piece.range.lowerBound, parsed, media: media, formulas: formulas, context: context,
+              index, parsed, media: media, formulas: formulas, context: context,
               replyFont: replyFont, font: font, spacing: spacing, selectable: selectable)
           }
         }
-      } else {
-        ForEach(Array(parsed.indices), id: \.self) { index in
-          blockView(
-            index, parsed, media: media, formulas: formulas, context: context,
-            replyFont: replyFont, font: font, spacing: spacing, selectable: selectable)
-        }
       }
-    }
-    .foregroundStyle(Palette.prose)
-    .modifier(TextSelection(enabled: selectsText))
-    .environment(\.openURL, linkAction)
-    .task(id: links) { await SiteIcons.shared.load(links) }
-    .task(id: inlineMath.map { "\($0)\(dark)\(replyFont.pointSize)" }) {
-      guard !inlineMath.isEmpty else { return }
-      let keys = inlineMath.map { InlineMath.key($0, size: replyFont.pointSize, dark: dark) }
-      await BlockRenderer.shared.keepAlive(keys)
-    }
-    .task(id: repositoryOf) { if let repositoryOf { references?.needRepository(repositoryOf) } }
-    .task(id: named) {
-      // On screen until the row leaves it, which cancels this.
-      guard let references, !named.isEmpty else { return }
-      references.show(named)
-      defer { references.hide(named) }
-      while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+      .foregroundStyle(Palette.prose)
+      .modifier(TextSelection(enabled: selectsText))
+      .environment(\.openURL, linkAction)
+      .task(id: links) { await SiteIcons.shared.load(links) }
+      .task(id: inlineMath.map { "\($0)\(dark)\(replyFont.pointSize)" }) {
+        guard !inlineMath.isEmpty else { return }
+        let keys = inlineMath.map { InlineMath.key($0, size: replyFont.pointSize, dark: dark) }
+        await BlockRenderer.shared.keepAlive(keys)
+      }
+      .task(id: repositoryOf) { if let repositoryOf { references?.needRepository(repositoryOf) } }
+      .task(id: named) {
+        // On screen until the row leaves it, which cancels this.
+        guard let references, !named.isEmpty else { return }
+        references.show(named)
+        defer { references.hide(named) }
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+      }
     }
   }
 
@@ -892,102 +894,104 @@ struct CodeBlockView: View {
   }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      if !isCompact {
-        HStack(spacing: 8) {
-          Text(verbatim: fence.header ?? "")
-            .font(.caption)
-            .foregroundStyle(Palette.threadMuted)
-            .lineLimit(1)
-            .truncationMode(.middle)
-          Spacer(minLength: 0)
-          copyButton
-        }
-        .padding(.leading, 12)
-        .padding(.trailing, 4)
-        .padding(.top, 2)
-      }
-      ZStack(alignment: .topTrailing) {
-        ScrollView(.horizontal, showsIndicators: false) {
-          Text(shown)
-            .font(Typography.mono(12.5, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink)
-            .lineSpacing(3)
-            .fixedSize()
-            .padding(.leading, 12)
-            .padding(.trailing, isCompact ? 38 : 12)
-            .padding(.top, isCompact ? 10 : 4)
-            .padding(.bottom, isCollapsed ? 28 : 10)
-        }
-        .frame(maxHeight: isCollapsed ? 168 : nil, alignment: .top)
-        .clipped()
-        .overlay(alignment: .bottom) {
-          if isCollapsed {
-            LinearGradient(
-              colors: [Palette.codeBlock.opacity(0), Palette.codeBlock.opacity(0.92), Palette.codeBlock],
-              startPoint: .top,
-              endPoint: .bottom
-            )
-            .frame(height: 52)
-            .allowsHitTesting(false)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+      VStack(alignment: .leading, spacing: 0) {
+        if !isCompact {
+          HStack(spacing: 8) {
+            Text(verbatim: fence.header ?? "")
+              .font(.caption)
+              .foregroundStyle(Palette.threadMuted)
+              .lineLimit(1)
+              .truncationMode(.middle)
+            Spacer(minLength: 0)
+            copyButton
           }
+          .padding(.leading, 12)
+          .padding(.trailing, 4)
+          .padding(.top, 2)
         }
-        if isCompact {
-          copyButton
-            .padding(.top, 4)
-            .padding(.trailing, 4)
-        }
-      }
-      if canCollapse {
-        let remaining = max(1, lineCount - Self.collapsedPreviewLines)
-        Button {
-          withAnimation(.kettuSnappy(duration: 0.2)) { expanded.toggle() }
-        } label: {
-          HStack(spacing: 4) {
-            if expanded {
-              Text("Show less")
-            } else {
-              Text("Show ^[\(remaining) more line](inflect: true)")
+        ZStack(alignment: .topTrailing) {
+          ScrollView(.horizontal, showsIndicators: false) {
+            Text(shown)
+              .font(Typography.mono(12.5, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink)
+              .lineSpacing(3)
+              .fixedSize()
+              .padding(.leading, 12)
+              .padding(.trailing, isCompact ? 38 : 12)
+              .padding(.top, isCompact ? 10 : 4)
+              .padding(.bottom, isCollapsed ? 28 : 10)
+          }
+          .frame(maxHeight: isCollapsed ? 168 : nil, alignment: .top)
+          .clipped()
+          .overlay(alignment: .bottom) {
+            if isCollapsed {
+              LinearGradient(
+                colors: [Palette.codeBlock.opacity(0), Palette.codeBlock.opacity(0.92), Palette.codeBlock],
+                startPoint: .top,
+                endPoint: .bottom
+              )
+              .frame(height: 52)
+              .allowsHitTesting(false)
             }
-            Image(icon: expanded ? .chevronUp : .chevronDown)
-              .font(Typography.icon(11))
           }
-          .threadFont(12, .medium, relativeTo: .caption)
-          .foregroundStyle(Palette.ink2)
-          .padding(.horizontal, 10)
-          .padding(.vertical, 5)
-          .background(Palette.card.opacity(0.85), in: Capsule())
-          .overlay(Capsule().strokeBorder(Palette.lineSubtle, lineWidth: 0.5))
-          .frame(maxWidth: .infinity)
-          .padding(.top, isCollapsed ? 0 : 2)
-          .padding(.bottom, 8)
-          .contentShape(Rectangle())
+          if isCompact {
+            copyButton
+              .padding(.top, 4)
+              .padding(.trailing, 4)
+          }
         }
-        .buttonStyle(.plain)
+        if canCollapse {
+          let remaining = max(1, lineCount - Self.collapsedPreviewLines)
+          Button {
+            withAnimation(.kettuSnappy(duration: 0.2)) { expanded.toggle() }
+          } label: {
+            HStack(spacing: 4) {
+              if expanded {
+                Text("Show less")
+              } else {
+                Text("Show ^[\(remaining) more line](inflect: true)")
+              }
+              Image(icon: expanded ? .chevronUp : .chevronDown)
+                .font(Typography.icon(11))
+            }
+            .threadFont(12, .medium, relativeTo: .caption)
+            .foregroundStyle(Palette.ink2)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Palette.card.opacity(0.85), in: Capsule())
+            .overlay(Capsule().strokeBorder(Palette.lineSubtle, lineWidth: 0.5))
+            .frame(maxWidth: .infinity)
+            .padding(.top, isCollapsed ? 0 : 2)
+            .padding(.bottom, 8)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
       }
-    }
-    .background(Palette.codeBlock, in: shape)
-    .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
-    .task(id: HighlightKey(code: code, language: fence.language)) {
-      parses.shown = code
-      let fenceLanguage = fence.language
-      guard let language = CodeLanguage(fenceLanguage: fenceLanguage) else {
-        colored = nil
-        return
-      }
-      if let cached = Self.highlighted.object(forKey: Self.cacheKey(code, language)), cached.source == code {
-        colored = Colored(code: code, language: fenceLanguage, text: cached.text)
-        return
-      }
-      // Code still streaming in waits a moment, so Tree-sitter is not started for every batch.
-      if colored != nil {
-        try? await Task.sleep(for: .milliseconds(160))
-        guard !Task.isCancelled else { return }
-      }
-      let colors = $colored
-      parses.color(code, language) { lit in
-        colors.wrappedValue = Colored(code: code, language: fenceLanguage, text: lit)
+      .background(Palette.codeBlock, in: shape)
+      .overlay(shape.strokeBorder(Palette.codeBlockRing, lineWidth: 0.5))
+      .task(id: HighlightKey(code: code, language: fence.language)) {
+        parses.shown = code
+        let fenceLanguage = fence.language
+        guard let language = CodeLanguage(fenceLanguage: fenceLanguage) else {
+          colored = nil
+          return
+        }
+        if let cached = Self.highlighted.object(forKey: Self.cacheKey(code, language)), cached.source == code {
+          colored = Colored(code: code, language: fenceLanguage, text: cached.text)
+          return
+        }
+        // Code still streaming in waits a moment, so Tree-sitter is not started for every batch.
+        if colored != nil {
+          try? await Task.sleep(for: .milliseconds(160))
+          guard !Task.isCancelled else { return }
+        }
+        let colors = $colored
+        parses.color(code, language) { lit in
+          colors.wrappedValue = Colored(code: code, language: fenceLanguage, text: lit)
+        }
       }
     }
   }

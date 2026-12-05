@@ -15,49 +15,51 @@ struct WorkflowSheet: View {
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
-    FittedSheet {
-      SheetHeader(title: Text("Workflow"))
-    } content: {
-      VStack(alignment: .leading, spacing: 0) {
-        row(id: nil, icon: .chat, name: Text("Chat"), sub: Text("Talk with one agent, as a session does"))
-        if !library.loaded {
-          note(Text("Reading the workflows…"))
-        } else if let error = library.error, library.entries.isEmpty {
-          note(Text("Couldn't read the workflows: \(error)"))
-        }
-        ForEach(library.entries) { entry in
-          let block = entry.block
-          row(
-            id: entry.id, icon: .flow, name: Text(verbatim: entry.shownName),
-            sub: entry.workflow.map(Self.chain) ?? Text(block?.label ?? ""), block: block)
-        }
-        HStack(spacing: 14) {
-          Text("Pace").font(Typography.body)
-          PaceControl(pace: $pace)
-        }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 4)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
-        Button {
-          dismiss()
-          findMore()
-        } label: {
-          HStack(spacing: 12) {
-            Image(icon: .marketplace).font(Typography.icon(20)).foregroundStyle(Palette.iconInk)
-            Text("Find more workflows in the Marketplace…").font(Typography.body).foregroundStyle(Palette.ink)
-              .multilineTextAlignment(.leading)
-            Spacer(minLength: 4)
-            Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
+    WithPerceptionTracking {
+      FittedSheet {
+        SheetHeader(title: Text("Workflow"))
+      } content: {
+        VStack(alignment: .leading, spacing: 0) {
+          row(id: nil, icon: .chat, name: Text("Chat"), sub: Text("Talk with one agent, as a session does"))
+          if !library.loaded {
+            note(Text("Reading the workflows…"))
+          } else if let error = library.error, library.entries.isEmpty {
+            note(Text("Couldn't read the workflows: \(error)"))
           }
+          ForEach(library.entries) { entry in
+            let block = entry.block
+            row(
+              id: entry.id, icon: .flow, name: Text(verbatim: entry.shownName),
+              sub: entry.workflow.map(Self.chain) ?? Text(block?.label ?? ""), block: block)
+          }
+          HStack(spacing: 14) {
+            Text("Pace").font(Typography.body)
+            PaceControl(pace: $pace)
+          }
+          .padding(.vertical, 12)
           .padding(.horizontal, 4)
-          .frame(minHeight: 48)
-          .contentShape(Rectangle())
+          .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+          Button {
+            dismiss()
+            findMore()
+          } label: {
+            HStack(spacing: 12) {
+              Image(icon: .marketplace).font(Typography.icon(20)).foregroundStyle(Palette.iconInk)
+              Text("Find more workflows in the Marketplace…").font(Typography.body).foregroundStyle(Palette.ink)
+                .multilineTextAlignment(.leading)
+              Spacer(minLength: 4)
+              Image(icon: .chevronRight).font(Typography.icon(16)).foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 4)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
         }
-        .buttonStyle(.plain)
-        .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
       }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 12)
     }
   }
 

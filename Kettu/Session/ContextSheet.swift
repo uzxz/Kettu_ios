@@ -8,7 +8,7 @@ import SwiftUI
 struct ContextSheet: View {
   let session: SessionModel
   @Environment(\.dismiss) private var dismiss
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @AppStorage(PlanLimitDisplayMode.storageKey) private var planLimitDisplayMode = PlanLimitDisplayMode.used
   @State private var breakdown: ContextBreakdown?
   @State private var failure: String?
@@ -40,62 +40,64 @@ struct ContextSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          HStack(alignment: .top, spacing: 10) {
-            if let view { AgentMark(view.agentId, size: 22).padding(.top, 2) }
-            VStack(alignment: .leading, spacing: 1) {
-              Text("Session info").font(.headline).foregroundStyle(Palette.ink)
-              if let heading { Text(verbatim: heading).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
-            }
-            Spacer()
-            SheetCloseButton()
-          }
-          .padding(.bottom, 4)
-          locationSection
-          if let view, let usage = view.usage {
-            let pending = usage.pending == true
-            ContextSection(
-              icon: AnyView(
-                ContextPie(share: !pending && usage.size > 0 ? Double(usage.used) / Double(usage.size) : 0, size: 15)
-              ),
-              title: Text("Context"), detail: contextDetail(usage)
-            ) {
-              context(usage, idle: !view.status.isRunning)
-              estimateRows
-              compactRow(view)
-            }
-            SessionMcpSection(session: session, leave: { dismiss() })
-            if cacheSnapshot.hasAnyData {
-              PromptCacheRows(snapshot: cacheSnapshot, running: view.status.isRunning)
-            }
-            if let speed = view.speed {
-              ContextSection(
-                icon: AnyView(Image(icon: .speed)), title: Text("Output speed"), detail: Text("Last 12 requests")
-              ) {
-                OutputSpeedRows(speed: speed)
+    WithPerceptionTracking {
+      NavigationStack {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 10) {
+              if let view { AgentMark(view.agentId, size: 22).padding(.top, 2) }
+              VStack(alignment: .leading, spacing: 1) {
+                Text("Session info").font(.headline).foregroundStyle(Palette.ink)
+                if let heading { Text(verbatim: heading).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
               }
+              Spacer()
+              SheetCloseButton()
             }
-            accountSection(usage)
-            sessionSection(usage)
-          } else if cacheSnapshot.hasAnyData {
-            PromptCacheRows(snapshot: cacheSnapshot, running: view?.status.isRunning ?? false)
+            .padding(.bottom, 4)
+            locationSection
+            if let view, let usage = view.usage {
+              let pending = usage.pending == true
+              ContextSection(
+                icon: AnyView(
+                  ContextPie(share: !pending && usage.size > 0 ? Double(usage.used) / Double(usage.size) : 0, size: 15)
+                ),
+                title: Text("Context"), detail: contextDetail(usage)
+              ) {
+                context(usage, idle: !view.status.isRunning)
+                estimateRows
+                compactRow(view)
+              }
+              SessionMcpSection(session: session, leave: { dismiss() })
+              if cacheSnapshot.hasAnyData {
+                PromptCacheRows(snapshot: cacheSnapshot, running: view.status.isRunning)
+              }
+              if let speed = view.speed {
+                ContextSection(
+                  icon: AnyView(Image(icon: .speed)), title: Text("Output speed"), detail: Text("Last 12 requests")
+                ) {
+                  OutputSpeedRows(speed: speed)
+                }
+              }
+              accountSection(usage)
+              sessionSection(usage)
+            } else if cacheSnapshot.hasAnyData {
+              PromptCacheRows(snapshot: cacheSnapshot, running: view?.status.isRunning ?? false)
+            }
           }
+          .padding(.horizontal, 20)
+          .padding(.top, 22)
+          .padding(.bottom, 24)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 22)
-        .padding(.bottom, 24)
+        .scrollBounceBehavior(.basedOnSize)
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationDestination(for: ContextList.self) { ContextListView(list: $0) }
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .toolbar(.hidden, for: .navigationBar)
-      .navigationDestination(for: ContextList.self) { ContextListView(list: $0) }
+      .presentationDetents([.large])
+      .presentationDragIndicator(.visible)
+      .presentationBackground(Palette.card)
+      .task(id: readKey) { await read() }
+      .task { await readExtras() }
     }
-    .presentationDetents([.large])
-    .presentationDragIndicator(.visible)
-    .presentationBackground(Palette.card)
-    .task(id: readKey) { await read() }
-    .task { await readExtras() }
   }
 
   /// Full computer name, project name, full project path, and optional worktree/branch details so

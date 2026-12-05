@@ -29,47 +29,49 @@
     }
 
     var body: some View {
-      let (name, json) = pages[page % pages.count]
-      let items = ConversationItem.build(Self.entries(json)[...])
-      let model = host.session("gallery")
-      VStack(spacing: 0) {
-        HStack {
-          Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
-          Spacer()
-          Button {
-            page += 1
-          } label: {
-            Text(verbatim: "Next")
-          }
-          .accessibilityIdentifier("gallery-next")
-        }
-        .padding(.horizontal, 20)
-        ScrollView {
-          VStack(alignment: .leading, spacing: 12) {
-            ForEach(items, id: \.id) { item in
-              ConversationItemView(item: item, model: model)
-                .environment(\.threadMarks, Self.marks(name, item))
-                .opacity(name == "worktree" && item.isUser ? 0.5 : 1)
+      WithPerceptionTracking {
+        let (name, json) = pages[page % pages.count]
+        let items = ConversationItem.build(Self.entries(json)[...])
+        let model = host.session("gallery")
+        VStack(spacing: 0) {
+          HStack {
+            Text(verbatim: name).font(.footnote.monospaced()).foregroundStyle(Palette.ink3)
+            Spacer()
+            Button {
+              page += 1
+            } label: {
+              Text(verbatim: "Next")
             }
-            if name == "worktree" { worktreeStates(model) }
+            .accessibilityIdentifier("gallery-next")
           }
-          .padding(.horizontal, 16)
-          .padding(.vertical, 12)
+          .padding(.horizontal, 20)
+          ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+              ForEach(items, id: \.id) { item in
+                ConversationItemView(item: item, model: model)
+                  .environment(\.threadMarks, Self.marks(name, item))
+                  .opacity(name == "worktree" && item.isUser ? 0.5 : 1)
+              }
+              if name == "worktree" { worktreeStates(model) }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
+          }
         }
-      }
-      .environment(app)
-      .background(Palette.app.ignoresSafeArea())
-      .onAppear {
-        guard let summary = try? JSONDecoder().decode(SessionSummary.self, from: Data(Self.startedSummary.utf8))
-        else { return }
-        for (id, title) in [("other-2", "Check the CLI docs"), ("other-3", "Lint the fixtures")] {
-          var other = summary
-          other.id = id
-          other.title = title
-          other.status = .ready
-          host.hold(prepared: other, for: "gallery")
+        .environment(\.appModel, app)
+        .background(Palette.app.ignoresSafeArea())
+        .onAppear {
+          guard let summary = try? JSONDecoder().decode(SessionSummary.self, from: Data(Self.startedSummary.utf8))
+          else { return }
+          for (id, title) in [("other-2", "Check the CLI docs"), ("other-3", "Lint the fixtures")] {
+            var other = summary
+            other.id = id
+            other.title = title
+            other.status = .ready
+            host.hold(prepared: other, for: "gallery")
+          }
+          host.hold(prepared: summary, for: "gallery")
         }
-        host.hold(prepared: summary, for: "gallery")
       }
     }
 

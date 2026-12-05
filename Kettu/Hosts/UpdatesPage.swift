@@ -6,7 +6,7 @@ import SwiftUI
 /// 以及各 Harness 程序的更新队列与自动下载开关。
 struct UpdatesPage: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var confirm: Confirmation?
   @State private var failure: String?
   @State private var busy = false
@@ -20,114 +20,116 @@ struct UpdatesPage: View {
   private var deviceModel: String { UIDevice.current.model }
 
   var body: some View {
-    Form {
-      if admin.details?.updates == false {
-        Section {
-          VStack(alignment: .leading, spacing: 2) {
-            Text("\(host.displayName) is updated from its terminal").fontWeight(.medium)
-            Text(
-              "Run \(Text(verbatim: "kettu update").font(Typography.code)) on \(host.displayName); the daemon restarts by itself."
-            )
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+    WithPerceptionTracking {
+      Form {
+        if admin.details?.updates == false {
+          Section {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("\(host.displayName) is updated from its terminal").fontWeight(.medium)
+              Text(
+                "Run \(Text(verbatim: "kettu update").font(Typography.code)) on \(host.displayName); the daemon restarts by itself."
+              )
+              .font(.subheadline)
+              .foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 2)
+          } header: {
+            ComputerHeader(info: host.info, name: host.displayName)
           }
-          .padding(.vertical, 2)
-        } header: {
-          ComputerHeader(info: host.info, name: host.displayName)
-        }
-      } else if admin.isRestartingForUpdate {
-        Section {
-          restartingCard.padding(.vertical, 4)
-        } footer: {
-          FormFootnoteMark {
-            Text(
-              "The connection drops briefly while \(host.displayName) installs the update. This \(deviceModel) reconnects automatically."
-            )
+        } else if admin.isRestartingForUpdate {
+          Section {
+            restartingCard.padding(.vertical, 4)
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "The connection drops briefly while \(host.displayName) installs the update. This \(deviceModel) reconnects automatically."
+              )
+            }
           }
-        }
-      } else if let status = admin.updates {
-        Section {
-          if let completed = admin.completedUpdate {
-            completedBanner(completed)
-          }
-          kettu(status).padding(.vertical, 4)
-          if showsLocalRunningHint(for: status) {
-            Label {
-              VStack(alignment: .leading, spacing: 1) {
-                running == 1 ? Text("1 turn is running") : Text("\(running) turns are running")
-                Text("It resumes after the restart; the session keeps its place.")
-                  .font(Typography.facts).foregroundStyle(Palette.ink3)
+        } else if let status = admin.updates {
+          Section {
+            if let completed = admin.completedUpdate {
+              completedBanner(completed)
+            }
+            kettu(status).padding(.vertical, 4)
+            if showsLocalRunningHint(for: status) {
+              Label {
+                VStack(alignment: .leading, spacing: 1) {
+                  running == 1 ? Text("1 turn is running") : Text("\(running) turns are running")
+                  Text("It resumes after the restart; the session keeps its place.")
+                    .font(Typography.facts).foregroundStyle(Palette.ink3)
+                }
+              } icon: {
+                Image(icon: .alert).foregroundStyle(Palette.attDot)
               }
-            } icon: {
-              Image(icon: .alert).foregroundStyle(Palette.attDot)
+            }
+          } footer: {
+            FormFootnoteMark {
+              kettuFooter(status)
             }
           }
-        } footer: {
-          FormFootnoteMark {
-            kettuFooter(status)
+        } else {
+          Section {
+            LoadingRow(host: host)
+          } header: {
+            ComputerHeader(info: host.info, name: host.displayName)
           }
         }
-      } else {
+        programs
         Section {
-          LoadingRow(host: host)
-        } header: {
-          ComputerHeader(info: host.info, name: host.displayName)
+          LabeledContent {
+            if let checked = checkedAt {
+              Text(
+                "Checked \(Date(timeIntervalSince1970: checked / 1000).formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))"
+              )
+            }
+          } label: {
+            if checking {
+              HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text("Checking for updates…")
+              }
+            } else {
+              Button("Check for updates", action: check)
+                .disabled(!host.state.isConnected || admin.isRestartingForUpdate || actionBusy)
+            }
+          }
         }
-      }
-      programs
-      Section {
-        LabeledContent {
-          if let checked = checkedAt {
-            Text(
-              "Checked \(Date(timeIntervalSince1970: checked / 1000).formatted(.relative(presentation: .named, unitsStyle: .abbreviated)))"
+        if let settings = admin.settings, admin.details?.updates != false {
+          Section {
+            Toggle(
+              "Download updates automatically",
+              isOn: Binding(
+                get: { ["download", "restart"].contains(settings.updates.automatic) },
+                set: { on in
+                  run { try await admin.update(HostSettingsPatch().automaticUpdates(on ? "download" : "notify")) }
+                })
             )
-          }
-        } label: {
-          if checking {
-            HStack(spacing: 8) {
-              ProgressView().controlSize(.small)
-              Text("Checking for updates…")
-            }
-          } else {
-            Button("Check for updates", action: check)
-              .disabled(!host.state.isConnected || admin.isRestartingForUpdate || actionBusy)
+            .disabled(!host.state.isConnected || admin.isRestartingForUpdate)
           }
         }
       }
-      if let settings = admin.settings, admin.details?.updates != false {
-        Section {
-          Toggle(
-            "Download updates automatically",
-            isOn: Binding(
-              get: { ["download", "restart"].contains(settings.updates.automatic) },
-              set: { on in
-                run { try await admin.update(HostSettingsPatch().automaticUpdates(on ? "download" : "notify")) }
-              })
-          )
-          .disabled(!host.state.isConnected || admin.isRestartingForUpdate)
+      .formPage(Text("Updates"), computer: host)
+      .safeAreaInset(edge: .bottom) {
+        let offered = programRows.rows.filter { if case .offered = $0.state { true } else { false } }
+        if offered.count > 1 {
+          Button {
+            askUpdateAll(offered)
+          } label: {
+            Text("Update all").frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.primary(.large, fill: true))
+          .padding(.horizontal, 16)
+          .padding(.top, 8)
+          .disabled(actionBusy || !host.state.isConnected)
         }
       }
-    }
-    .formPage(Text("Updates"), computer: host)
-    .safeAreaInset(edge: .bottom) {
-      let offered = programRows.rows.filter { if case .offered = $0.state { true } else { false } }
-      if offered.count > 1 {
-        Button {
-          askUpdateAll(offered)
-        } label: {
-          Text("Update all").frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.primary(.large, fill: true))
-        .padding(.horizontal, 16)
-        .padding(.top, 8)
-        .disabled(actionBusy || !host.state.isConnected)
+      .kettuNavigationDestination(item: $log) { agentId in
+        HarnessLogPage(host: host, harnessId: agentId)
       }
+      .confirmation($confirm)
+      .failureAlert($failure)
     }
-    .kettuNavigationDestination(item: $log) { agentId in
-      HarnessLogPage(host: host, harnessId: agentId)
-    }
-    .confirmation($confirm)
-    .failureAlert($failure)
   }
 
   private var running: Int { host.visibleSessions.count { $0.status.isRunning } }

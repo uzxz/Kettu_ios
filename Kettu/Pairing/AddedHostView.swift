@@ -10,23 +10,25 @@ struct AddedHostView: View {
   let host: HostModel
   var onboarding: OnboardingWay?
   let done: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var asking = false
 
   var body: some View {
-    NavigationStack {
-      AddedHostPage(host: host, onboarding: onboarding) {
-        if onboarding == nil && !app.localMode && NotificationsModel.shared.authorization == .notDetermined {
-          asking = true
-        } else {
-          done()
+    WithPerceptionTracking {
+      NavigationStack {
+        AddedHostPage(host: host, onboarding: onboarding) {
+          if onboarding == nil && !app.localMode && NotificationsModel.shared.authorization == .notDetermined {
+            asking = true
+          } else {
+            done()
+          }
+        }
+        .navigationDestination(isPresented: $asking) {
+          NotificationsAskView(host: host, done: done)
         }
       }
-      .navigationDestination(isPresented: $asking) {
-        NotificationsAskView(host: host, done: done)
-      }
+      .task { await NotificationsModel.shared.refreshAuthorization() }
     }
-    .task { await NotificationsModel.shared.refreshAuthorization() }
   }
 }
 
@@ -34,7 +36,7 @@ private struct AddedHostPage: View {
   let host: HostModel
   let onboarding: OnboardingWay?
   let next: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var name: String
   @State private var failure: String?
   @FocusState private var editing: Bool
@@ -47,18 +49,20 @@ private struct AddedHostPage: View {
   }
 
   var body: some View {
-    Group {
-      if let onboarding { step(onboarding) } else { page }
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .toolbar(.hidden, for: .navigationBar)
-    .kettuOnChange(of: editing) { if !editing { save() } }
-    .alert(
-      "Couldn't rename this device", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
+    WithPerceptionTracking {
+      Group {
+        if let onboarding { step(onboarding) } else { page }
+      }
+      .scrollDismissesKeyboard(.interactively)
+      .toolbar(.hidden, for: .navigationBar)
+      .kettuOnChange(of: editing) { if !editing { save() } }
+      .alert(
+        "Couldn't rename this device", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
     }
   }
 
@@ -227,32 +231,34 @@ private struct NotificationsAskView: View {
   @ScaledMetric(relativeTo: .footnote) private var size: CGFloat = 13
 
   var body: some View {
-    StartPage {
-      VStack(alignment: .leading, spacing: 0) {
-        StartHead(
-          title: Text("Know when you're needed"),
-          detail: Text(
-            "\(host.info.name) will tell this \(UIDevice.current.model) when an agent waits for your answer, finishes, or fails. Details stay end-to-end encrypted."
+    WithPerceptionTracking {
+      StartPage {
+        VStack(alignment: .leading, spacing: 0) {
+          StartHead(
+            title: Text("Know when you're needed"),
+            detail: Text(
+              "\(host.info.name) will tell this \(UIDevice.current.model) when an agent waits for your answer, finishes, or fails. Details stay end-to-end encrypted."
+            )
           )
-        )
-        .padding(.top, 44)
-        preview
-          .hairlineCard(radius: 18)
-          .padding(.horizontal, 20)
-          .padding(.top, 24)
-          .accessibilityHidden(true)
-      }
-    } actions: {
-      Button("Turn on notifications") {
-        Task {
-          await NotificationsModel.shared.requestAuthorization()
-          done()
+          .padding(.top, 44)
+          preview
+            .hairlineCard(radius: 18)
+            .padding(.horizontal, 20)
+            .padding(.top, 24)
+            .accessibilityHidden(true)
         }
+      } actions: {
+        Button("Turn on notifications") {
+          Task {
+            await NotificationsModel.shared.requestAuthorization()
+            done()
+          }
+        }
+        .buttonStyle(.primary(.large, fill: true))
+        Button("Not now", action: done).buttonStyle(.secondary(.large, fill: true))
       }
-      .buttonStyle(.primary(.large, fill: true))
-      Button("Not now", action: done).buttonStyle(.secondary(.large, fill: true))
+      .toolbar(.hidden, for: .navigationBar)
     }
-    .toolbar(.hidden, for: .navigationBar)
   }
 
   /// A request as it will arrive, from this computer's latest session.
@@ -302,32 +308,34 @@ struct DeviceNameView: View {
   }
 
   var body: some View {
-    Form {
-      Section {
-        TextField("Name", text: $name)
-          .focused($focused)
-          .submitLabel(.done)
-          .onSubmit { if canSave { save() } }
-      } footer: {
-        FormFootnoteMark {
-          Text("\(host.info.name) shows this name in its device list.")
+    WithPerceptionTracking {
+      Form {
+        Section {
+          TextField("Name", text: $name)
+            .focused($focused)
+            .submitLabel(.done)
+            .onSubmit { if canSave { save() } }
+        } footer: {
+          FormFootnoteMark {
+            Text("\(host.info.name) shows this name in its device list.")
+          }
         }
       }
-    }
-    .formPage(Text("This \(UIDevice.current.model)'s name"))
-    .toolbar(.visible, for: .navigationBar)
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: save).disabled(!canSave)
+      .formPage(Text("This \(UIDevice.current.model)'s name"))
+      .toolbar(.visible, for: .navigationBar)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Save", action: save).disabled(!canSave)
+        }
       }
-    }
-    .onAppear { focused = true }
-    .alert(
-      "Couldn't rename this device", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(failure ?? "")
+      .onAppear { focused = true }
+      .alert(
+        "Couldn't rename this device", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(failure ?? "")
+      }
     }
   }
 

@@ -1,11 +1,10 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// What the owner manages on one host, as the host last said it: its settings, remote access and
 /// devices, its facts and its updates. It is read at each connection and kept current by the
 /// host's events, so a change made on any device of the owner's shows here at once.
-@Observable
+@Perceptible
 final class HostAdminModel {
   private(set) var settings: HostSettings? {
     didSet {
@@ -54,13 +53,13 @@ final class HostAdminModel {
   private(set) var pairing: HostPairing?
 
   /// Callback notified whenever the host reports a new update status, used by fleet orchestration.
-  @ObservationIgnored var onUpdateStatusChanged: ((HostUpdateStatus) -> Void)?
+  @PerceptionIgnored var onUpdateStatusChanged: ((HostUpdateStatus) -> Void)?
 
-  @ObservationIgnored private weak var host: HostModel?
-  @ObservationIgnored private var following: Task<Void, Never>?
-  @ObservationIgnored private var reading: Task<Void, Never>?
+  @PerceptionIgnored private weak var host: HostModel?
+  @PerceptionIgnored private var following: Task<Void, Never>?
+  @PerceptionIgnored private var reading: Task<Void, Never>?
   /// A code's progress may come before the answer that names the code.
-  @ObservationIgnored private var heard: [Int: HostPairing] = [:]
+  @PerceptionIgnored private var heard: [Int: HostPairing] = [:]
 
   init(host: HostModel) {
     self.host = host

@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 import UIKit
 import WebKit
@@ -10,7 +9,7 @@ import WebKit
 /// it. The host's list carries no thumbnails, so the device makes its own. A page is pictured only
 /// once it has loaded, never blank while its styles or fonts are still on their way; one that could
 /// not load is tried again the next time its card shows.
-@Observable
+@Perceptible
 final class ArtifactThumbnails {
   static let shared = ArtifactThumbnails()
 
@@ -31,15 +30,15 @@ final class ArtifactThumbnails {
 
   private(set) var made: [String: Thumbnail] = [:]
   private(set) var pages: [String: [PageBox]] = [:]
-  @ObservationIgnored private var order: [String] = []
-  @ObservationIgnored private var waiting: [(key: String, client: HostClient, summary: ArtifactSummary, dark: Bool)] =
+  @PerceptionIgnored private var order: [String] = []
+  @PerceptionIgnored private var waiting: [(key: String, client: HostClient, summary: ArtifactSummary, dark: Bool)] =
     []
-  @ObservationIgnored private var running = 0
+  @PerceptionIgnored private var running = 0
   /// In-flight thumbnail render tasks, cancelled once no on-screen card needs that key.
-  @ObservationIgnored private var inFlight: [String: Task<Void, Never>] = [:]
+  @PerceptionIgnored private var inFlight: [String: Task<Void, Never>] = [:]
   /// Active on-screen card references per thumbnail key, preventing one disappearing card from
   /// cancelling a render still needed by another card for the same artifact version.
-  @ObservationIgnored private var activeCounts: [String: Int] = [:]
+  @PerceptionIgnored private var activeCounts: [String: Int] = [:]
 
   /// About two screens of cards; older ones render again when asked for.
   private static let kept = 48

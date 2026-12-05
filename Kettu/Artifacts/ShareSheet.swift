@@ -26,28 +26,30 @@ struct ShareSheet: View {
   }
 
   var body: some View {
-    FittedSheet {
-      SheetHeader(title: Text("Share"), note: Text(model.title))
-    } content: {
-      VStack(alignment: .leading, spacing: 0) {
-        if let page {
-          published(page)
-        } else if let chosen = target ?? targets.first {
-          unpublished(chosen)
-        } else if !host.cloudEnabled {
-          note(
-            Text(
-              "Kettu cloud is off on \(host.displayName). Connect a Cloudflare account in Settings › Sharing to publish."
+    WithPerceptionTracking {
+      FittedSheet {
+        SheetHeader(title: Text("Share"), note: Text(model.title))
+      } content: {
+        VStack(alignment: .leading, spacing: 0) {
+          if let page {
+            published(page)
+          } else if let chosen = target ?? targets.first {
+            unpublished(chosen)
+          } else if !host.cloudEnabled {
+            note(
+              Text(
+                "Kettu cloud is off on \(host.displayName). Connect a Cloudflare account in Settings › Sharing to publish."
+              )
             )
-          )
-        } else {
-          note(Text("Publishing to Kettu needs a Kettu account signed in on \(host.displayName)."))
+          } else {
+            note(Text("Publishing to Kettu needs a Kettu account signed in on \(host.displayName)."))
+          }
         }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
       }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 12)
+      .task(id: "\(page?.id ?? ""):\(page?.access.rawValue ?? ""):\(host.cloudEnabled)") { await followVisitors() }
     }
-    .task(id: "\(page?.id ?? ""):\(page?.access.rawValue ?? ""):\(host.cloudEnabled)") { await followVisitors() }
   }
 
   // MARK: Parts

@@ -45,17 +45,19 @@ struct WorkLine: View {
   }
 
   var body: some View {
-    Group {
-      if steps.count == 1, let step = steps.first {
-        HStack(alignment: .top, spacing: 8) {
-          StepRow(step: step, model: model, lone: true)
-          WorkThumbs(tools: tools, model: model).frame(height: WorkMetrics.row)
+    WithPerceptionTracking {
+      Group {
+        if steps.count == 1, let step = steps.first {
+          HStack(alignment: .top, spacing: 8) {
+            StepRow(step: step, model: model, lone: true)
+            WorkThumbs(tools: tools, model: model).frame(height: WorkMetrics.row)
+          }
+        } else {
+          group
         }
-      } else {
-        group
       }
+      .unfoldsFromTop()
     }
-    .unfoldsFromTop()
   }
 
   private var group: some View {
@@ -379,18 +381,20 @@ private struct WorkThumbs: View {
   let model: SessionModel
 
   var body: some View {
-    if let projectPath = model.folder {
-      let items = tools.flatMap { $0.pictures(projectPath: projectPath, sessionId: model.id) }
-      if !items.isEmpty {
-        HStack(spacing: 4) {
-          ForEach(items.prefix(3)) { item in
-            Thumb(item: item, model: model)
+    WithPerceptionTracking {
+      if let projectPath = model.folder {
+        let items = tools.flatMap { $0.pictures(projectPath: projectPath, sessionId: model.id) }
+        if !items.isEmpty {
+          HStack(spacing: 4) {
+            ForEach(items.prefix(3)) { item in
+              Thumb(item: item, model: model)
+            }
+            if items.count > 3 {
+              Text(verbatim: "+\(items.count - 3)").font(.caption).foregroundStyle(Palette.ink3)
+            }
           }
-          if items.count > 3 {
-            Text(verbatim: "+\(items.count - 3)").font(.caption).foregroundStyle(Palette.ink3)
-          }
+          .fixedSize()
         }
-        .fixedSize()
       }
     }
   }
@@ -406,44 +410,46 @@ private struct Thumb: View {
   private static let size = CGSize(width: 38, height: 26)
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
-    // One decoded before, as for a row drawn again, shows at once.
-    let shown = image ?? MediaLoading.keptThumbnail(item, host: model.host, filling: Self.size, scale: scale)
-    Group {
-      if shown != nil || item.kind == .video {
-        Button {
-          model.view(item)
-        } label: {
-          Group {
-            if let shown {
-              Image(uiImage: shown).resizable().scaledToFill()
-            } else {
-              Palette.codeBlock.overlay {
-                Image(icon: .play).font(Typography.icon(13)).accessibilityHidden(true)
-                  .foregroundStyle(Palette.ink3)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 5, style: .continuous)
+      // One decoded before, as for a row drawn again, shows at once.
+      let shown = image ?? MediaLoading.keptThumbnail(item, host: model.host, filling: Self.size, scale: scale)
+      Group {
+        if shown != nil || item.kind == .video {
+          Button {
+            model.view(item)
+          } label: {
+            Group {
+              if let shown {
+                Image(uiImage: shown).resizable().scaledToFill()
+              } else {
+                Palette.codeBlock.overlay {
+                  Image(icon: .play).font(Typography.icon(13)).accessibilityHidden(true)
+                    .foregroundStyle(Palette.ink3)
+                }
               }
             }
+            .frame(width: Self.size.width, height: Self.size.height)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+            .mediaZoomSource(item)
           }
-          .frame(width: Self.size.width, height: Self.size.height)
-          .clipShape(shape)
-          .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
-          .mediaZoomSource(item)
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text(item.name))
+          .transition(.opacity.combined(with: .scale(scale: 0.9)))
+        } else {
+          Color.clear.frame(width: 0, height: 0)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(item.name))
-        .transition(.opacity.combined(with: .scale(scale: 0.9)))
-      } else {
-        Color.clear.frame(width: 0, height: 0)
       }
-    }
-    .task(id: item.id) {
-      guard item.kind != .video, image == nil else { return }
-      if let kept = MediaLoading.keptThumbnail(item, host: model.host, filling: Self.size, scale: scale) {
-        image = kept
-        return
+      .task(id: item.id) {
+        guard item.kind != .video, image == nil else { return }
+        if let kept = MediaLoading.keptThumbnail(item, host: model.host, filling: Self.size, scale: scale) {
+          image = kept
+          return
+        }
+        let loaded = try? await MediaLoading.thumbnail(item, host: model.host, filling: Self.size, scale: scale)
+        withAnimation(.easeOut(duration: 0.2)) { image = loaded }
       }
-      let loaded = try? await MediaLoading.thumbnail(item, host: model.host, filling: Self.size, scale: scale)
-      withAnimation(.easeOut(duration: 0.2)) { image = loaded }
     }
   }
 }
@@ -535,10 +541,12 @@ struct StepRow: View {
   }
 
   var body: some View {
-    if case .memory(let memory) = step {
-      memoryRow(memory)
-    } else {
-      stepRow
+    WithPerceptionTracking {
+      if case .memory(let memory) = step {
+        memoryRow(memory)
+      } else {
+        stepRow
+      }
     }
   }
 
@@ -937,24 +945,26 @@ struct ToolCallCard: View {
   }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    VStack(alignment: .leading, spacing: 0) {
-      Button(action: close) {
-        StepLine(
-          tool: tool, time: model.toolTimes.duration(of: tool.id), inline: true, open: true, projectPath: model.folder,
-          started: model.toolTimes.start(of: tool.id), session: model.host.sessionTitle
-        )
-        .padding(.leading, 8)
-        .padding(.trailing, 10)
-        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
-        .contentShape(Rectangle())
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+      VStack(alignment: .leading, spacing: 0) {
+        Button(action: close) {
+          StepLine(
+            tool: tool, time: model.toolTimes.duration(of: tool.id), inline: true, open: true, projectPath: model.folder,
+            started: model.toolTimes.start(of: tool.id), session: model.host.sessionTitle
+          )
+          .padding(.leading, 8)
+          .padding(.trailing, 10)
+          .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Hides the details")
+        ToolCallDetails(tool: tool, model: model)
       }
-      .buttonStyle(.plain)
-      .accessibilityHint("Hides the details")
-      ToolCallDetails(tool: tool, model: model)
+      .clipShape(shape)
+      .raised(.card, in: shape)
     }
-    .clipShape(shape)
-    .raised(.card, in: shape)
   }
 }
 
@@ -970,29 +980,31 @@ struct ToolCallDetails: View {
   private var sections: [ToolCallCard.Section] { ToolCallCard.sections(tool) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      let sections = sections
-      ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
-        if shown {
-          sectionView(section)
-            .transition(.blurRise(index + 1, reduceMotion: reduceMotion))
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        let sections = sections
+        ForEach(Array(sections.enumerated()), id: \.element.id) { index, section in
+          if shown {
+            sectionView(section)
+              .transition(.blurRise(index + 1, reduceMotion: reduceMotion))
+          }
+        }
+        if shown && tool.isDigested { whole }
+        let media = MediaReferences.inTool(tool)
+        if shown && !media.isEmpty {
+          NamedMedia(paths: media, model: model)
+            .padding(10)
+            .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
+            .transition(.blurRise(sections.count + 1, reduceMotion: reduceMotion))
         }
       }
-      if shown && tool.isDigested { whole }
-      let media = MediaReferences.inTool(tool)
-      if shown && !media.isEmpty {
-        NamedMedia(paths: media, model: model)
-          .padding(10)
-          .overlay(alignment: .top) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
-          .transition(.blurRise(sections.count + 1, reduceMotion: reduceMotion))
+      .onAppear {
+        guard !shown else { return }
+        if reduceMotion { shown = true } else { withAnimation(.easeOutQuint(0.32)) { shown = true } }
       }
-    }
-    .onAppear {
-      guard !shown else { return }
-      if reduceMotion { shown = true } else { withAnimation(.easeOutQuint(0.32)) { shown = true } }
-    }
-    .task(id: tool.isDigested) {
-      if tool.isDigested { await model.readWhole(tool.id) }
+      .task(id: tool.isDigested) {
+        if tool.isDigested { await model.readWhole(tool.id) }
+      }
     }
   }
 

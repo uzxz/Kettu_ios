@@ -1,4 +1,4 @@
-import Observation
+import KettuKit
 
 /// Values by key, each observed on its own: a view that read one key is drawn again when that key
 /// changes, where an observed dictionary draws every view that read any key again on each change.
@@ -25,7 +25,7 @@ final class ObservedByKey<Key: Hashable, Value> {
   }
 }
 
-@Observable
+@Perceptible
 final class ObservedValue<Value> {
   var value: Value?
 

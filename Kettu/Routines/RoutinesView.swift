@@ -56,7 +56,7 @@ struct RoutinesView: View {
   /// The Routines tab's root, which follows the tabs' computer filter.
   var root = false
   @Environment(\.inSplitLayout) private var inSplitLayout
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var store = RoutinesStore()
   @State private var asks = PendingAsks()
   @State private var views = TaskViews()
@@ -95,65 +95,71 @@ struct RoutinesView: View {
   }
 
   var body: some View {
-    let waiting = waiting
-    let needs = RoutineNeeds.items(waiting, asks: asks) { openSession = $0 }
-    ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        if root && inSplitLayout {
-          HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
-        }
-        if empty {
-          RoutinesEmpty { route = .new($0) }
-        } else {
-          hello
-          if !needs.isEmpty {
-            NeedsYouCard(items: needs, openId: $openNeed, asks: asks, views: views)
+    WithPerceptionTracking {
+      let waiting = waiting
+      let needs = RoutineNeeds.items(waiting, asks: asks) { openSession = $0 }
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          if root && inSplitLayout {
+            HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
           }
-          sections
+          if empty {
+            RoutinesEmpty { route = .new($0) }
+          } else {
+            hello
+            if !needs.isEmpty {
+              NeedsYouCard(items: needs, openId: $openNeed, asks: asks, views: views)
+            }
+            sections
+          }
+        }
+        .padding(.bottom, 28)
+      }
+      .listGround()
+      .modifier(
+        RoutinesBars(
+          tabRoot: tabRoot, regularRoot: root && inSplitLayout, showAdd: !empty, canAdd: canAdd
+        ) { route = .new(nil) }
+      )
+      .kettuNavigationDestination(item: $route) { route in
+        WithPerceptionTracking {
+          switch route {
+          case .routine(let hostId, let routineId):
+            if let host = app.host(hostId) {
+              RoutinePage(store: store, host: host, routineId: routineId) { self.route = nil }
+            }
+          case .new(let example):
+            NewRoutinePage(store: store, example: example, hostId: root ? app.hostFilter : hostId) { hostId, routineId in
+              self.route = .routine(hostId: hostId, routineId: routineId)
+            }
+          }
         }
       }
-      .padding(.bottom, 28)
-    }
-    .listGround()
-    .modifier(
-      RoutinesBars(
-        tabRoot: tabRoot, regularRoot: root && inSplitLayout, showAdd: !empty, canAdd: canAdd
-      ) { route = .new(nil) }
-    )
-    .kettuNavigationDestination(item: $route) { route in
-      switch route {
-      case .routine(let hostId, let routineId):
-        if let host = app.host(hostId) {
-          RoutinePage(store: store, host: host, routineId: routineId) { self.route = nil }
-        }
-      case .new(let example):
-        NewRoutinePage(store: store, example: example, hostId: root ? app.hostFilter : hostId) { hostId, routineId in
-          self.route = .routine(hostId: hostId, routineId: routineId)
+      .kettuNavigationDestination(item: $openSession) { ref in
+        WithPerceptionTracking {
+          if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
         }
       }
-    }
-    .kettuNavigationDestination(item: $openSession) { ref in
-      if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
-    }
-    .task(id: states) {
-      await withTaskGroup(of: Void.self) { group in
-        for host in hosts where host.state.isConnected {
-          group.addTask { await store.load(host) }
-          group.addTask { await store.follow(host) }
+      .task(id: states) {
+        await withTaskGroup(of: Void.self) { group in
+          for host in hosts where host.state.isConnected {
+            group.addTask { await store.load(host) }
+            group.addTask { await store.follow(host) }
+          }
         }
       }
-    }
-    .task(id: asks.key(RoutineNeeds.sources(waiting))) {
-      await asks.refresh(RoutineNeeds.sources(waiting))
-    }
-    .deleteRoutineAlert($deleting, store: store)
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { store.actionError != nil }, set: { _ in store.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(store.actionError ?? "")
+      .task(id: asks.key(RoutineNeeds.sources(waiting))) {
+        await asks.refresh(RoutineNeeds.sources(waiting))
+      }
+      .deleteRoutineAlert($deleting, store: store)
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { store.actionError != nil }, set: { _ in store.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(store.actionError ?? "")
+      }
     }
   }
 
@@ -305,13 +311,15 @@ private struct ComputerTitle: View {
   let host: HostModel
 
   var body: some View {
-    HStack(spacing: 4) {
-      HostIcon(host.info, size: 12, relativeTo: .footnote)
-      Text(verbatim: host.displayName).lineLimit(1)
+    WithPerceptionTracking {
+      HStack(spacing: 4) {
+        HostIcon(host.info, size: 12, relativeTo: .footnote)
+        Text(verbatim: host.displayName).lineLimit(1)
+      }
+      .fontWeight(.regular)
+      .opacity(host.state.isConnected ? 1 : 0.6)
+      .accessibilityElement(children: .combine)
     }
-    .fontWeight(.regular)
-    .opacity(host.state.isConnected ? 1 : 0.6)
-    .accessibilityElement(children: .combine)
   }
 }
 
@@ -339,33 +347,35 @@ struct RoutineRunScreen: View {
   let host: HostModel
 
   var body: some View {
-    SessionScreen(model: host.session(ref.sessionId))
-      .safeAreaInset(edge: .top, spacing: 0) {
-        HStack(spacing: 9) {
-          Image(icon: .repeat).font(.footnote.weight(.medium)).foregroundStyle(Palette.ink3)
-          Group {
-            if let at = ref.runTime {
-              Text(
-                "**\(ref.routineName)** · run of \(RoutineFormat.when(at, midSentence: true)) · \(RoutineFormat.levelName(ref.level).lowercased())"
-              )
-            } else {
-              Text("**\(ref.routineName)** · \(RoutineFormat.levelName(ref.level).lowercased())")
+    WithPerceptionTracking {
+      SessionScreen(model: host.session(ref.sessionId))
+        .safeAreaInset(edge: .top, spacing: 0) {
+          HStack(spacing: 9) {
+            Image(icon: .repeat).font(.footnote.weight(.medium)).foregroundStyle(Palette.ink3)
+            Group {
+              if let at = ref.runTime {
+                Text(
+                  "**\(ref.routineName)** · run of \(RoutineFormat.when(at, midSentence: true)) · \(RoutineFormat.levelName(ref.level).lowercased())"
+                )
+              } else {
+                Text("**\(ref.routineName)** · \(RoutineFormat.levelName(ref.level).lowercased())")
+              }
             }
+            .lineLimit(1)
+            Spacer(minLength: 0)
           }
-          .lineLimit(1)
-          Spacer(minLength: 0)
+          .font(.system(size: 13))
+          .foregroundStyle(Palette.ink2)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 9)
+          .hairlineCard(radius: 12)
+          .padding(.horizontal, 16)
+          .padding(.top, 4)
+          .padding(.bottom, 8)
+          .background(Palette.app)
+          .accessibilityElement(children: .combine)
         }
-        .font(.system(size: 13))
-        .foregroundStyle(Palette.ink2)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .hairlineCard(radius: 12)
-        .padding(.horizontal, 16)
-        .padding(.top, 4)
-        .padding(.bottom, 8)
-        .background(Palette.app)
-        .accessibilityElement(children: .combine)
-      }
+    }
   }
 }
 
@@ -392,7 +402,7 @@ extension View {
 
 /// The routines of each host as last read, kept current by the host's events while the
 /// Routines pages show.
-@Observable
+@Perceptible
 final class RoutinesStore {
   struct HostRoutines {
     var routines: [Routine]?

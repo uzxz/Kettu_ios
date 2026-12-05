@@ -15,7 +15,7 @@ struct TaskActions {
 /// the task, which moves nothing; an ended task says how it ended there instead.
 struct TaskScreen: View {
   @State private var model: TaskPageModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var chart = true
@@ -40,132 +40,136 @@ struct TaskScreen: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    Group {
-      if let view = model.view {
-        page(view)
-      } else if model.removed {
-        KettuContentUnavailableView {
-          Label("This task is gone", icon: .flowchart)
-        } description: {
-          Text("It was deleted, or its computer no longer lists it.")
-        }
-      } else if let failure = model.failure {
-        KettuContentUnavailableView {
-          Label("Couldn't open this task", icon: .alert)
-        } description: {
-          Text(failure)
-        } actions: {
-          Button("Try again") { Task { await model.read() } }.buttonStyle(.primary)
-        }
-      } else if !host.state.isConnected && host.loaded {
-        KettuContentUnavailableView {
-          Label("Couldn't open this task", icon: .wifiOff)
-        } description: {
-          Text("Its computer isn't connected. It shows again once it is.")
-        }
-      } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-      }
-    }
-    .background(Palette.app)
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
-    .toolbar {
-      if let summary = model.summary {
-        ToolbarItem(placement: .principal) { titleButton(summary) }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button {
-            toggle(.panel)
-          } label: {
-            PanelButtonLabel(dot: panelSummary.hasNew)
+    WithPerceptionTracking {
+      Group {
+        if let view = model.view {
+          page(view)
+        } else if model.removed {
+          KettuContentUnavailableView {
+            Label("This task is gone", icon: .flowchart)
+          } description: {
+            Text("It was deleted, or its computer no longer lists it.")
           }
-          .accessibilityLabel("Task panel")
+        } else if let failure = model.failure {
+          KettuContentUnavailableView {
+            Label("Couldn't open this task", icon: .alert)
+          } description: {
+            Text(failure)
+          } actions: {
+            Button("Try again") { Task { await model.read() } }.buttonStyle(.primary)
+          }
+        } else if !host.state.isConnected && host.loaded {
+          KettuContentUnavailableView {
+            Label("Couldn't open this task", icon: .wifiOff)
+          } description: {
+            Text("Its computer isn't connected. It shows again once it is.")
+          }
+        } else {
+          ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
       }
-    }
-    .navigationBarTitleDisplayMode(.inline)
-    .allowsHitTesting(menu == nil)
-    .overlay {
-      if menu != nil {
-        Color.black.opacity(0.001).ignoresSafeArea()
-          .onTapGesture(perform: closeMenu)
-          .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
-          .accessibilityHidden(true)
-      }
-    }
-    .overlay(alignment: .topTrailing) {
-      if menu == .panel {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 2
-          )
-          panelMenu(maxHeight: maxHeight)
-            .padding(.trailing, 14)
-            .padding(.top, 2)
-            .frame(maxWidth: .infinity, alignment: .topTrailing)
+      .background(Palette.app)
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
+      .toolbar {
+        if let summary = model.summary {
+          ToolbarItem(placement: .principal) { titleButton(summary) }
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              toggle(.panel)
+            } label: {
+              PanelButtonLabel(dot: panelSummary.hasNew)
+            }
+            .accessibilityLabel("Task panel")
+          }
         }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
       }
-    }
-    .kettuNavigationDestination(item: $panel) { item in
-      TaskPanelPage(panel: item, model: model, session: stepSession)
-    }
-    .kettuNavigationDestination(item: $stepOpened) { opened in
-      SessionScreen(model: host.session(opened.id)).environment(\.taskBelow, model.taskId)
-    }
-    .kettuOnChange(of: panel) { _, next in if next != nil { menu = nil } }
-    .kettuOnChange(of: stepOpened) { _, next in if next != nil { menu = nil } }
-    .onDisappear { menu = nil }
-    .sheet(item: $picking) { target in pickSheet(target) }
-    .task { await model.start() }
-    .task(id: worktree) {
-      guard let worktree, let sessionId = stepSession?.id else { return }
-      await panelSummary.follow(host, projectPath: worktree, sessionId: sessionId)
-    }
-    .kettuOnChange(of: model.summary?.unread, initial: true) { _, unread in
-      // Shown, it counts as read; marked unread here, it stays so.
-      guard unread == true, !markedRead else { return }
-      markedRead = true
-      Task { await model.update(unread: false) }
-    }
-    .kettuOnChange(of: model.removed) { _, removed in
-      if removed && model.view != nil { dismiss() }
-    }
-    .textAlert(
-      "Rename task", isPresented: $renaming, text: model.summary?.title ?? "", placeholder: "Title", confirm: "Rename"
-    ) { title in
-      let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-      guard !trimmed.isEmpty, trimmed != model.summary?.title else { return }
-      Task { await model.update(title: String(trimmed.prefix(120))) }
-    }
-    .alert(Text("Cancel \u{201C}\(model.summary?.title ?? "")\u{201D}?"), isPresented: $cancelling) {
-      Button("Cancel task", role: .destructive) { Task { await model.cancel() } }
-      Button("Keep running", role: .cancel) {}
-    } message: {
-      Text(
-        model.summary?.branch == nil
-          ? "The steps at work stop. Their sessions stay, so you can read what was done."
-          : "The steps at work stop. Their sessions, the task's worktree and its branch stay.")
-    }
-    .alert(Text("Delete \u{201C}\(model.summary?.title ?? "")\u{201D}?"), isPresented: $deleting) {
-      Button("Delete", role: .destructive) {
-        Task { if await model.delete() { dismiss() } }
+      .navigationBarTitleDisplayMode(.inline)
+      .allowsHitTesting(menu == nil)
+      .overlay {
+        if menu != nil {
+          Color.black.opacity(0.001).ignoresSafeArea()
+            .onTapGesture(perform: closeMenu)
+            .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closeMenu() })
+            .accessibilityHidden(true)
+        }
       }
-      Button("Cancel", role: .cancel) {}
-    } message: {
-      if let branch = model.summary?.branch {
-        Text("The task and its steps' sessions can't be restored. The branch \(branch) and its worktree stay.")
-      } else {
-        Text("The task and its steps' sessions can't be restored. Archive keeps them.")
+      .overlay(alignment: .topTrailing) {
+        if menu == .panel {
+          GeometryReader { geometry in
+            let maxHeight = FloatingMenuLayout.maxHeightBelow(
+              containerHeight: geometry.size.height,
+              topOffset: 2
+            )
+            panelMenu(maxHeight: maxHeight)
+              .padding(.trailing, 14)
+              .padding(.top, 2)
+              .frame(maxWidth: .infinity, alignment: .topTrailing)
+          }
+          .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .topTrailing).combined(with: .opacity))
+        }
       }
-    }
-    .alert(
-      "Something went wrong",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
-    ) {
-      Button("OK", role: .cancel) {}
-    } message: {
-      Text(model.actionError ?? "")
+      .kettuNavigationDestination(item: $panel) { item in
+        TaskPanelPage(panel: item, model: model, session: stepSession)
+      }
+      .kettuNavigationDestination(item: $stepOpened) { opened in
+        WithPerceptionTracking {
+          SessionScreen(model: host.session(opened.id)).environment(\.taskBelow, model.taskId)
+        }
+      }
+      .kettuOnChange(of: panel) { _, next in if next != nil { menu = nil } }
+      .kettuOnChange(of: stepOpened) { _, next in if next != nil { menu = nil } }
+      .onDisappear { menu = nil }
+      .sheet(item: $picking) { target in pickSheet(target) }
+      .task { await model.start() }
+      .task(id: worktree) {
+        guard let worktree, let sessionId = stepSession?.id else { return }
+        await panelSummary.follow(host, projectPath: worktree, sessionId: sessionId)
+      }
+      .kettuOnChange(of: model.summary?.unread, initial: true) { _, unread in
+        // Shown, it counts as read; marked unread here, it stays so.
+        guard unread == true, !markedRead else { return }
+        markedRead = true
+        Task { await model.update(unread: false) }
+      }
+      .kettuOnChange(of: model.removed) { _, removed in
+        if removed && model.view != nil { dismiss() }
+      }
+      .textAlert(
+        "Rename task", isPresented: $renaming, text: model.summary?.title ?? "", placeholder: "Title", confirm: "Rename"
+      ) { title in
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != model.summary?.title else { return }
+        Task { await model.update(title: String(trimmed.prefix(120))) }
+      }
+      .alert(Text("Cancel \u{201C}\(model.summary?.title ?? "")\u{201D}?"), isPresented: $cancelling) {
+        Button("Cancel task", role: .destructive) { Task { await model.cancel() } }
+        Button("Keep running", role: .cancel) {}
+      } message: {
+        Text(
+          model.summary?.branch == nil
+            ? "The steps at work stop. Their sessions stay, so you can read what was done."
+            : "The steps at work stop. Their sessions, the task's worktree and its branch stay.")
+      }
+      .alert(Text("Delete \u{201C}\(model.summary?.title ?? "")\u{201D}?"), isPresented: $deleting) {
+        Button("Delete", role: .destructive) {
+          Task { if await model.delete() { dismiss() } }
+        }
+        Button("Cancel", role: .cancel) {}
+      } message: {
+        if let branch = model.summary?.branch {
+          Text("The task and its steps' sessions can't be restored. The branch \(branch) and its worktree stay.")
+        } else {
+          Text("The task and its steps' sessions can't be restored. Archive keeps them.")
+        }
+      }
+      .alert(
+        "Something went wrong",
+        isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      ) {
+        Button("OK", role: .cancel) {}
+      } message: {
+        Text(model.actionError ?? "")
+      }
     }
   }
 
@@ -477,42 +481,44 @@ private struct TaskComposer: View {
   private var canSend: Bool { connected && !sending && draft.noteValue != nil }
 
   var body: some View {
-    ComposerTray(dimmed: !connected) {
-      VStack(alignment: .leading, spacing: 8) {
-        Group {
-          if connected {
-            PlainTextEditor(
-              placeholder: "Add to the task for the running step and every step after it", text: $draft,
-              lines: 2...6, isFocused: $focused, style: .callout,
-              returnToSend: returnToSend, canSubmit: canSend, onSubmit: send)
-          } else {
-            Text("You can add when \(model.host.displayName) is back")
-              .font(.callout)
-              .foregroundStyle(Palette.faint)
-              .lineLimit(2, reservesSpace: true)
-              .frame(maxWidth: .infinity, alignment: .leading)
+    WithPerceptionTracking {
+      ComposerTray(dimmed: !connected) {
+        VStack(alignment: .leading, spacing: 8) {
+          Group {
+            if connected {
+              PlainTextEditor(
+                placeholder: "Add to the task for the running step and every step after it", text: $draft,
+                lines: 2...6, isFocused: $focused, style: .callout,
+                returnToSend: returnToSend, canSubmit: canSend, onSubmit: send)
+            } else {
+              Text("You can add when \(model.host.displayName) is back")
+                .font(.callout)
+                .foregroundStyle(Palette.faint)
+                .lineLimit(2, reservesSpace: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
           }
+          .padding(.horizontal, 8)
+          HStack {
+            Spacer(minLength: 0)
+            Button("Add", action: send)
+              .font(.system(size: 16, weight: .medium))
+              .foregroundStyle(canSend ? Palette.control : Palette.ink2)
+              .buttonStyle(.plain)
+              .frame(minWidth: 44, minHeight: 34)
+              .disabled(!canSend)
+              .accessibilityLabel("Add to the task")
+          }
+          .padding(.trailing, 6)
         }
-        .padding(.horizontal, 8)
-        HStack {
-          Spacer(minLength: 0)
-          Button("Add", action: send)
-            .font(.system(size: 16, weight: .medium))
-            .foregroundStyle(canSend ? Palette.control : Palette.ink2)
-            .buttonStyle(.plain)
-            .frame(minWidth: 44, minHeight: 34)
-            .disabled(!canSend)
-            .accessibilityLabel("Add to the task")
+      } row: {
+        if let branch = view.branch {
+          Image(icon: .branch)
+          Text(verbatim: branch).lineLimit(1).truncationMode(.middle).layoutPriority(1)
         }
-        .padding(.trailing, 6)
+        Spacer(minLength: 6)
+        Text("Adding doesn't advance the flow").foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
       }
-    } row: {
-      if let branch = view.branch {
-        Image(icon: .branch)
-        Text(verbatim: branch).lineLimit(1).truncationMode(.middle).layoutPriority(1)
-      }
-      Spacer(minLength: 6)
-      Text("Adding doesn't advance the flow").foregroundStyle(.tertiary).lineLimit(1).minimumScaleFactor(0.8)
     }
   }
 
@@ -542,19 +548,21 @@ private struct TaskEndedBar: View {
   }
 
   var body: some View {
-    let done = view.status == .done
-    HStack(spacing: 8) {
-      Image(icon: done ? .checkCircle : .stopCircle).font(Typography.icon(18))
-        .foregroundStyle(done ? Palette.ok : Palette.ink3)
-      line.lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
+    WithPerceptionTracking {
+      let done = view.status == .done
+      HStack(spacing: 8) {
+        Image(icon: done ? .checkCircle : .stopCircle).font(Typography.icon(18))
+          .foregroundStyle(done ? Palette.ok : Palette.ink3)
+        line.lineLimit(1).minimumScaleFactor(0.8).truncationMode(.middle)
+      }
+      .font(.system(size: 15))
+      .foregroundStyle(Palette.ink2)
+      .padding(.horizontal, 18)
+      .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+      .kettuGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous), fallback: .tray)
+      .padding(.horizontal, 8)
+      .padding(.bottom, 4)
     }
-    .font(.system(size: 15))
-    .foregroundStyle(Palette.ink2)
-    .padding(.horizontal, 18)
-    .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
-    .kettuGlass(in: RoundedRectangle(cornerRadius: 30, style: .continuous), fallback: .tray)
-    .padding(.horizontal, 8)
-    .padding(.bottom, 4)
   }
 
   private var line: Text {

@@ -6,7 +6,7 @@ import SwiftUI
 /// dragging picks a bar; the header then shows that period's numbers and each agent's share, which
 /// on a phone stand in for the desktop's tooltip. Each agent in the legend shows or hides it.
 struct TrendCard: View {
-  @Bindable var model: UsagePageModel
+  @Perception.Bindable var model: UsagePageModel
   let page: UsagePage
   let days: [DayTotal]
   let names: UsageNames
@@ -27,24 +27,26 @@ struct TrendCard: View {
   }
 
   var body: some View {
-    let (unit, bars, totals) = trend
-    let all = UsageCalendar.series(bars, order: order)
-    let shown = all.filter { !hidden.contains($0) }.isEmpty ? all : all.filter { !hidden.contains($0) }
-    let now = Date.now.timeIntervalSince1970 * 1000
-    let picked = bars.firstIndex { $0.from == model.selected }
-    VStack(alignment: .leading, spacing: 0) {
-      UsageCardHeader(
-        title: Text("Trend"), note: Text("\(unitName(unit)) · \(UsageNaming.long(model.range, page: page))"))
-      if let picked {
-        pickedLine(bars[picked], unit: unit, series: shown, totals: totals)
-          .padding(.top, 8)
+    WithPerceptionTracking {
+      let (unit, bars, totals) = trend
+      let all = UsageCalendar.series(bars, order: order)
+      let shown = all.filter { !hidden.contains($0) }.isEmpty ? all : all.filter { !hidden.contains($0) }
+      let now = Date.now.timeIntervalSince1970 * 1000
+      let picked = bars.firstIndex { $0.from == model.selected }
+      VStack(alignment: .leading, spacing: 0) {
+        UsageCardHeader(
+          title: Text("Trend"), note: Text("\(unitName(unit)) · \(UsageNaming.long(model.range, page: page))"))
+        if let picked {
+          pickedLine(bars[picked], unit: unit, series: shown, totals: totals)
+            .padding(.top, 8)
+        }
+        chart(bars: bars, unit: unit, series: shown, picked: picked, now: now)
+          .padding(.top, 10)
+        legend(all, bars: bars)
+          .padding(.top, 10)
       }
-      chart(bars: bars, unit: unit, series: shown, picked: picked, now: now)
-        .padding(.top, 10)
-      legend(all, bars: bars)
-        .padding(.top, 10)
+      .kitCard()
     }
-    .kitCard()
   }
 
   private func unitName(_ unit: TrendUnit) -> String {
@@ -297,29 +299,31 @@ struct TimeOfDayCard: View {
   let page: UsagePage
 
   var body: some View {
-    let kind = model.metric.kind(model.scope)
-    let values = UsageCalendar.hourValues(
-      page.summary.clock, agent: model.agent, metric: model.metric, scope: model.scope)
-    let most = values.max() ?? 0
-    let peak = most > 0 ? values.firstIndex(of: most) : nil
-    let span =
-      page.hours != nil ? String(localized: "Last 30 days") : UsageFormat.range(page.clock, calendar: page.calendar)
-    VStack(alignment: .leading, spacing: 0) {
-      UsageCardHeader(
-        title: Text("Time of day"),
-        note: peak.map { Text("\(span) · busiest \(UsageFormat.hourSpan($0))") } ?? Text(verbatim: span))
-      if let peak {
-        chart(values, peak: peak, kind: kind)
-          .padding(.top, 10)
-        if let busiest = UsageCalendar.busiestHours(values) {
-          caption(busiest, total: values.reduce(0, +), kind: kind)
-            .padding(.top, 8)
+    WithPerceptionTracking {
+      let kind = model.metric.kind(model.scope)
+      let values = UsageCalendar.hourValues(
+        page.summary.clock, agent: model.agent, metric: model.metric, scope: model.scope)
+      let most = values.max() ?? 0
+      let peak = most > 0 ? values.firstIndex(of: most) : nil
+      let span =
+        page.hours != nil ? String(localized: "Last 30 days") : UsageFormat.range(page.clock, calendar: page.calendar)
+      VStack(alignment: .leading, spacing: 0) {
+        UsageCardHeader(
+          title: Text("Time of day"),
+          note: peak.map { Text("\(span) · busiest \(UsageFormat.hourSpan($0))") } ?? Text(verbatim: span))
+        if let peak {
+          chart(values, peak: peak, kind: kind)
+            .padding(.top, 10)
+          if let busiest = UsageCalendar.busiestHours(values) {
+            caption(busiest, total: values.reduce(0, +), kind: kind)
+              .padding(.top, 8)
+          }
+        } else {
+          UsageNothing(cost: kind == .cost)
         }
-      } else {
-        UsageNothing(cost: kind == .cost)
       }
+      .kitCard()
     }
-    .kitCard()
   }
 
   private func chart(_ values: [Double], peak: Int, kind: UsageMetric.Kind) -> some View {

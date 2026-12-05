@@ -1,10 +1,9 @@
 import KettuKit
-import Observation
 import SwiftUI
 import UIKit
 
 /// One host as the device sees it: its connection, its lists and the sessions open on screen.
-@Observable
+@Perceptible
 final class HostModel: Identifiable {
   /// The host as the lists show it, its name, system and version as it last said.
   private(set) var info: HostInfo
@@ -34,12 +33,12 @@ final class HostModel: Identifiable {
   private(set) var refusedAccount: String?
   /// The host's lists as this device keeps them. Views read the copies of each list below, so a
   /// change to one session's summary redraws only what reads the summaries.
-  @ObservationIgnored private var cache = HostCache() {
+  @PerceptionIgnored private var cache = HostCache() {
     didSet { publish() }
   }
   private(set) var summaries: [String: SessionSummary] = [:]
   /// The same summaries, each observed on its own, for the rows that show one session's.
-  @ObservationIgnored private let summaryById = ObservedByKey<String, SessionSummary>()
+  @PerceptionIgnored private let summaryById = ObservedByKey<String, SessionSummary>()
   /// The host's workflow tasks; empty on a host from before them.
   private(set) var tasks: [String: TaskSummary] = [:]
   /// The host's Bots, dispatch requests, and installed plugin Bot channels; empty on older hosts.
@@ -48,16 +47,16 @@ final class HostModel: Identifiable {
   private(set) var botChannels: [BotChannelView] = []
   /// 跨机目标主机与托管项目快照缓存（来自 `bots.listTargets`）。
   private(set) var botTargets: [BotHostTarget] = []
-  @ObservationIgnored private var botAvatarImages: [String: UIImage] = [:]
+  @PerceptionIgnored private var botAvatarImages: [String: UIImage] = [:]
   /// Home's tree, built whole when a session moves in it or the tasks change, and otherwise only
   /// the parents whose sessions changed are built again.
   private(set) var cachedHomeTree: [HomeNode] = []
   /// The same parents by Home's groups, in the order each shows.
   private(set) var homeGroups = HomeGroups()
-  @ObservationIgnored private var homeIndex = HomeTreeIndex()
-  @ObservationIgnored private var homeTotals = HomeTotals()
+  @PerceptionIgnored private var homeIndex = HomeTreeIndex()
+  @PerceptionIgnored private var homeTotals = HomeTotals()
   /// The cache's revision of the summaries last published.
-  @ObservationIgnored private var summaryRevision = 0
+  @PerceptionIgnored private var summaryRevision = 0
   /// 供 Tab 角标与后台整理订阅的细粒度计数标量，数值未变时不触发根视图重建。
   private(set) var cachedNeedsYouCount = 0
   private(set) var cachedWaitingCount = 0
@@ -86,12 +85,12 @@ final class HostModel: Identifiable {
   /// last said; the host's own window and other devices, never this one.
   private(set) var viewers: [String: [SessionViewer]] = [:]
   /// Open desktop browser tabs reported to the host for watched sessions.
-  @ObservationIgnored let browserTabs = SessionBrowserTabs()
-  @ObservationIgnored let screens: SessionScreens
+  @PerceptionIgnored let browserTabs = SessionBrowserTabs()
+  @PerceptionIgnored let screens: SessionScreens
   /// The app it belongs to, for what the other computers know, such as an account's newest limits.
-  @ObservationIgnored weak var app: AppModel?
+  @PerceptionIgnored weak var app: AppModel?
   /// 已创建的管理模型缓存，用于在不触发懒初始化的前提下同步连接状态变更。
-  @ObservationIgnored private var createdAdmin: HostAdminModel?
+  @PerceptionIgnored private var createdAdmin: HostAdminModel?
   /// What the owner manages on the host, read once a page first asks.
   var admin: HostAdminModel {
     if let createdAdmin { return createdAdmin }
@@ -107,46 +106,46 @@ final class HostModel: Identifiable {
     return !admin.updateTracker.isRestartTimedOut()
   }
   /// The pull requests and issues its replies name.
-  @ObservationIgnored private(set) lazy var references = GitHubReferences(host: self)
+  @PerceptionIgnored private(set) lazy var references = GitHubReferences(host: self)
   /// Its load, while something on screen follows it.
-  @ObservationIgnored private(set) lazy var load = HostLoadModel(host: self)
+  @PerceptionIgnored private(set) lazy var load = HostLoadModel(host: self)
 
-  @ObservationIgnored private var sessionModels: [String: SessionModel] = [:]
+  @PerceptionIgnored private var sessionModels: [String: SessionModel] = [:]
   /// The sessions whose screens were in front last, the latest last: their threads stay when no
   /// screen shows them, so going back to one draws it at once.
-  @ObservationIgnored private var recentSessions: [String] = []
+  @PerceptionIgnored private var recentSessions: [String] = []
   /// How many sessions keep their threads once left, besides those a screen holds.
   static let keptThreads = 5
   /// The host's summaries say when a running turn started and how far its plan got, so Home reads
   /// no session's thread for them.
   private(set) var reportsRunState = false
-  @ObservationIgnored private var task: Task<Void, Never>?
+  @PerceptionIgnored private var task: Task<Void, Never>?
   /// Active full reload triggered by a non-resumed connection; cancelled when a newer connect or disconnect occurs.
-  @ObservationIgnored private var reloadTask: Task<Void, Never>?
+  @PerceptionIgnored private var reloadTask: Task<Void, Never>?
   /// Monotonic counter invalidating stale reload tasks across rapid relay hops and reconnects.
-  @ObservationIgnored private var reloadGeneration = 0
+  @PerceptionIgnored private var reloadGeneration = 0
   /// Coalesces deferred off-screen thread release onto the next main-actor turn.
-  @ObservationIgnored private var pendingReleaseThreads = false
+  @PerceptionIgnored private var pendingReleaseThreads = false
   /// 存量未登录 daemon 后台静默补登任务与退避状态。
-  @ObservationIgnored private var daemonBackfillTask: Task<Void, Never>?
-  @ObservationIgnored private var daemonBackfillLimitHit = false
-  @ObservationIgnored private var listeners: [UUID: AsyncStream<JSONValue>.Continuation] = [:]
-  @ObservationIgnored private var followers: [UUID: AsyncStream<HostUpdate>.Continuation] = [:]
-  @ObservationIgnored private var terminalFeed: AsyncStream<ChannelMessage>.Continuation?
-  @ObservationIgnored private var deviceFeed: AsyncStream<ChannelMessage>.Continuation?
+  @PerceptionIgnored private var daemonBackfillTask: Task<Void, Never>?
+  @PerceptionIgnored private var daemonBackfillLimitHit = false
+  @PerceptionIgnored private var listeners: [UUID: AsyncStream<JSONValue>.Continuation] = [:]
+  @PerceptionIgnored private var followers: [UUID: AsyncStream<HostUpdate>.Continuation] = [:]
+  @PerceptionIgnored private var terminalFeed: AsyncStream<ChannelMessage>.Continuation?
+  @PerceptionIgnored private var deviceFeed: AsyncStream<ChannelMessage>.Continuation?
   /// Where the lists and threads are saved; nil once the host is removed, so nothing is saved again.
-  @ObservationIgnored private(set) var deviceCache: DeviceCache?
+  @PerceptionIgnored private(set) var deviceCache: DeviceCache?
   /// Where its sessions' drafts are kept; nil once the host is removed, like the cache.
-  @ObservationIgnored private var drafts: DraftStore?
+  @PerceptionIgnored private var drafts: DraftStore?
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
-  @ObservationIgnored private var listsDropped = false
+  @PerceptionIgnored private var listsDropped = false
   /// 本次运行周期是否已与主机完成至少一次在线会话列表同步（冷启动仅从磁盘恢复时为 false，确保首次传 since=0 拉全量基线）。
-  @ObservationIgnored private var hasLiveSessionSync = false
+  @PerceptionIgnored private var hasLiveSessionSync = false
   /// The host kept the session through the drop: the next connection reads nothing again.
-  @ObservationIgnored private var resuming = false
+  @PerceptionIgnored private var resuming = false
   /// Attachment records of messages dropped while the host was away, removed once it is back.
-  @ObservationIgnored private var unusedAttachments: [String] = []
+  @PerceptionIgnored private var unusedAttachments: [String] = []
 
   var id: String { info.id }
 
@@ -312,10 +311,10 @@ final class HostModel: Identifiable {
   }
 
   /// The start the prepared session held is for.
-  @ObservationIgnored private var preparedKey: String?
+  @PerceptionIgnored private var preparedKey: String?
   /// How many New session pages want a prepared session for each start. The host answers every
   /// request for the same start with the same session, so it goes only once no page wants it.
-  @ObservationIgnored private var preparedClaims: [String: Int] = [:]
+  @PerceptionIgnored private var preparedClaims: [String: Int] = [:]
 
   func claimPrepared(_ key: String) { preparedClaims[key, default: 0] += 1 }
 
@@ -733,7 +732,7 @@ final class HostModel: Identifiable {
   }
 
   /// Coalesces off-screen thread releases onto the next main-actor turn so UI transitions never
-  /// synchronously mutate unrelated `@Observable` session models inside SwiftUI/UIKit layout passes.
+  /// synchronously mutate unrelated `@Perceptible` session models inside SwiftUI/UIKit layout passes.
   func scheduleReleaseThreads() {
     guard !pendingReleaseThreads else { return }
     pendingReleaseThreads = true

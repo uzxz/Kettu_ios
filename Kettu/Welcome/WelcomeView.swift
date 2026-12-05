@@ -32,7 +32,7 @@ enum OnboardingWay: String {
 /// and its buttons at the bottom. Steps change with the house blur-rise while the stage
 /// cross-fades. Leaving midway comes back to the same step.
 struct WelcomeView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.webAuthenticationSession) private var webAuthenticationSession
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage("onboardingSteps") private var savedSteps = ""
@@ -50,73 +50,75 @@ struct WelcomeView: View {
   private var previous: OnboardingStep? { steps.dropLast().last }
 
   var body: some View {
-    GeometryReader { proxy in
-      let stage = onboardingStageHeight(step.stage, in: proxy)
-      ZStack(alignment: .top) {
-        OnboardingInk.page
-        stageView
-          .frame(height: stage)
-          .frame(maxWidth: .infinity)
-          .clipped()
-          .id(step)
-          .transition(.opacity.animation(.easeInOut(duration: reduceMotion ? 0.25 : 0.4)))
-        content
-          .padding(.top, stage)
-          .padding(.bottom, proxy.safeAreaInsets.bottom)
-          .id(step)
-          .transition(stepTransition)
+    WithPerceptionTracking {
+      GeometryReader { proxy in
+        let stage = onboardingStageHeight(step.stage, in: proxy)
+        ZStack(alignment: .top) {
+          OnboardingInk.page
+          stageView
+            .frame(height: stage)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .id(step)
+            .transition(.opacity.animation(.easeInOut(duration: reduceMotion ? 0.25 : 0.4)))
+          content
+            .padding(.top, stage)
+            .padding(.bottom, proxy.safeAreaInsets.bottom)
+            .id(step)
+            .transition(stepTransition)
+        }
+        .ignoresSafeArea(.container)
       }
-      .ignoresSafeArea(.container)
-    }
-    .overlay(alignment: .topLeading) {
-      if steps.count > 1 {
-        StartCornerButton(icon: .back, label: "Back", action: back)
-          .padding(.leading, 16)
-          .padding(.top, 2)
-          .transition(.opacity)
+      .overlay(alignment: .topLeading) {
+        if steps.count > 1 {
+          StartCornerButton(icon: .back, label: "Back", action: back)
+            .padding(.leading, 16)
+            .padding(.top, 2)
+            .transition(.opacity)
+        }
       }
-    }
-    .overlay(alignment: .topTrailing) {
-      if step == .welcome {
-        OnboardingLanguageButton()
-          .padding(.trailing, 16)
-          .padding(.top, 6)
-          .transition(.opacity)
+      .overlay(alignment: .topTrailing) {
+        if step == .welcome {
+          OnboardingLanguageButton()
+            .padding(.trailing, 16)
+            .padding(.top, 6)
+            .transition(.opacity)
+        }
       }
-    }
-    .overlay(alignment: .leading) {
-      // The system's swipe back, for a flow that changes its steps in place.
-      if steps.count > 1 {
-        Color.clear
-          .frame(width: 20)
-          .contentShape(Rectangle())
-          .gesture(
-            DragGesture(minimumDistance: 16).onEnded { drag in
-              if drag.translation.width > 60 && abs(drag.translation.height) < 90 { back() }
-            })
+      .overlay(alignment: .leading) {
+        // The system's swipe back, for a flow that changes its steps in place.
+        if steps.count > 1 {
+          Color.clear
+            .frame(width: 20)
+            .contentShape(Rectangle())
+            .gesture(
+              DragGesture(minimumDistance: 16).onEnded { drag in
+                if drag.translation.width > 60 && abs(drag.translation.height) < 90 { back() }
+              })
+        }
       }
+      .alert(
+        "Couldn't sign in", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
+        presenting: failure
+      ) { _ in
+        Button("OK", role: .cancel) {}
+      } message: { failure in
+        Text(failure.notice)
+      }
+      .fullScreenCover(item: $pairing) { pairing in
+        PairingView(app: app, link: pairing.link, onboarding: way ?? .local, close: pairingClosed)
+      }
+      .onOpenURL { app.openPairing($0) }
+      .kettuOnChange(of: app.openedPairing?.id, initial: true) {
+        // A link opened from another app takes the place of a pairing page already open.
+        guard let request = app.openedPairing else { return }
+        app.openedPairing = nil
+        pairing = request
+      }
+      .onAppear(perform: restore)
+      .kettuOnChange(of: steps) { savedSteps = steps.map(\.rawValue).joined(separator: ",") }
+      .kettuOnChange(of: way) { savedWay = way?.rawValue ?? "" }
     }
-    .alert(
-      "Couldn't sign in", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } }),
-      presenting: failure
-    ) { _ in
-      Button("OK", role: .cancel) {}
-    } message: { failure in
-      Text(failure.notice)
-    }
-    .fullScreenCover(item: $pairing) { pairing in
-      PairingView(app: app, link: pairing.link, onboarding: way ?? .local, close: pairingClosed)
-    }
-    .onOpenURL { app.openPairing($0) }
-    .kettuOnChange(of: app.openedPairing?.id, initial: true) {
-      // A link opened from another app takes the place of a pairing page already open.
-      guard let request = app.openedPairing else { return }
-      app.openedPairing = nil
-      pairing = request
-    }
-    .onAppear(perform: restore)
-    .kettuOnChange(of: steps) { savedSteps = steps.map(\.rawValue).joined(separator: ",") }
-    .kettuOnChange(of: way) { savedWay = way?.rawValue ?? "" }
   }
 
   // MARK: Steps
@@ -302,28 +304,30 @@ struct OnboardingRise: ViewModifier {
 
 /// The interface's language on the welcome step, as in Settings › Language.
 private struct OnboardingLanguageButton: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Menu {
-      Picker(selection: Binding(get: { app.language }, set: { app.language = $0 })) {
-        ForEach(AppLanguage.allCases) { choice in
-          choice.title.tag(choice)
+    WithPerceptionTracking {
+      Menu {
+        Picker(selection: Binding(get: { app.language }, set: { app.language = $0 })) {
+          ForEach(AppLanguage.allCases) { choice in
+            choice.title.tag(choice)
+          }
+        } label: {
+          Text("Language")
         }
       } label: {
-        Text("Language")
+        HStack(spacing: 5) {
+          Image(icon: .language).font(.system(size: 18))
+          app.language.shownName.font(.subheadline.weight(.medium))
+          Image(icon: .chevronDown).font(.system(size: 14))
+        }
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 14)
+        .frame(height: 36)
+        .kettuGlass(in: Capsule(), interactive: true)
       }
-    } label: {
-      HStack(spacing: 5) {
-        Image(icon: .language).font(.system(size: 18))
-        app.language.shownName.font(.subheadline.weight(.medium))
-        Image(icon: .chevronDown).font(.system(size: 14))
-      }
-      .foregroundStyle(Palette.ink)
-      .padding(.horizontal, 14)
-      .frame(height: 36)
-      .kettuGlass(in: Capsule(), interactive: true)
+      .accessibilityLabel("Language")
     }
-    .accessibilityLabel("Language")
   }
 }

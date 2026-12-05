@@ -12,25 +12,27 @@ struct ProblemReportCard: View {
   /// Drawn as the dock's answer: Don't send, Edit… and Send.
   var dock = false
   @Environment(\.answersInDock) private var inDock
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var busy: String?
   @State private var saving: ZipDocument?
   @State private var failure: String?
 
   var body: some View {
-    Group {
-      if dock { dockBody } else { card }
+    WithPerceptionTracking {
+      Group {
+        if dock { dockBody } else { card }
+      }
+      .task(id: model.host.state.isConnected) {
+        if model.host.state.isConnected { await model.host.refreshCloudEnabled() }
+      }
+      .fileExporter(
+        isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving,
+        contentType: .zip, defaultFilename: "kettu-report"
+      ) { result in
+        if case .success = result { answer("send", .saved) }
+      }
+      .failureAlert($failure, title: "Couldn't report the problem")
     }
-    .task(id: model.host.state.isConnected) {
-      if model.host.state.isConnected { await model.host.refreshCloudEnabled() }
-    }
-    .fileExporter(
-      isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving,
-      contentType: .zip, defaultFilename: "kettu-report"
-    ) { result in
-      if case .success = result { answer("send", .saved) }
-    }
-    .failureAlert($failure, title: "Couldn't report the problem")
   }
 
   private var dockBody: some View {
@@ -192,8 +194,10 @@ struct ProblemReportLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(
-      entry.outcome == .skipped ? .no : .ok, title, subject: entry.title, device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        entry.outcome == .skipped ? .no : .ok, title, subject: entry.title, device: model.otherDevice(entry.device))
+    }
   }
 
   private var title: String {

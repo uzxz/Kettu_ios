@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// What a session's panel menu opens, each a page of its own.
@@ -37,7 +36,7 @@ enum SessionPanel: String, Identifiable, CaseIterable, Hashable {
 /// followed as the host reports them, and the artifacts in the session's project and from the
 /// session, read again each time the host says its artifacts changed. What a part held when it was
 /// last opened is kept, so the panel button can show that something new landed.
-@Observable
+@Perceptible
 final class PanelSummary {
   /// The working tree's changes; nil until the repository is read, and for a folder that is not one.
   private(set) var changes: GitStatus.Changes?
@@ -130,23 +129,25 @@ struct SessionPanelPage: View {
   let session: SessionModel
 
   var body: some View {
-    Group {
-      switch panel {
-      case .files:
-        if let folder = session.folder { FilesPage(session: session, projectPath: folder) } else { ProgressView() }
-      case .changes:
-        if let folder = session.folder { ChangesPage(session: session, projectPath: folder) } else { ProgressView() }
-      case .artifacts:
-        ArtifactsView(
-          scope: (session.host.summary(session.id)?.projectPath ?? session.session?.projectPath).map {
-            .project(hostId: session.host.id, path: $0)
-          }, sessionId: session.id)
-      case .surfaces: SurfacesPage(session: session)
-      case .board: BoardPage(session: session)
-      case .subSessions: SubSessionsPage(session: session)
-      case .requests: RequestsPage(session: session)
+    WithPerceptionTracking {
+      Group {
+        switch panel {
+        case .files:
+          if let folder = session.folder { FilesPage(session: session, projectPath: folder) } else { ProgressView() }
+        case .changes:
+          if let folder = session.folder { ChangesPage(session: session, projectPath: folder) } else { ProgressView() }
+        case .artifacts:
+          ArtifactsView(
+            scope: (session.host.summary(session.id)?.projectPath ?? session.session?.projectPath).map {
+              .project(hostId: session.host.id, path: $0)
+            }, sessionId: session.id)
+        case .surfaces: SurfacesPage(session: session)
+        case .board: BoardPage(session: session)
+        case .subSessions: SubSessionsPage(session: session)
+        case .requests: RequestsPage(session: session)
+        }
       }
+      .kettuToolbarVisibility(.hidden, for: .tabBar)
     }
-    .kettuToolbarVisibility(.hidden, for: .tabBar)
   }
 }

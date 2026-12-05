@@ -94,58 +94,60 @@ struct ComposerQueue: View {
   }
 
   var body: some View {
-    ZStack(alignment: .top) {
-      if showsTopBar {
-        floatingTopBar
-          .frame(height: CGFloat(ComposerQueueStackLayout.topBarHeight))
-          .padding(.horizontal, CGFloat(ComposerQueueStackLayout.horizontalMargin))
-          .zIndex(200)
-          .transition(.opacity)
-      }
-
-      cardDeck
-    }
-    .frame(maxWidth: .infinity)
-    .frame(height: containerHeight, alignment: .top)
-    .mask {
-      if tuckedUnderTray {
-        VStack(spacing: 0) {
-          Color.black
-          LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
-            .frame(height: 8)
+    WithPerceptionTracking {
+      ZStack(alignment: .top) {
+        if showsTopBar {
+          floatingTopBar
+            .frame(height: CGFloat(ComposerQueueStackLayout.topBarHeight))
+            .padding(.horizontal, CGFloat(ComposerQueueStackLayout.horizontalMargin))
+            .zIndex(200)
+            .transition(.opacity)
         }
-      } else {
-        Rectangle()
+
+        cardDeck
       }
-    }
-    .padding(.bottom, -bottomTuck)
-    .animation(isDraggingStack ? nil : settleAnimation, value: effectiveOpen)
-    .animation(isDraggingStack ? nil : settleAnimation, value: scrollOffset)
-    .animation(settleAnimation, value: queue.count)
-    .animation(.easeOut(duration: 0.16), value: selected)
-    .kettuOnChange(of: queue.map(\.id)) { _, ids in
-      if ids.count <= 1 {
-        open = false
-        scrollOffset = 0
-      } else {
+      .frame(maxWidth: .infinity)
+      .frame(height: containerHeight, alignment: .top)
+      .mask {
+        if tuckedUnderTray {
+          VStack(spacing: 0) {
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+              .frame(height: 8)
+          }
+        } else {
+          Rectangle()
+        }
+      }
+      .padding(.bottom, -bottomTuck)
+      .animation(isDraggingStack ? nil : settleAnimation, value: effectiveOpen)
+      .animation(isDraggingStack ? nil : settleAnimation, value: scrollOffset)
+      .animation(settleAnimation, value: queue.count)
+      .animation(.easeOut(duration: 0.16), value: selected)
+      .kettuOnChange(of: queue.map(\.id)) { _, ids in
+        if ids.count <= 1 {
+          open = false
+          scrollOffset = 0
+        } else {
+          scrollOffset = ComposerQueueStackLayout.clampedOffset(
+            scrollOffset, count: ids.count, capacity: capacity)
+        }
+        if let selected, !ids.contains(selected) {
+          self.selected = nil
+        }
+      }
+      .kettuOnChange(of: capacity) { _, newCapacity in
         scrollOffset = ComposerQueueStackLayout.clampedOffset(
-          scrollOffset, count: ids.count, capacity: capacity)
+          scrollOffset, count: queue.count, capacity: newCapacity)
       }
-      if let selected, !ids.contains(selected) {
-        self.selected = nil
-      }
-    }
-    .kettuOnChange(of: capacity) { _, newCapacity in
-      scrollOffset = ComposerQueueStackLayout.clampedOffset(
-        scrollOffset, count: queue.count, capacity: newCapacity)
-    }
-    .kettuOnChange(of: open) { _, isOpen in
-      if !isOpen {
-        scrollOffset = 0
-        dragStartOffset = nil
-        isDraggingStack = false
-      } else {
-        selected = queue.first?.id
+      .kettuOnChange(of: open) { _, isOpen in
+        if !isOpen {
+          scrollOffset = 0
+          dragStartOffset = nil
+          isDraggingStack = false
+        } else {
+          selected = queue.first?.id
+        }
       }
     }
   }
@@ -447,124 +449,126 @@ private struct QueueStackCard: View {
   }
 
   var body: some View {
-    let contentAlpha = isFocused ? 1.0 : placement.contentOpacity
-    HStack(spacing: 8) {
-      Text(number, format: .number)
-        .font(.system(size: 11, weight: .semibold).monospacedDigit())
-        .foregroundStyle(isFocused ? Palette.primaryInk : Palette.ink3)
-        .frame(width: 18, height: 18)
-        .background(
-          isFocused ? Palette.primaryBg : Palette.card,
-          in: RoundedRectangle(cornerRadius: 6, style: .continuous)
-        )
-        .overlay {
-          if !isFocused {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-              .strokeBorder(Palette.lineStrong, lineWidth: 0.5)
-          }
-        }
-
-      VStack(alignment: .leading, spacing: 1) {
-        QueueSnippetText(snippet: item.previewSnippet)
-          .font(.system(size: 14))
-          .foregroundStyle(Palette.ink)
-          .lineLimit(1)
-          .truncationMode(.tail)
-
-        // Show origin metadata for comments, Kettu notices, remote devices, and other sessions.
-        if let comments = item.comments {
-          Text("\(comments.count) comments on passages")
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-        } else if item.kettu == true {
-          Text("From Kettu")
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-        } else if item.from == nil, let device = item.device, device.name != host.deviceName {
-          Text("From \(Text(verbatim: device.name).foregroundStyle(.secondary))")
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-        }
-        if let from = item.from {
-          HStack(spacing: 4) {
-            let sender = host.summary(from.sessionId)
-            if let sender { AgentMark(sender.agentId, size: 10) }
-            if let title = sender?.title ?? from.title {
-              Text("From \(Text(verbatim: title).foregroundStyle(.secondary))").lineLimit(1)
-            } else {
-              Text("From another session")
+    WithPerceptionTracking {
+      let contentAlpha = isFocused ? 1.0 : placement.contentOpacity
+      HStack(spacing: 8) {
+        Text(number, format: .number)
+          .font(.system(size: 11, weight: .semibold).monospacedDigit())
+          .foregroundStyle(isFocused ? Palette.primaryInk : Palette.ink3)
+          .frame(width: 18, height: 18)
+          .background(
+            isFocused ? Palette.primaryBg : Palette.card,
+            in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+          )
+          .overlay {
+            if !isFocused {
+              RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(Palette.lineStrong, lineWidth: 0.5)
             }
           }
-          .font(.caption2)
-          .foregroundStyle(.tertiary)
-        }
-      }
-      .frame(maxWidth: .infinity, alignment: .leading)
 
-      if showFoldedCount {
-        HStack(spacing: 3) {
-          Text("\(totalCount) queued")
-            .font(.system(size: 12, weight: .medium))
-            .monospacedDigit()
-          Image(icon: .chevronUp)
-            .font(Typography.icon(12, .semibold))
-        }
-        .foregroundStyle(Palette.ink3)
-        .fixedSize()
-      } else if showActions {
-        HStack(spacing: 2) {
-          if canSendNow {
-            action(.send, label: "Send now", primary: true, disabled: sendingNow, run: sendNow)
+        VStack(alignment: .leading, spacing: 1) {
+          QueueSnippetText(snippet: item.previewSnippet)
+            .font(.system(size: 14))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+          // Show origin metadata for comments, Kettu notices, remote devices, and other sessions.
+          if let comments = item.comments {
+            Text("\(comments.count) comments on passages")
+              .font(.caption2)
+              .foregroundStyle(.tertiary)
+              .lineLimit(1)
+          } else if item.kettu == true {
+            Text("From Kettu")
+              .font(.caption2)
+              .foregroundStyle(.tertiary)
+              .lineLimit(1)
+          } else if item.from == nil, let device = item.device, device.name != host.deviceName {
+            Text("From \(Text(verbatim: device.name).foregroundStyle(.secondary))")
+              .font(.caption2)
+              .foregroundStyle(.tertiary)
+              .lineLimit(1)
           }
-          action(.edit, label: "Edit", run: edit)
-          action(.close, label: "Remove", run: remove)
+          if let from = item.from {
+            HStack(spacing: 4) {
+              let sender = host.summary(from.sessionId)
+              if let sender { AgentMark(sender.agentId, size: 10) }
+              if let title = sender?.title ?? from.title {
+                Text("From \(Text(verbatim: title).foregroundStyle(.secondary))").lineLimit(1)
+              } else {
+                Text("From another session")
+              }
+            }
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+
+        if showFoldedCount {
+          HStack(spacing: 3) {
+            Text("\(totalCount) queued")
+              .font(.system(size: 12, weight: .medium))
+              .monospacedDigit()
+            Image(icon: .chevronUp)
+              .font(Typography.icon(12, .semibold))
+          }
+          .foregroundStyle(Palette.ink3)
+          .fixedSize()
+        } else if showActions {
+          HStack(spacing: 2) {
+            if canSendNow {
+              action(.send, label: "Send now", primary: true, disabled: sendingNow, run: sendNow)
+            }
+            action(.edit, label: "Edit", run: edit)
+            action(.close, label: "Remove", run: remove)
+          }
         }
       }
-    }
-    .opacity(contentAlpha)
-    .padding(.leading, 10)
-    .padding(.trailing, showActions ? 6 : 11)
-    .padding(.bottom, CGFloat(placement.bottomPadding))
-    .frame(maxWidth: .infinity)
-    .frame(height: CGFloat(placement.height), alignment: .center)
-    .background {
-      cardShape
-        .fill(cardFill)
-        .shadow(
-          color: .black.opacity(shadowOpacity),
-          radius: isFocused ? 8 : 4,
-          y: isFocused ? 3 : 1
-        )
-    }
-    .overlay(cardShape.strokeBorder(borderColor, lineWidth: 0.5))
-    .contentShape(cardShape)
-    .offset(x: dragX)
-    .onTapGesture(perform: onTap)
-    .simultaneousGesture(
-      DragGesture(minimumDistance: 16)
-        .onChanged { drag in
-          guard showActions || !showFoldedCount else { return }
-          if abs(drag.translation.width) > abs(drag.translation.height) * 1.3 {
-            dragX = min(0, drag.translation.width)
+      .opacity(contentAlpha)
+      .padding(.leading, 10)
+      .padding(.trailing, showActions ? 6 : 11)
+      .padding(.bottom, CGFloat(placement.bottomPadding))
+      .frame(maxWidth: .infinity)
+      .frame(height: CGFloat(placement.height), alignment: .center)
+      .background {
+        cardShape
+          .fill(cardFill)
+          .shadow(
+            color: .black.opacity(shadowOpacity),
+            radius: isFocused ? 8 : 4,
+            y: isFocused ? 3 : 1
+          )
+      }
+      .overlay(cardShape.strokeBorder(borderColor, lineWidth: 0.5))
+      .contentShape(cardShape)
+      .offset(x: dragX)
+      .onTapGesture(perform: onTap)
+      .simultaneousGesture(
+        DragGesture(minimumDistance: 16)
+          .onChanged { drag in
+            guard showActions || !showFoldedCount else { return }
+            if abs(drag.translation.width) > abs(drag.translation.height) * 1.3 {
+              dragX = min(0, drag.translation.width)
+            }
           }
-        }
-        .onEnded { drag in
-          guard showActions || !showFoldedCount else { return }
-          let isHorizontal = abs(drag.translation.width) > abs(drag.translation.height) * 1.3
-          if isHorizontal && drag.translation.width < -90 {
-            withAnimation(.easeOut(duration: 0.18)) { dragX = -400 }
-            remove()
-          } else if dragX != 0 {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { dragX = 0 }
+          .onEnded { drag in
+            guard showActions || !showFoldedCount else { return }
+            let isHorizontal = abs(drag.translation.width) > abs(drag.translation.height) * 1.3
+            if isHorizontal && drag.translation.width < -90 {
+              withAnimation(.easeOut(duration: 0.18)) { dragX = -400 }
+              remove()
+            } else if dragX != 0 {
+              withAnimation(.spring(response: 0.3, dampingFraction: 0.86)) { dragX = 0 }
+            }
           }
-        }
-    )
-    .accessibilityElement(children: showFoldedCount ? .combine : .contain)
-    .accessibilityHint(showFoldedCount ? Text("Expands the queued messages") : Text(verbatim: ""))
-    .accessibilityAction(named: "Remove", remove)
+      )
+      .accessibilityElement(children: showFoldedCount ? .combine : .contain)
+      .accessibilityHint(showFoldedCount ? Text("Expands the queued messages") : Text(verbatim: ""))
+      .accessibilityAction(named: "Remove", remove)
+    }
   }
 
   private func action(
@@ -595,25 +599,27 @@ struct HeldMessages: View {
   let model: SessionModel
 
   var body: some View {
-    ComposerTab {
-      VStack(alignment: .leading, spacing: 4) {
-        ForEach(model.held) { message in
-          HStack(spacing: 8) {
-            Image(icon: .clock).font(Typography.icon(14)).foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 1) {
-              Text(verbatim: message.text.isEmpty ? (message.comments.first?.note ?? "") : message.text)
-                .font(.system(size: 14.5)).foregroundStyle(Palette.ink).lineLimit(1)
-              Text("Sends when it is back").font(.caption).foregroundStyle(.tertiary)
+    WithPerceptionTracking {
+      ComposerTab {
+        VStack(alignment: .leading, spacing: 4) {
+          ForEach(model.held) { message in
+            HStack(spacing: 8) {
+              Image(icon: .clock).font(Typography.icon(14)).foregroundStyle(.secondary)
+              VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: message.text.isEmpty ? (message.comments.first?.note ?? "") : message.text)
+                  .font(.system(size: 14.5)).foregroundStyle(Palette.ink).lineLimit(1)
+                Text("Sends when it is back").font(.caption).foregroundStyle(.tertiary)
+              }
+              Spacer(minLength: 4)
+              Button {
+                withAnimation(.easeOut(duration: 0.18)) { model.removeHeld(message) }
+              } label: {
+                Image(icon: .close).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
+                  .frame(width: 30, height: 30).contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel("Remove")
             }
-            Spacer(minLength: 4)
-            Button {
-              withAnimation(.easeOut(duration: 0.18)) { model.removeHeld(message) }
-            } label: {
-              Image(icon: .close).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
-                .frame(width: 30, height: 30).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remove")
           }
         }
       }

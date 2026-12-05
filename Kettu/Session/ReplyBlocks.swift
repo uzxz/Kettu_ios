@@ -375,44 +375,48 @@ struct MermaidBlockView: View {
   }
 
   var body: some View {
-    let drawn = BlockRenderer.shared.drawn[key]
-    let failed: String? = if case .failed(let message, _) = drawn { message } else { nil }
-    Group {
-      if let failed {
-        DiagramFailureView(name: "mermaid", code: code, message: failed)
-      } else if source {
-        SourceBlock(name: "mermaid", code: code) {
-          BlockButton(icon: .image, label: Text("Show the diagram")) { source = false }
-          copy
-        }
-      } else if case .image(let image, let size, _, _) = drawn {
-        BareBlock {
-          Button {
-            viewing = true
-          } label: {
-            Image(uiImage: image)
-              .resizable()
-              .scaledToFit()
-              .frame(maxWidth: size.width, maxHeight: size.height)
-              .padding(.top, 30)
-              .contentShape(Rectangle())
+    WithPerceptionTracking {
+      let drawn = BlockRenderer.shared.drawn[key]
+      let failed: String? = if case .failed(let message, _) = drawn { message } else { nil }
+      Group {
+        if let failed {
+          DiagramFailureView(name: "mermaid", code: code, message: failed)
+        } else if source {
+          SourceBlock(name: "mermaid", code: code) {
+            BlockButton(icon: .image, label: Text("Show the diagram")) { source = false }
+            copy
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text("Diagram"))
-          .accessibilityHint(Text("Opens it full screen"))
-        } tools: {
-          BlockButton(icon: .expand, label: Text("Open full screen")) { viewing = true }
-          BlockButton(icon: .sourceCode, label: Text("Show the source")) { source = true }
-          copy
+        } else if case .image(let image, let size, _, _) = drawn {
+          BareBlock {
+            Button {
+              viewing = true
+            } label: {
+              Image(uiImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: size.width, maxHeight: size.height)
+                .padding(.top, 30)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("Diagram"))
+            .accessibilityHint(Text("Opens it full screen"))
+          } tools: {
+            BlockButton(icon: .expand, label: Text("Open full screen")) { viewing = true }
+            BlockButton(icon: .sourceCode, label: Text("Show the source")) { source = true }
+            copy
+          }
+        } else {
+          DiagramStreamingView(kind: "mermaid", code: code)
         }
-      } else {
-        DiagramStreamingView(kind: "mermaid", code: code)
       }
-    }
-    .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
-    .fullScreenCover(isPresented: $viewing) {
-      if case .image(let image, _, _, _) = drawn {
-        DiagramViewer(image: image, code: code, title: Text("Diagram"))
+      .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
+      .fullScreenCover(isPresented: $viewing) {
+        WithPerceptionTracking {
+          if case .image(let image, _, _, _) = drawn {
+            DiagramViewer(image: image, code: code, title: Text("Diagram"))
+          }
+        }
       }
     }
   }
@@ -507,46 +511,48 @@ struct MathBlockView: View {
   }
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-    Group {
-      switch BlockRenderer.shared.drawn[key] {
-      case .image(let image, let size, _, _):
-        let formula = Image(uiImage: image).resizable().frame(width: size.width, height: size.height)
-          .padding(.horizontal, 36)
-        // Centered when it fits; a wider one scrolls sideways.
-        ViewThatFits(in: .horizontal) {
-          formula
-          ScrollView(.horizontal, showsIndicators: false) { formula }
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(Text(verbatim: tex))
-      case .failed(_, let start):
-        MathSource(tex: tex, start: start).padding(.horizontal, 16)
-      case nil:
-        Text(verbatim: tex).font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
-          .padding(.horizontal, 16)
-      }
-    }
-    .frame(maxWidth: .infinity, minHeight: 44)
-    .padding(.vertical, 4)
-    .overlay(alignment: .trailing) {
-      Text(verbatim: "(\(number))").font(.system(size: 13, design: .serif)).foregroundStyle(Palette.threadFaint)
-        .padding(.trailing, 14)
-        .accessibilityHidden(true)
-    }
-    .contentShape(.contextMenuPreview, shape)
-    .contextMenu {
-      Button {
-        UIPasteboard.general.string = tex
-      } label: {
-        Label {
-          Text("Copy LaTeX")
-        } icon: {
-          Image(icon: .copy)
+    WithPerceptionTracking {
+      let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+      Group {
+        switch BlockRenderer.shared.drawn[key] {
+        case .image(let image, let size, _, _):
+          let formula = Image(uiImage: image).resizable().frame(width: size.width, height: size.height)
+            .padding(.horizontal, 36)
+          // Centered when it fits; a wider one scrolls sideways.
+          ViewThatFits(in: .horizontal) {
+            formula
+            ScrollView(.horizontal, showsIndicators: false) { formula }
+          }
+          .frame(maxWidth: .infinity)
+          .accessibilityLabel(Text(verbatim: tex))
+        case .failed(_, let start):
+          MathSource(tex: tex, start: start).padding(.horizontal, 16)
+        case nil:
+          Text(verbatim: tex).font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 16)
         }
       }
+      .frame(maxWidth: .infinity, minHeight: 44)
+      .padding(.vertical, 4)
+      .overlay(alignment: .trailing) {
+        Text(verbatim: "(\(number))").font(.system(size: 13, design: .serif)).foregroundStyle(Palette.threadFaint)
+          .padding(.trailing, 14)
+          .accessibilityHidden(true)
+      }
+      .contentShape(.contextMenuPreview, shape)
+      .contextMenu {
+        Button {
+          UIPasteboard.general.string = tex
+        } label: {
+          Label {
+            Text("Copy LaTeX")
+          } icon: {
+            Image(icon: .copy)
+          }
+        }
+      }
+      .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
     }
-    .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
   }
 }
 
@@ -589,64 +595,68 @@ struct SvgBlockView: View {
   }
 
   var body: some View {
-    let drawn = BlockRenderer.shared.drawn[key]
-    Group {
-      if case .failed = drawn {
-        CodeBlockView(code: code, fence: CodeFence(language: "svg", title: title))
-      } else {
-        let iconTint = usePaper ? Palette.svgPaperMuted : Palette.threadMuted
-        if source {
-          SourceBlock(name: "svg", code: code) {
-            BlockButton(icon: .image, label: Text("Show the picture")) { source = false }
-            share(drawn, tint: Palette.threadMuted)
-          }
-        } else if case .image(let image, let size, _, _) = drawn {
-          let backdropShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-          BareBlock {
-            Button {
-              viewing = true
-            } label: {
-              Image(uiImage: image)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: size.width, maxHeight: max(size.height, 1))
-                .padding(.top, 30)
-                .padding(.horizontal, usePaper ? 10 : 0)
-                .padding(.bottom, usePaper ? 10 : 0)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("SVG image"))
-            .accessibilityHint(Text("Opens it full screen"))
-          } tools: {
-            BlockButton(icon: .expand, label: Text("Open full screen"), tint: iconTint) { viewing = true }
-            if colorScheme == .dark {
-              BlockButton(
-                icon: usePaper ? .moon : .sun,
-                label: usePaper ? Text("Transparent backdrop") : Text("Light backdrop"),
-                tint: iconTint
-              ) {
-                paperOverride = !usePaper
-              }
-            }
-            BlockButton(icon: .sourceCode, label: Text("Show the source"), tint: iconTint) { source = true }
-            share(drawn, tint: iconTint)
-          }
-          .background(usePaper ? Palette.svgPaper : .clear, in: backdropShape)
+    WithPerceptionTracking {
+      let drawn = BlockRenderer.shared.drawn[key]
+      Group {
+        if case .failed = drawn {
+          CodeBlockView(code: code, fence: CodeFence(language: "svg", title: title))
         } else {
-          DiagramStreamingView(kind: "svg", code: code)
+          let iconTint = usePaper ? Palette.svgPaperMuted : Palette.threadMuted
+          if source {
+            SourceBlock(name: "svg", code: code) {
+              BlockButton(icon: .image, label: Text("Show the picture")) { source = false }
+              share(drawn, tint: Palette.threadMuted)
+            }
+          } else if case .image(let image, let size, _, _) = drawn {
+            let backdropShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+            BareBlock {
+              Button {
+                viewing = true
+              } label: {
+                Image(uiImage: image)
+                  .resizable()
+                  .scaledToFit()
+                  .frame(maxWidth: size.width, maxHeight: max(size.height, 1))
+                  .padding(.top, 30)
+                  .padding(.horizontal, usePaper ? 10 : 0)
+                  .padding(.bottom, usePaper ? 10 : 0)
+                  .contentShape(Rectangle())
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel(Text("SVG image"))
+              .accessibilityHint(Text("Opens it full screen"))
+            } tools: {
+              BlockButton(icon: .expand, label: Text("Open full screen"), tint: iconTint) { viewing = true }
+              if colorScheme == .dark {
+                BlockButton(
+                  icon: usePaper ? .moon : .sun,
+                  label: usePaper ? Text("Transparent backdrop") : Text("Light backdrop"),
+                  tint: iconTint
+                ) {
+                  paperOverride = !usePaper
+                }
+              }
+              BlockButton(icon: .sourceCode, label: Text("Show the source"), tint: iconTint) { source = true }
+              share(drawn, tint: iconTint)
+            }
+            .background(usePaper ? Palette.svgPaper : .clear, in: backdropShape)
+          } else {
+            DiagramStreamingView(kind: "svg", code: code)
+          }
         }
       }
-    }
-    .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
-    .fullScreenCover(isPresented: $viewing) {
-      if case .image(let image, _, _, _) = drawn {
-        DiagramViewer(
-          image: image,
-          code: code,
-          title: title.map { Text(verbatim: $0) } ?? Text("SVG image"),
-          paperBackdrop: usePaper
-        )
+      .task(id: key) { await BlockRenderer.shared.keepAlive(key) }
+      .fullScreenCover(isPresented: $viewing) {
+        WithPerceptionTracking {
+          if case .image(let image, _, _, _) = drawn {
+            DiagramViewer(
+              image: image,
+              code: code,
+              title: title.map { Text(verbatim: $0) } ?? Text("SVG image"),
+              paperBackdrop: usePaper
+            )
+          }
+        }
       }
     }
   }

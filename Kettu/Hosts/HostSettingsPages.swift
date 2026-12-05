@@ -15,44 +15,46 @@ struct PagePermissionsPage: View {
   @State private var failure: String?
 
   var body: some View {
-    Form {
-      if let consents {
-        if consents.isEmpty {
-          KettuContentUnavailableView {
-            Label("No page permissions", icon: .artifacts)
-          } description: {
-            Text("When a page asks to read project files or ask your agent and you allow it, it shows here.")
-          }
-          .formBareRow()
-        } else {
-          Section {
-            ForEach(consents) { row($0) }
-          } header: {
-            CountedHeader(title: Text("Page permissions"), count: consents.count)
-          } footer: {
-            FormFootnoteMark {
-              Text(
-                "When a page asks to read project files or ask your agent and you allow it, it shows here. Revoked, it asks again next time."
-              )
+    WithPerceptionTracking {
+      Form {
+        if let consents {
+          if consents.isEmpty {
+            KettuContentUnavailableView {
+              Label("No page permissions", icon: .artifacts)
+            } description: {
+              Text("When a page asks to read project files or ask your agent and you allow it, it shows here.")
+            }
+            .formBareRow()
+          } else {
+            Section {
+              ForEach(consents) { row($0) }
+            } header: {
+              CountedHeader(title: Text("Page permissions"), count: consents.count)
+            } footer: {
+              FormFootnoteMark {
+                Text(
+                  "When a page asks to read project files or ask your agent and you allow it, it shows here. Revoked, it asks again next time."
+                )
+              }
             }
           }
-        }
-      } else if let readError {
-        Section {
-          Label {
-            Text("The permissions could not be read: \(readError)")
-          } icon: {
-            Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+        } else if let readError {
+          Section {
+            Label {
+              Text("The permissions could not be read: \(readError)")
+            } icon: {
+              Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+            }
+            Button("Try again") { Task { await read() } }
           }
-          Button("Try again") { Task { await read() } }
+        } else {
+          Section { LoadingRow(host: host) }
         }
-      } else {
-        Section { LoadingRow(host: host) }
       }
+      .formPage(Text("Artifacts"))
+      .failureAlert($failure)
+      .task { await follow() }
     }
-    .formPage(Text("Artifacts"))
-    .failureAlert($failure)
-    .task { await follow() }
   }
 
   private func row(_ consent: ArtifactConsent) -> some View {
@@ -130,65 +132,67 @@ struct UsageSettingsPage: View {
   @State private var failure: String?
 
   var body: some View {
-    Form {
-      if let settings = host.admin.settings {
-        Section {
-          HostSettingSwitch(
-            host: host, title: String(localized: "Usage on \(host.displayName)"),
-            detail: String(
-              localized:
-                "Also count Claude Code, Codex and opencode logs on \(host.displayName) from outside Kettu. Token counts, models and times only, never content."
-            ),
-            value: settings.usage.fromComputer
-          ) { HostSettingsPatch().usageFromComputer($0) }
-          if settings.usage.fromComputer, let status {
-            ForEach(status.logs, id: \.agentId) { log in
-              logRow(log, scanning: status.scanning != nil)
+    WithPerceptionTracking {
+      Form {
+        if let settings = host.admin.settings {
+          Section {
+            HostSettingSwitch(
+              host: host, title: String(localized: "Usage on \(host.displayName)"),
+              detail: String(
+                localized:
+                  "Also count Claude Code, Codex and opencode logs on \(host.displayName) from outside Kettu. Token counts, models and times only, never content."
+              ),
+              value: settings.usage.fromComputer
+            ) { HostSettingsPatch().usageFromComputer($0) }
+            if settings.usage.fromComputer, let status {
+              ForEach(status.logs, id: \.agentId) { log in
+                logRow(log, scanning: status.scanning != nil)
+              }
+            }
+          } header: {
+            Text("Count from")
+          } footer: {
+            FormFootnoteMark {
+              if settings.usage.fromComputer, let scanning = status?.scanning, scanning.bytes > 0 {
+                Text(
+                  "Reading the agents\u{2019} logs: \(Self.bytes(scanning.doneBytes)) of \(Self.bytes(scanning.bytes))"
+                )
+                .monospacedDigit()
+              }
             }
           }
-        } header: {
-          Text("Count from")
-        } footer: {
-          FormFootnoteMark {
-            if settings.usage.fromComputer, let scanning = status?.scanning, scanning.bytes > 0 {
-              Text(
-                "Reading the agents\u{2019} logs: \(Self.bytes(scanning.doneBytes)) of \(Self.bytes(scanning.bytes))"
-              )
-              .monospacedDigit()
+          Section {
+            Button("Clear Kettu\u{2019}s record\u{2026}", role: .destructive) { clearing = true }
+              .disabled(status?.recordSince == nil || !host.state.isConnected)
+          } header: {
+            Text("Danger zone")
+          } footer: {
+            FormFootnoteMark {
+              Text("Deletes what Kettu counted on \(host.displayName). Agents\u{2019} own logs stay.")
             }
           }
+        } else {
+          Section { LoadingRow(host: host) }
         }
-        Section {
-          Button("Clear Kettu\u{2019}s record\u{2026}", role: .destructive) { clearing = true }
-            .disabled(status?.recordSince == nil || !host.state.isConnected)
-        } header: {
-          Text("Danger zone")
-        } footer: {
-          FormFootnoteMark {
-            Text("Deletes what Kettu counted on \(host.displayName). Agents\u{2019} own logs stay.")
-          }
-        }
-      } else {
-        Section { LoadingRow(host: host) }
       }
+      .formPage(Text("Usage"))
+      .alert(reimportTitle, isPresented: Binding(get: { reimporting != nil }, set: { if !$0 { reimporting = nil } })) {
+        Button("Cancel", role: .cancel) {}
+        Button("Re-import") { if let log = reimporting { reimport(log) } }
+      } message: {
+        Text(
+          "Kettu forgets what it imported from \(reimportName) and reads its logs again. History the agent has since deleted from its logs cannot come back."
+        )
+      }
+      .alert("Clear Kettu\u{2019}s usage record?", isPresented: $clearing) {
+        Button("Cancel", role: .cancel) {}
+        Button("Clear record", role: .destructive, action: clear)
+      } message: {
+        Text("Deletes what Kettu counted. Agents\u{2019} own logs stay.")
+      }
+      .failureAlert($failure)
+      .task { await follow() }
     }
-    .formPage(Text("Usage"))
-    .alert(reimportTitle, isPresented: Binding(get: { reimporting != nil }, set: { if !$0 { reimporting = nil } })) {
-      Button("Cancel", role: .cancel) {}
-      Button("Re-import") { if let log = reimporting { reimport(log) } }
-    } message: {
-      Text(
-        "Kettu forgets what it imported from \(reimportName) and reads its logs again. History the agent has since deleted from its logs cannot come back."
-      )
-    }
-    .alert("Clear Kettu\u{2019}s usage record?", isPresented: $clearing) {
-      Button("Cancel", role: .cancel) {}
-      Button("Clear record", role: .destructive, action: clear)
-    } message: {
-      Text("Deletes what Kettu counted. Agents\u{2019} own logs stay.")
-    }
-    .failureAlert($failure)
-    .task { await follow() }
   }
 
   private func logRow(_ log: UsageLogStatus, scanning: Bool) -> some View {
@@ -285,44 +289,46 @@ struct AllowedDevicesPage: View {
   private var devices: MobileDevicesModel { .of(host) }
 
   var body: some View {
-    Form {
-      if let ids {
-        if ids.isEmpty {
-          KettuContentUnavailableView {
-            Label("No device is always allowed", icon: .phone)
-          } description: {
-            Text("Choose Always allow this device when an agent asks.")
-          }
-          .formBareRow()
-        } else {
-          Section {
-            ForEach(ids, id: \.self) { row($0) }
-          } header: {
-            CountedHeader(title: Text("Always allowed"), count: ids.count)
-          } footer: {
-            FormFootnoteMark {
-              Text("Devices agents use without asking first. Remove one and its next agent asks again.")
+    WithPerceptionTracking {
+      Form {
+        if let ids {
+          if ids.isEmpty {
+            KettuContentUnavailableView {
+              Label("No device is always allowed", icon: .phone)
+            } description: {
+              Text("Choose Always allow this device when an agent asks.")
+            }
+            .formBareRow()
+          } else {
+            Section {
+              ForEach(ids, id: \.self) { row($0) }
+            } header: {
+              CountedHeader(title: Text("Always allowed"), count: ids.count)
+            } footer: {
+              FormFootnoteMark {
+                Text("Devices agents use without asking first. Remove one and its next agent asks again.")
+              }
             }
           }
-        }
-      } else if let readError {
-        Section {
-          Label {
-            Text(verbatim: readError)
-          } icon: {
-            Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+        } else if let readError {
+          Section {
+            Label {
+              Text(verbatim: readError)
+            } icon: {
+              Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+            }
           }
+        } else {
+          Section { LoadingRow(host: host) }
         }
-      } else {
-        Section { LoadingRow(host: host) }
       }
-    }
-    .formPage(Text("Mobile devices"))
-    .failureAlert($failure)
-    .task {
-      async let list: Void = devices.load()
-      do { ids = try await devices.client.allowed() } catch { readError = error.localizedDescription }
-      await list
+      .formPage(Text("Mobile devices"))
+      .failureAlert($failure)
+      .task {
+        async let list: Void = devices.load()
+        do { ids = try await devices.client.allowed() } catch { readError = error.localizedDescription }
+        await list
+      }
     }
   }
 

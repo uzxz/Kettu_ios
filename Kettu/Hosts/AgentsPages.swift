@@ -5,52 +5,54 @@ import SwiftUI
 /// Harnesses, when idle sessions let their agent go, and the Workflow settings.
 struct AgentsPage: View {
   let host: HostModel
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let agents = host.setUpAgents
-    Form {
-      Section {
-        if agents.isEmpty {
-          Text("No agents on \(host.displayName) yet.").foregroundStyle(Palette.ink3)
-        }
-        ForEach(agents) { agent in
-          Button {
-            app.open(.manage(host.id, .agent(agent.id)))
-          } label: {
-            AgentListRow(host: host, agent: agent)
+    WithPerceptionTracking {
+      let agents = host.setUpAgents
+      Form {
+        Section {
+          if agents.isEmpty {
+            Text("No agents on \(host.displayName) yet.").foregroundStyle(Palette.ink3)
           }
-          .buttonStyle(.plain)
+          ForEach(agents) { agent in
+            Button {
+              app.open(.manage(host.id, .agent(agent.id)))
+            } label: {
+              AgentListRow(host: host, agent: agent)
+            }
+            .buttonStyle(.plain)
+          }
+        } header: {
+          CountedHeader(title: Text("On this computer"), count: agents.count)
+        } footer: {
+          FormFootnoteMark {
+            Text(
+              "Kettu adds an agent for each harness it finds when a computer first starts, and for each one you install in Kettu."
+            )
+          }
         }
-      } header: {
-        CountedHeader(title: Text("On this computer"), count: agents.count)
-      } footer: {
-        FormFootnoteMark {
-          Text(
-            "Kettu adds an agent for each harness it finds when a computer first starts, and for each one you install in Kettu."
-          )
+        Section {
+          NavigationLink(value: AppRoute.manage(host.id, .harnesses)) {
+            LabeledContent {
+              harnessesValue
+            } label: {
+              Label("Harnesses", icon: .package)
+            }
+          }
         }
+        IdleSessionsSection(host: host)
+        WorkflowSettingsSections(host: host)
       }
-      Section {
-        NavigationLink(value: AppRoute.manage(host.id, .harnesses)) {
-          LabeledContent {
-            harnessesValue
-          } label: {
-            Label("Harnesses", icon: .package)
+      .formPage(Text("Agents"), computer: host, density: .compact)
+      .toolbar {
+        if canAdd(agents) {
+          ToolbarItem(placement: .topBarTrailing) {
+            NavigationLink(value: AppRoute.manage(host.id, .addAgent)) {
+              Image(icon: .plus)
+            }
+            .accessibilityLabel("Add agent")
           }
-        }
-      }
-      IdleSessionsSection(host: host)
-      WorkflowSettingsSections(host: host)
-    }
-    .formPage(Text("Agents"), computer: host, density: .compact)
-    .toolbar {
-      if canAdd(agents) {
-        ToolbarItem(placement: .topBarTrailing) {
-          NavigationLink(value: AppRoute.manage(host.id, .addAgent)) {
-            Image(icon: .plus)
-          }
-          .accessibilityLabel("Add agent")
         }
       }
     }
@@ -78,62 +80,64 @@ private struct IdleSessionsSection: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    if let idle = admin.settings?.idleSessions {
-      Section {
-        Picker(selection: Binding(get: { idle.release }, set: { set(idle, release: $0) })) {
-          Text("Auto").tag("auto")
-          Text("Custom").tag("custom")
-          Text("Never").tag("never")
-        } label: {
-          Text("Release idle sessions' agents")
-        }
-        if idle.release == "custom" {
-          Picker(
-            selection: Binding(
-              get: { idle.outOfView },
-              set: {
-                var next = idle; next.outOfView = $0; apply(next)
-              })
-          ) {
-            ForEach(HostSettings.IdleSessions.outOfViewMinutes, id: \.self) { Text(Self.minutes($0)).tag($0) }
+    WithPerceptionTracking {
+      if let idle = admin.settings?.idleSessions {
+        Section {
+          Picker(selection: Binding(get: { idle.release }, set: { set(idle, release: $0) })) {
+            Text("Auto").tag("auto")
+            Text("Custom").tag("custom")
+            Text("Never").tag("never")
           } label: {
-            Text("After leaving view")
+            Text("Release idle sessions' agents")
           }
-          Picker(
-            selection: Binding(
-              get: { idle.inView },
-              set: {
-                var next = idle; next.inView = $0; apply(next)
-              })
-          ) {
-            ForEach(HostSettings.IdleSessions.inViewMinutes, id: \.self) { Text(Self.minutes($0)).tag($0) }
-          } label: {
-            Text("Idle in view")
-          }
-          Picker(
-            selection: Binding(
-              get: { idle.limit },
-              set: {
-                var next = idle; next.limit = $0; apply(next)
-              })
-          ) {
-            ForEach(HostSettings.IdleSessions.limits, id: \.self) { limit in
-              if let limit { Text(limit, format: .number).tag(limit) } else { Text("No limit").tag(Int?.none) }
+          if idle.release == "custom" {
+            Picker(
+              selection: Binding(
+                get: { idle.outOfView },
+                set: {
+                  var next = idle; next.outOfView = $0; apply(next)
+                })
+            ) {
+              ForEach(HostSettings.IdleSessions.outOfViewMinutes, id: \.self) { Text(Self.minutes($0)).tag($0) }
+            } label: {
+              Text("After leaving view")
             }
-          } label: {
-            Text("Idle agents kept")
+            Picker(
+              selection: Binding(
+                get: { idle.inView },
+                set: {
+                  var next = idle; next.inView = $0; apply(next)
+                })
+            ) {
+              ForEach(HostSettings.IdleSessions.inViewMinutes, id: \.self) { Text(Self.minutes($0)).tag($0) }
+            } label: {
+              Text("Idle in view")
+            }
+            Picker(
+              selection: Binding(
+                get: { idle.limit },
+                set: {
+                  var next = idle; next.limit = $0; apply(next)
+                })
+            ) {
+              ForEach(HostSettings.IdleSessions.limits, id: \.self) { limit in
+                if let limit { Text(limit, format: .number).tag(limit) } else { Text("No limit").tag(Int?.none) }
+              }
+            } label: {
+              Text("Idle agents kept")
+            }
+          }
+        } header: {
+          Text("Idle sessions")
+        } footer: {
+          FormFootnoteMark {
+            if let state { Text(Self.describe(state)) }
           }
         }
-      } header: {
-        Text("Idle sessions")
-      } footer: {
-        FormFootnoteMark {
-          if let state { Text(Self.describe(state)) }
-        }
+        .tint(Palette.ink2)
+        .task(id: idle) { await read() }
+        .failureAlert($failure)
       }
-      .tint(Palette.ink2)
-      .task(id: idle) { await read() }
-      .failureAlert($failure)
     }
   }
 
@@ -205,52 +209,54 @@ private struct WorkflowSettingsSections: View {
   @State private var failure: String?
 
   var body: some View {
-    Section {
-      if let settings {
-        Toggle(
-          isOn: Binding(
-            get: { settings.suggest }, set: { on in change { try await $0.setWorkflowSettings(suggest: on) } })
-        ) {
-          Text("Agents can suggest a workflow")
-        }
-        if let steps = host.admin.settings?.workflow?.maxWorkingSteps {
-          Picker(
-            selection: Binding(
-              get: { steps },
-              set: { count in
-                Task {
-                  do { try await host.admin.update(HostSettingsPatch().maxWorkingSteps(count)) } catch {
-                    failure = error.localizedDescription
-                  }
-                }
-              })
+    WithPerceptionTracking {
+      Section {
+        if let settings {
+          Toggle(
+            isOn: Binding(
+              get: { settings.suggest }, set: { on in change { try await $0.setWorkflowSettings(suggest: on) } })
           ) {
-            ForEach(HostSettings.Workflow.workingStepLimits, id: \.self) { Text($0, format: .number).tag($0) }
-          } label: {
-            Text("Steps working at once")
+            Text("Agents can suggest a workflow")
           }
-        }
-        NavigationLink {
-          AutoPickPage(host: host, settings: $settings)
-        } label: {
-          LabeledContent {
-            if !settings.agents.isEmpty {
-              Text("\(settings.agents.count { $0.allowed }) of \(settings.agents.count)")
+          if let steps = host.admin.settings?.workflow?.maxWorkingSteps {
+            Picker(
+              selection: Binding(
+                get: { steps },
+                set: { count in
+                  Task {
+                    do { try await host.admin.update(HostSettingsPatch().maxWorkingSteps(count)) } catch {
+                      failure = error.localizedDescription
+                    }
+                  }
+                })
+            ) {
+              ForEach(HostSettings.Workflow.workingStepLimits, id: \.self) { Text($0, format: .number).tag($0) }
+            } label: {
+              Text("Steps working at once")
             }
-          } label: {
-            Text("Agents Auto can pick")
           }
+          NavigationLink {
+            AutoPickPage(host: host, settings: $settings)
+          } label: {
+            LabeledContent {
+              if !settings.agents.isEmpty {
+                Text("\(settings.agents.count { $0.allowed }) of \(settings.agents.count)")
+              }
+            } label: {
+              Text("Agents Auto can pick")
+            }
+          }
+        } else if let failure {
+          Text("Couldn't read the workflow settings: \(failure)").font(Typography.facts).foregroundStyle(Palette.ink3)
+        } else {
+          FormLoadingRow()
         }
-      } else if let failure {
-        Text("Couldn't read the workflow settings: \(failure)").font(Typography.facts).foregroundStyle(Palette.ink3)
-      } else {
-        FormLoadingRow()
+      } header: {
+        Text("Workflows")
       }
-    } header: {
-      Text("Workflows")
+      .tint(Palette.ink2)
+      .task(id: host.state.isConnected) { await read() }
     }
-    .tint(Palette.ink2)
-    .task(id: host.state.isConnected) { await read() }
   }
 
   private func read() async {
@@ -282,49 +288,51 @@ private struct AutoPickPage: View {
   @State private var resetting = false
 
   var body: some View {
-    Form {
-      if let settings {
-        Section {
-          if settings.agents.isEmpty {
-            VStack(alignment: .leading, spacing: 1) {
-              Text("No Claude Code or Codex agent")
-              Text("Steps run on Claude Code and Codex. Add one of them to let Auto pick it.").font(.subheadline)
-                .foregroundStyle(.secondary)
+    WithPerceptionTracking {
+      Form {
+        if let settings {
+          Section {
+            if settings.agents.isEmpty {
+              VStack(alignment: .leading, spacing: 1) {
+                Text("No Claude Code or Codex agent")
+                Text("Steps run on Claude Code and Codex. Add one of them to let Auto pick it.").font(.subheadline)
+                  .foregroundStyle(.secondary)
+              }
             }
-          }
-          ForEach(settings.agents, id: \.agentId) { agent in
-            Toggle(
-              isOn: Binding(
-                get: { agent.allowed },
-                set: { on in change { try await $0.setWorkflowSettings(autoPick: [agent.agentId: on]) } })
-            ) {
-              HStack(spacing: 12) {
-                Bubble(size: 30) { AgentMark(agent.agentId, size: 17) }
-                VStack(alignment: .leading, spacing: 1) {
-                  Text(verbatim: host.agentName(agent.agentId)).lineLimit(1)
-                  // A subscription starts on and says nothing; an API key starts off, and says why.
-                  if !agent.byDefault {
-                    Text("Off by default: paid by the token").font(Typography.facts).foregroundStyle(Palette.ink3)
-                      .lineLimit(1)
+            ForEach(settings.agents, id: \.agentId) { agent in
+              Toggle(
+                isOn: Binding(
+                  get: { agent.allowed },
+                  set: { on in change { try await $0.setWorkflowSettings(autoPick: [agent.agentId: on]) } })
+              ) {
+                HStack(spacing: 12) {
+                  Bubble(size: 30) { AgentMark(agent.agentId, size: 17) }
+                  VStack(alignment: .leading, spacing: 1) {
+                    Text(verbatim: host.agentName(agent.agentId)).lineLimit(1)
+                    // A subscription starts on and says nothing; an API key starts off, and says why.
+                    if !agent.byDefault {
+                      Text("Off by default: paid by the token").font(Typography.facts).foregroundStyle(Palette.ink3)
+                        .lineLimit(1)
+                    }
                   }
                 }
               }
             }
-          }
-          if settings.agents.contains(where: { $0.allowed != $0.byDefault }) {
-            Button("Use the defaults", action: useDefaults).disabled(resetting)
-          }
-        } footer: {
-          FormFootnoteMark {
-            Text(
-              "When a step is Auto, the agent handing off to it picks one of these. An agent signed in with an API key starts off here, since every step it runs is paid by the token."
-            )
+            if settings.agents.contains(where: { $0.allowed != $0.byDefault }) {
+              Button("Use the defaults", action: useDefaults).disabled(resetting)
+            }
+          } footer: {
+            FormFootnoteMark {
+              Text(
+                "When a step is Auto, the agent handing off to it picks one of these. An agent signed in with an API key starts off here, since every step it runs is paid by the token."
+              )
+            }
           }
         }
       }
+      .formPage(Text("Agents Auto can pick"), density: .compact)
+      .failureAlert($failure)
     }
-    .formPage(Text("Agents Auto can pick"), density: .compact)
-    .failureAlert($failure)
   }
 
   /// Back to the default for every agent changed: subscriptions on, API keys off.
@@ -456,149 +464,151 @@ struct AddAgentPage: View {
   }
 
   var body: some View {
-    Form {
-      if let chosen {
-        Section {
-          Menu {
-            Picker(selection: $harness) {
-              ForEach(harnesses) { agent in
-                Text(verbatim: agent.harnessName ?? agent.name).tag(AgentMark.harness(agent.id))
+    WithPerceptionTracking {
+      Form {
+        if let chosen {
+          Section {
+            Menu {
+              Picker(selection: $harness) {
+                ForEach(harnesses) { agent in
+                  Text(verbatim: agent.harnessName ?? agent.name).tag(AgentMark.harness(agent.id))
+                }
+              } label: {
+                EmptyView()
               }
             } label: {
-              EmptyView()
-            }
-          } label: {
-            HStack(spacing: 12) {
-              AgentMark(chosen.id, size: 20)
-              Text(verbatim: chosen.harnessName ?? chosen.name).foregroundStyle(Palette.ink)
-              Spacer()
-              MenuValue(text: Text(verbatim: chosen.programVersion ?? ""))
-            }
-            .contentShape(Rectangle())
-          }
-        } header: {
-          Text("Harness")
-        }
-        Section {
-          if canUseCurrent {
-            RadioRow(
-              title: Text("Use the configuration you already use"),
-              note: chosen.configDir.map {
-                Text(
-                  "\(Text(verbatim: NewSessionView.shortPath($0.runs)).font(Typography.mono(12.5, relativeTo: .footnote))), the one your terminal uses"
-                )
-              },
-              on: useCurrent
-            ) { config = .current }
-          }
-          if canAdd {
-            RadioRow(
-              title: Text("A new folder"), note: Text("Kettu makes it next to the first"),
-              on: config == .new || (config == .current && !canUseCurrent)
-            ) { config = .new }
-            RadioRow(title: Text("A folder you already use"), on: config == .folder) {
-              config = .folder
-            } extra: {
-              VStack(alignment: .leading, spacing: 8) {
-                NavigationLink {
-                  HostPathPage(
-                    host: host, title: String(localized: "Folder"), kind: .folder, initial: folder ?? "",
-                    note: String(
-                      localized: "A configuration folder on \(host.displayName), such as one with another sign-in.")
-                  ) { picked in
-                    folder = picked
-                  }
-                } label: {
-                  HStack(spacing: 10) {
-                    Image(icon: .folder).foregroundStyle(Palette.ink3)
-                    Text(verbatim: folder.map(NewSessionView.shortPath) ?? String(localized: "Choose a folder"))
-                      .font(Typography.mono(15, relativeTo: .body))
-                      .foregroundStyle(folder == nil ? Palette.ink3 : Palette.ink)
-                      .lineLimit(1)
-                      .truncationMode(.middle)
-                    Spacer(minLength: 0)
-                    if folder != nil { Image(icon: .check).foregroundStyle(Palette.online) }
-                  }
-                  .padding(.horizontal, 14)
-                  .padding(.vertical, 11)
-                  .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                Text("Completes from \(host.displayName)\u{2019}s folders as you type.")
-                  .font(Typography.facts)
-                  .foregroundStyle(Palette.ink3)
+              HStack(spacing: 12) {
+                AgentMark(chosen.id, size: 20)
+                Text(verbatim: chosen.harnessName ?? chosen.name).foregroundStyle(Palette.ink)
+                Spacer()
+                MenuValue(text: Text(verbatim: chosen.programVersion ?? ""))
               }
-              .padding(.top, 10)
-              .padding(.bottom, 4)
+              .contentShape(Rectangle())
             }
-          }
-        } header: {
-          Text("Configuration")
-        }
-        if !useCurrent {
-          Section {
-            TextField("Work", text: $name)
           } header: {
-            Text("Name")
-          } footer: {
-            FormFootnoteMark {
-              if trimmed.count > 40 { Text("At most 40 characters.").foregroundStyle(Palette.danger) }
-            }
+            Text("Harness")
           }
           Section {
-            RadioRow(
-              title: Text("In a terminal"), note: Text("On \(host.displayName), where it opens a browser"),
-              on: !withKey
-            ) { withKey = false }
-            if chosen.apiKey != nil {
+            if canUseCurrent {
               RadioRow(
-                title: Text("With an API key"), note: Text("Typed here, sent to \(host.displayName) and kept there"),
-                on: withKey
-              ) { withKey = true }
+                title: Text("Use the configuration you already use"),
+                note: chosen.configDir.map {
+                  Text(
+                    "\(Text(verbatim: NewSessionView.shortPath($0.runs)).font(Typography.mono(12.5, relativeTo: .footnote))), the one your terminal uses"
+                  )
+                },
+                on: useCurrent
+              ) { config = .current }
+            }
+            if canAdd {
+              RadioRow(
+                title: Text("A new folder"), note: Text("Kettu makes it next to the first"),
+                on: config == .new || (config == .current && !canUseCurrent)
+              ) { config = .new }
+              RadioRow(title: Text("A folder you already use"), on: config == .folder) {
+                config = .folder
+              } extra: {
+                VStack(alignment: .leading, spacing: 8) {
+                  NavigationLink {
+                    HostPathPage(
+                      host: host, title: String(localized: "Folder"), kind: .folder, initial: folder ?? "",
+                      note: String(
+                        localized: "A configuration folder on \(host.displayName), such as one with another sign-in.")
+                    ) { picked in
+                      folder = picked
+                    }
+                  } label: {
+                    HStack(spacing: 10) {
+                      Image(icon: .folder).foregroundStyle(Palette.ink3)
+                      Text(verbatim: folder.map(NewSessionView.shortPath) ?? String(localized: "Choose a folder"))
+                        .font(Typography.mono(15, relativeTo: .body))
+                        .foregroundStyle(folder == nil ? Palette.ink3 : Palette.ink)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                      Spacer(minLength: 0)
+                      if folder != nil { Image(icon: .check).foregroundStyle(Palette.online) }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                  }
+                  .buttonStyle(.plain)
+                  Text("Completes from \(host.displayName)\u{2019}s folders as you type.")
+                    .font(Typography.facts)
+                    .foregroundStyle(Palette.ink3)
+                }
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+              }
             }
           } header: {
-            Text("Sign in")
+            Text("Configuration")
           }
-          if withKey {
+          if !useCurrent {
             Section {
-              if chosen.apiKey?.providers == true {
-                TextField("Base URL", text: $baseUrl).keyboardType(.URL)
-              }
-              SecureField("API key", text: $key)
-              if chosen.apiKey?.providers == true {
-                TextField("Model", text: $model)
+              TextField("Work", text: $name)
+            } header: {
+              Text("Name")
+            } footer: {
+              FormFootnoteMark {
+                if trimmed.count > 40 { Text("At most 40 characters.").foregroundStyle(Palette.danger) }
               }
             }
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
+            Section {
+              RadioRow(
+                title: Text("In a terminal"), note: Text("On \(host.displayName), where it opens a browser"),
+                on: !withKey
+              ) { withKey = false }
+              if chosen.apiKey != nil {
+                RadioRow(
+                  title: Text("With an API key"), note: Text("Typed here, sent to \(host.displayName) and kept there"),
+                  on: withKey
+                ) { withKey = true }
+              }
+            } header: {
+              Text("Sign in")
+            }
+            if withKey {
+              Section {
+                if chosen.apiKey?.providers == true {
+                  TextField("Base URL", text: $baseUrl).keyboardType(.URL)
+                }
+                SecureField("API key", text: $key)
+                if chosen.apiKey?.providers == true {
+                  TextField("Model", text: $model)
+                }
+              }
+              .textInputAutocapitalization(.never)
+              .autocorrectionDisabled()
+            }
+          }
+        } else {
+          Section {
+            Text("No harness on \(host.displayName) takes another agent. Install one in Harnesses first.")
+              .foregroundStyle(Palette.ink3)
           }
         }
-      } else {
-        Section {
-          Text("No harness on \(host.displayName) takes another agent. Install one in Harnesses first.")
-            .foregroundStyle(Palette.ink3)
+      }
+      .formPage(Text("Add agent"), computer: host, density: .compact)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          if saving {
+            ProgressView()
+          } else {
+            Button("Add", action: add).disabled(!valid)
+          }
         }
       }
-    }
-    .formPage(Text("Add agent"), computer: host, density: .compact)
-    .toolbar {
-      ToolbarItem(placement: .confirmationAction) {
-        if saving {
-          ProgressView()
-        } else {
-          Button("Add", action: add).disabled(!valid)
-        }
+      .onAppear {
+        if harness.isEmpty, let first = harnesses.first { harness = AgentMark.harness(first.id) }
+        if canUseCurrent { config = .current }
       }
+      .kettuOnChange(of: harness) {
+        config = canUseCurrent ? .current : .new
+        if chosen?.apiKey == nil { withKey = false }
+      }
+      .failureAlert($failure)
     }
-    .onAppear {
-      if harness.isEmpty, let first = harnesses.first { harness = AgentMark.harness(first.id) }
-      if canUseCurrent { config = .current }
-    }
-    .kettuOnChange(of: harness) {
-      config = canUseCurrent ? .current : .new
-      if chosen?.apiKey == nil { withKey = false }
-    }
-    .failureAlert($failure)
   }
 
   private func add() {

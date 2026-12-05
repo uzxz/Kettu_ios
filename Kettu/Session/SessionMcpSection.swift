@@ -9,7 +9,7 @@ struct SessionMcpSection: View {
   let session: SessionModel
   /// Closes Session info, for what opens elsewhere.
   let leave: () -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var servers: [SessionMcpServer]?
   /// How each library server signs in, by id: `device` finishes on this phone.
   @State private var flows: [String: String] = [:]
@@ -24,55 +24,57 @@ struct SessionMcpSection: View {
   private var idle: Bool { !(session.session?.status.isRunning ?? false) }
 
   var body: some View {
-    // A stack, not a Group: an empty Group has no view to run the tasks below, so nothing would
-    // ever read the servers of a session whose library has not changed.
-    VStack(spacing: 0) {
-      if !changed.isEmpty || !(servers ?? []).isEmpty {
-        ContextSection(
-          icon: AnyView(Image(icon: .mcp)),
-          title: Text(
-            "\(Text("MCP servers")) \(Text(verbatim: servers.map { String($0.count) } ?? "").fontWeight(.regular).foregroundStyle(Palette.ink3))"
-          ),
-          trail: AnyView(
-            Button {
-              leave()
-              app.open(.marketplace(hostId: host.id, tab: .mcp))
-            } label: {
-              Text("Manage").font(.footnote.weight(.medium)).foregroundStyle(Palette.primaryInk)
-            }
-            .buttonStyle(.plain))
-        ) {
-          VStack(spacing: 0) {
-            ForEach(Array((servers ?? []).enumerated()), id: \.element.id) { index, server in
-              SessionMcpRow(
-                server: server, computer: host.displayName, signsInHere: flows[server.serverId] == "device",
-                first: index == 0, connected: host.state.isConnected
-              ) { action in
-                act(server, action)
+    WithPerceptionTracking {
+      // A stack, not a Group: an empty Group has no view to run the tasks below, so nothing would
+      // ever read the servers of a session whose library has not changed.
+      VStack(spacing: 0) {
+        if !changed.isEmpty || !(servers ?? []).isEmpty {
+          ContextSection(
+            icon: AnyView(Image(icon: .mcp)),
+            title: Text(
+              "\(Text("MCP servers")) \(Text(verbatim: servers.map { String($0.count) } ?? "").fontWeight(.regular).foregroundStyle(Palette.ink3))"
+            ),
+            trail: AnyView(
+              Button {
+                leave()
+                app.open(.marketplace(hostId: host.id, tab: .mcp))
+              } label: {
+                Text("Manage").font(.footnote.weight(.medium)).foregroundStyle(Palette.primaryInk)
+              }
+              .buttonStyle(.plain))
+          ) {
+            VStack(spacing: 0) {
+              ForEach(Array((servers ?? []).enumerated()), id: \.element.id) { index, server in
+                SessionMcpRow(
+                  server: server, computer: host.displayName, signsInHere: flows[server.serverId] == "device",
+                  first: index == 0, connected: host.state.isConnected
+                ) { action in
+                  act(server, action)
+                }
               }
             }
-          }
-          if !changed.isEmpty { useNow }
-          if let failure {
-            Text(verbatim: failure)
-              .font(.footnote)
-              .foregroundStyle(Palette.danger)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.top, 8)
+            if !changed.isEmpty { useNow }
+            if let failure {
+              Text(verbatim: failure)
+                .font(.footnote)
+                .foregroundStyle(Palette.danger)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 8)
+            }
           }
         }
       }
-    }
-    .task(id: host.state.isConnected) { await read() }
-    .task { await follow() }
-    .kettuOnChange(of: changed) { Task { await readServers() } }
-    // After Use now the agent attaches again at the next message, with the library as it is now.
-    .kettuOnChange(of: idle) { Task { await readServers() } }
-    .sheet(item: $reviewing) { server in
-      McpToolReviewSheet(host: host, serverId: server.serverId, title: server.title, changes: server.changes)
-    }
-    .sheet(item: $signingIn) { server in
-      SessionMcpSignIn(host: host, server: server)
+      .task(id: host.state.isConnected) { await read() }
+      .task { await follow() }
+      .kettuOnChange(of: changed) { Task { await readServers() } }
+      // After Use now the agent attaches again at the next message, with the library as it is now.
+      .kettuOnChange(of: idle) { Task { await readServers() } }
+      .sheet(item: $reviewing) { server in
+        McpToolReviewSheet(host: host, serverId: server.serverId, title: server.title, changes: server.changes)
+      }
+      .sheet(item: $signingIn) { server in
+        SessionMcpSignIn(host: host, server: server)
+      }
     }
   }
 
@@ -331,12 +333,14 @@ private struct McpServerTile: View {
   let server: SessionMcpServer
 
   var body: some View {
-    MarketTile(art: art, size: .tiny)
-      .scaleEffect(22 / MarketTileSize.tiny.side)
-      .frame(width: 22, height: 22)
-      .task(id: server.site) {
-        if let url = siteURL { await SiteIcons.shared.load([url]) }
-      }
+    WithPerceptionTracking {
+      MarketTile(art: art, size: .tiny)
+        .scaleEffect(22 / MarketTileSize.tiny.side)
+        .frame(width: 22, height: 22)
+        .task(id: server.site) {
+          if let url = siteURL { await SiteIcons.shared.load([url]) }
+        }
+    }
   }
 
   private var siteURL: URL? { server.site.flatMap(URL.init(string:)) }
@@ -362,8 +366,10 @@ private struct SessionMcpSignIn: View {
   }
 
   var body: some View {
-    MarketSheetView(model: model, sheet: .connect(nil, server))
-      // The Marketplace follows the sign-in's end through the host's events.
-      .task { await model.open() }
+    WithPerceptionTracking {
+      MarketSheetView(model: model, sheet: .connect(nil, server))
+        // The Marketplace follows the sign-in's end through the host's events.
+        .task { await model.open() }
+    }
   }
 }

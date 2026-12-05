@@ -11,39 +11,41 @@ struct ControlAskCard: View {
   @Environment(\.answersInDock) private var answersInDock
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      VStack(alignment: .leading, spacing: 7) {
-        RequestHeading(
-          agentId: model.agentId ?? "",
-          text: Text("\(Text(verbatim: model.agentName).fontWeight(.semibold)) needs you to \(what)"))
-        if let target = entry.target, !target.isEmpty {
-          RequestSubject(icon: .key, text: target)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 7) {
+          RequestHeading(
+            agentId: model.agentId ?? "",
+            text: Text("\(Text(verbatim: model.agentName).fontWeight(.semibold)) needs you to \(what)"))
+          if let target = entry.target, !target.isEmpty {
+            RequestSubject(icon: .key, text: target)
+          }
+          if !entry.reason.isEmpty { RequestReason(Text(verbatim: entry.reason)) }
+          RequestNote(icon: .laptop, text: entry.surface.where(model.host.displayName)).padding(.top, 1)
         }
-        if !entry.reason.isEmpty { RequestReason(Text(verbatim: entry.reason)) }
-        RequestNote(icon: .laptop, text: entry.surface.where(model.host.displayName)).padding(.top, 1)
-      }
-      .padding(12)
-      if !answersInDock {
-        CardRule()
-        AnswerButtons(
-          answers: [
-            .init(id: ControlAskEntry.Answer.skipped.rawValue, title: String(localized: "Skip"), look: .deny),
-            .init(id: ControlAskEntry.Answer.done.rawValue, title: String(localized: "Done"), look: .allow),
-          ]
-        ) { item in
-          guard let outcome = ControlAskEntry.Answer(rawValue: item.id) else { return }
-          answered += 1
-          model.answerControlAsk(entry.id, outcome)
+        .padding(12)
+        if !answersInDock {
+          CardRule()
+          AnswerButtons(
+            answers: [
+              .init(id: ControlAskEntry.Answer.skipped.rawValue, title: String(localized: "Skip"), look: .deny),
+              .init(id: ControlAskEntry.Answer.done.rawValue, title: String(localized: "Done"), look: .allow),
+            ]
+          ) { item in
+            guard let outcome = ControlAskEntry.Answer(rawValue: item.id) else { return }
+            answered += 1
+            model.answerControlAsk(entry.id, outcome)
+          }
+          .disabled(!model.host.state.isConnected)
+          .padding(10)
         }
-        .disabled(!model.host.state.isConnected)
-        .padding(10)
       }
+      .requestCard()
+      .waitingCard(answersInDock)
+      .kettuSensoryFeedback(.success, trigger: answered)
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel("Step to do")
     }
-    .requestCard()
-    .waitingCard(answersInDock)
-    .kettuSensoryFeedback(.success, trigger: answered)
-    .accessibilityElement(children: .contain)
-    .accessibilityLabel("Step to do")
   }
 
   private var what: Text {
@@ -64,8 +66,10 @@ struct ControlAskLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(
-      entry.outcome == .done ? .ok : .no, title, subject: entry.target, device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        entry.outcome == .done ? .ok : .no, title, subject: entry.target, device: model.otherDevice(entry.device))
+    }
   }
 
   private var title: String {

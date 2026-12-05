@@ -4,7 +4,7 @@ import SwiftUI
 /// Every task and top-level session with something to say, on every computer: what is ready to
 /// take, what waits for the user, what runs and what stopped, as Inbox, Flow or Timeline.
 struct OverviewPage: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var layout = OverviewPrefs.layout
   @State private var grouping = OverviewPrefs.grouping
   @State private var filter: OverviewState?
@@ -16,63 +16,65 @@ struct OverviewPage: View {
   }
 
   var body: some View {
-    let rows = OverviewRow.rows(app.hosts)
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        if !rows.isEmpty {
-          switch layout {
-          case .inbox:
-            OverviewInbox(rows: rows)
-          case .flow, .timeline:
-            OverviewCounts(rows: rows, filter: $filter)
-            let shown = rows.filter { filter == nil || $0.state == filter }
-            if shown.isEmpty {
-              Text("Nothing in this state.").foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity).padding(.top, 60)
-            } else if layout == .flow {
-              grouped(shown) { OverviewFlowRow(row: $0) }
-            } else {
-              OverviewTimeline { ticks in
-                grouped(shown, timeline: true) { OverviewTimelineRow(row: $0, ticks: ticks) }
+    WithPerceptionTracking {
+      let rows = OverviewRow.rows(app.hosts)
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if !rows.isEmpty {
+            switch layout {
+            case .inbox:
+              OverviewInbox(rows: rows)
+            case .flow, .timeline:
+              OverviewCounts(rows: rows, filter: $filter)
+              let shown = rows.filter { filter == nil || $0.state == filter }
+              if shown.isEmpty {
+                Text("Nothing in this state.").foregroundStyle(.secondary)
+                  .frame(maxWidth: .infinity).padding(.top, 60)
+              } else if layout == .flow {
+                grouped(shown) { OverviewFlowRow(row: $0) }
+              } else {
+                OverviewTimeline { ticks in
+                  grouped(shown, timeline: true) { OverviewTimelineRow(row: $0, ticks: ticks) }
+                }
               }
             }
           }
+          Color.clear.frame(height: 96)
         }
-        Color.clear.frame(height: 96)
       }
-    }
-    .background(Palette.app)
-    .overlay {
-      if rows.isEmpty { OverviewEmpty() }
-    }
-    .overlay(alignment: .bottom) {
-      // iOS 26+ 对齐底部悬浮 TabBar 位置；iOS 18 贴合底部安全区上方 8pt，避免紧压 Home 指示条。
-      OverviewViewBar(layout: $layout).padding(.bottom, overviewBarBottomPadding)
-    }
-    .onGeometryChange(for: CGFloat.self) {
-      $0.safeAreaInsets.bottom
-    } action: {
-      bottomInset = $0
-    }
-    .navigationTitle("Overview")
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      if layout != .inbox {
-        ToolbarItem(placement: .topBarTrailing) {
-          Menu {
-            Picker("Group by", selection: $grouping) {
-              Text("By state").tag(OverviewGrouping.state)
-              Text("By project").tag(OverviewGrouping.project)
+      .background(Palette.app)
+      .overlay {
+        if rows.isEmpty { OverviewEmpty() }
+      }
+      .overlay(alignment: .bottom) {
+        // iOS 26+ 对齐底部悬浮 TabBar 位置；iOS 18 贴合底部安全区上方 8pt，避免紧压 Home 指示条。
+        OverviewViewBar(layout: $layout).padding(.bottom, overviewBarBottomPadding)
+      }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.safeAreaInsets.bottom
+      } action: {
+        bottomInset = $0
+      }
+      .navigationTitle("Overview")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        if layout != .inbox {
+          ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+              Picker("Group by", selection: $grouping) {
+                Text("By state").tag(OverviewGrouping.state)
+                Text("By project").tag(OverviewGrouping.project)
+              }
+            } label: {
+              Label("More", icon: .more)
             }
-          } label: {
-            Label("More", icon: .more)
           }
         }
       }
+      .kettuOnChange(of: layout) { _, now in OverviewPrefs.layout = now }
+      .kettuOnChange(of: grouping) { _, now in OverviewPrefs.grouping = now }
+      .task(id: OverviewRow.key(rows)) { await app.overview.refresh(rows) }
     }
-    .kettuOnChange(of: layout) { _, now in OverviewPrefs.layout = now }
-    .kettuOnChange(of: grouping) { _, now in OverviewPrefs.grouping = now }
-    .task(id: OverviewRow.key(rows)) { await app.overview.refresh(rows) }
   }
 
   /// The rows under their state's heading, or under their project's. Timeline's headings sit
@@ -128,65 +130,67 @@ struct OverviewPage: View {
 /// is more than the step, what it made, and its sub-sessions to unfold. A tap opens it.
 struct OverviewFlowRow: View {
   let row: OverviewRow
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var open = false
 
   var body: some View {
-    let facts = app.overview.facts(row, hostCount: app.hosts.count)
-    let subs = row.subSessions
-    VStack(alignment: .leading, spacing: 0) {
-      Button {
-        OverviewOpen.row(row, app: app, regular: sizeClass == .regular)
-      } label: {
-        HStack(alignment: .top, spacing: 12) {
-          OverviewMark(row: row).padding(.top, 1)
-          VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-              Text(verbatim: facts.title).fontWeight(.medium).lineLimit(1)
-              Spacer(minLength: 0)
-              OverviewTime(row: row, since: facts.since)
+    WithPerceptionTracking {
+      let facts = app.overview.facts(row, hostCount: app.hosts.count)
+      let subs = row.subSessions
+      VStack(alignment: .leading, spacing: 0) {
+        Button {
+          OverviewOpen.row(row, app: app, regular: sizeClass == .regular)
+        } label: {
+          HStack(alignment: .top, spacing: 12) {
+            OverviewMark(row: row).padding(.top, 1)
+            VStack(alignment: .leading, spacing: 5) {
+              HStack(spacing: 8) {
+                Text(verbatim: facts.title).fontWeight(.medium).lineLimit(1)
+                Spacer(minLength: 0)
+                OverviewTime(row: row, since: facts.since)
+              }
+              Text(verbatim: facts.sub()).font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
+              OverviewStepStrip(steps: facts.steps)
+              if row.state != .running { OverviewNow(state: row.state, text: facts.now) }
             }
-            Text(verbatim: facts.sub()).font(.footnote).foregroundStyle(.secondary).lineLimit(1).padding(.top, -3)
-            OverviewStepStrip(steps: facts.steps)
-            if row.state != .running { OverviewNow(state: row.state, text: facts.now) }
           }
+          .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(RowPressStyle())
-      VStack(alignment: .leading, spacing: 5) {
-        if !facts.outputs.isEmpty { OverviewOutputs(outputs: facts.outputs, host: row.host) }
-        if !subs.isEmpty {
-          Button {
-            withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
-          } label: {
-            HStack(spacing: 5) {
-              Image(icon: .chevronRight).font(Typography.icon(13))
-                .rotationEffect(.degrees(open ? 90 : 0))
-              Text("\(subs.count) sub-sessions")
+        .buttonStyle(RowPressStyle())
+        VStack(alignment: .leading, spacing: 5) {
+          if !facts.outputs.isEmpty { OverviewOutputs(outputs: facts.outputs, host: row.host) }
+          if !subs.isEmpty {
+            Button {
+              withAnimation(.kettuSnappy(duration: 0.25)) { open.toggle() }
+            } label: {
+              HStack(spacing: 5) {
+                Image(icon: .chevronRight).font(Typography.icon(13))
+                  .rotationEffect(.degrees(open ? 90 : 0))
+                Text("\(subs.count) sub-sessions")
+              }
+              .font(.footnote.weight(.medium))
+              .foregroundStyle(.secondary)
+              .contentShape(Rectangle())
             }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(.secondary)
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
           }
-          .buttonStyle(.plain)
-          .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
-        }
-      }
-      .padding(.leading, 40)
-      .padding(.top, facts.outputs.isEmpty && subs.isEmpty ? 0 : 5)
-      if open {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(subs) { OverviewSubRow(child: $0, host: row.host) }
         }
         .padding(.leading, 40)
-        .padding(.top, 2)
+        .padding(.top, facts.outputs.isEmpty && subs.isEmpty ? 0 : 5)
+        if open {
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(subs) { OverviewSubRow(child: $0, host: row.host) }
+          }
+          .padding(.leading, 40)
+          .padding(.top, 2)
+        }
       }
+      .padding(.horizontal, 24)
+      .padding(.vertical, 10)
+      .opacity(row.host.isOffline ? 0.45 : 1)
     }
-    .padding(.horizontal, 24)
-    .padding(.vertical, 10)
-    .opacity(row.host.isOffline ? 0.45 : 1)
   }
 }
 
@@ -287,35 +291,37 @@ struct OverviewInbox: View {
 
 struct OverviewInboxRow: View {
   let row: OverviewRow
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    let facts = app.overview.facts(row, hostCount: app.hosts.count)
-    Button {
-      app.open(.overviewDetail(hostId: row.host.id, parentId: row.node.parentId))
-    } label: {
-      HStack(alignment: .top, spacing: 12) {
-        OverviewMark(row: row).padding(.top, 1)
-        VStack(alignment: .leading, spacing: 4) {
-          HStack(spacing: 8) {
-            Text(verbatim: facts.title).fontWeight(.medium).lineLimit(1)
-            Spacer(minLength: 0)
-            OverviewTime(row: row, since: facts.since)
-            Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
-          }
-          Text(verbatim: facts.sub()).font(.footnote).foregroundStyle(Palette.ink3).lineLimit(1).padding(.top, -2)
-          OverviewNow(state: row.state, text: facts.now).padding(.top, 3)
-          if !facts.outputs.isEmpty {
-            OverviewOutputs(outputs: facts.outputs, host: row.host, opens: false).padding(.top, 4)
+    WithPerceptionTracking {
+      let facts = app.overview.facts(row, hostCount: app.hosts.count)
+      Button {
+        app.open(.overviewDetail(hostId: row.host.id, parentId: row.node.parentId))
+      } label: {
+        HStack(alignment: .top, spacing: 12) {
+          OverviewMark(row: row).padding(.top, 1)
+          VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+              Text(verbatim: facts.title).fontWeight(.medium).lineLimit(1)
+              Spacer(minLength: 0)
+              OverviewTime(row: row, since: facts.since)
+              Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+            }
+            Text(verbatim: facts.sub()).font(.footnote).foregroundStyle(Palette.ink3).lineLimit(1).padding(.top, -2)
+            OverviewNow(state: row.state, text: facts.now).padding(.top, 3)
+            if !facts.outputs.isEmpty {
+              OverviewOutputs(outputs: facts.outputs, host: row.host, opens: false).padding(.top, 4)
+            }
           }
         }
+        .padding(.horizontal, 20)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
       }
-      .padding(.horizontal, 20)
-      .padding(.vertical, 9)
-      .contentShape(Rectangle())
+      .buttonStyle(RowPressStyle())
+      .opacity(row.host.isOffline ? 0.45 : 1)
     }
-    .buttonStyle(RowPressStyle())
-    .opacity(row.host.isOffline ? 0.45 : 1)
   }
 }
 

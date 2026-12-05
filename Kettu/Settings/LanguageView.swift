@@ -4,31 +4,33 @@ import SwiftUI
 /// Follow iPhone and the two languages, each in its own name with the language's name under it, the
 /// chosen one checked. A choice applies at once.
 struct LanguageView: View {
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
 
   var body: some View {
-    Form {
-      Section {
-        row(.system)
-        row(.english)
-        row(.simplifiedChinese)
-      } footer: {
-        FormFootnoteMark {
-          Text("Agents keep answering in the language you write to them.")
-        }
-      }
-
-      if let settings = URL(string: UIApplication.openSettingsURLString) {
+    WithPerceptionTracking {
+      Form {
         Section {
-          OutLink(title: Text("Language in iOS Settings"), icon: .settings, url: settings)
+          row(.system)
+          row(.english)
+          row(.simplifiedChinese)
         } footer: {
           FormFootnoteMark {
-            Text("iOS keeps a language for each app too. Changing it there changes it here.")
+            Text("Agents keep answering in the language you write to them.")
+          }
+        }
+
+        if let settings = URL(string: UIApplication.openSettingsURLString) {
+          Section {
+            OutLink(title: Text("Language in iOS Settings"), icon: .settings, url: settings)
+          } footer: {
+            FormFootnoteMark {
+              Text("iOS keeps a language for each app too. Changing it there changes it here.")
+            }
           }
         }
       }
+      .formPage(Text("Language"))
     }
-    .formPage(Text("Language"))
   }
 
   private func row(_ choice: AppLanguage) -> some View {

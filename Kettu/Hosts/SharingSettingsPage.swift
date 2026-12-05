@@ -12,29 +12,31 @@ struct SharingSettingsPage: View {
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
-    Form {
-      if admin.details?.sharing == false {
-        KettuContentUnavailableView {
-          Label("Sharing needs the desktop app", icon: .share)
-        } description: {
-          Text("Kettu\u{2019}s desktop app publishes artifacts, and \(host.displayName) runs Kettu without it.")
+    WithPerceptionTracking {
+      Form {
+        if admin.details?.sharing == false {
+          KettuContentUnavailableView {
+            Label("Sharing needs the desktop app", icon: .share)
+          } description: {
+            Text("Kettu\u{2019}s desktop app publishes artifacts, and \(host.displayName) runs Kettu without it.")
+          }
+          .formBareRow()
+        } else if let status = admin.sharing {
+          if host.cloudEnabled { kettu(status) }
+          published(status)
+          CloudflareSection(host: host, account: status.cloudflare)
+        } else {
+          Section { LoadingRow(host: host) }
         }
-        .formBareRow()
-      } else if let status = admin.sharing {
-        if host.cloudEnabled { kettu(status) }
-        published(status)
-        CloudflareSection(host: host, account: status.cloudflare)
-      } else {
-        Section { LoadingRow(host: host) }
       }
-    }
-    .formPage(Text("Sharing"))
-    .failureAlert($failure)
-    .task {
-      admin.start()
-      await admin.refreshSharing()
-      if let list = try? await host.client.artifacts() {
-        artifacts = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+      .formPage(Text("Sharing"))
+      .failureAlert($failure)
+      .task {
+        admin.start()
+        await admin.refreshSharing()
+        if let list = try? await host.client.artifacts() {
+          artifacts = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        }
       }
     }
   }
@@ -127,32 +129,34 @@ private struct PublishedPageRow: View {
   }
 
   var body: some View {
-    HStack(spacing: 12) {
-      Image(icon: artifact?.kind.symbol ?? .copy)
-        .font(Typography.icon(17))
-        .foregroundStyle(.secondary)
-        .frame(width: 26)
-      VStack(alignment: .leading, spacing: 2) {
-        Text(verbatim: title).lineLimit(1)
-        Text(verbatim: line).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
-        if page.otherAccount {
-          Text("Another account").font(.caption.weight(.medium)).foregroundStyle(Palette.att)
+    WithPerceptionTracking {
+      HStack(spacing: 12) {
+        Image(icon: artifact?.kind.symbol ?? .copy)
+          .font(Typography.icon(17))
+          .foregroundStyle(.secondary)
+          .frame(width: 26)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(verbatim: title).lineLimit(1)
+          Text(verbatim: line).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+          if page.otherAccount {
+            Text("Another account").font(.caption.weight(.medium)).foregroundStyle(Palette.att)
+          }
+        }
+        Spacer(minLength: 4)
+        if busy {
+          ProgressView().controlSize(.small)
+        } else {
+          menu
         }
       }
-      Spacer(minLength: 4)
-      if busy {
-        ProgressView().controlSize(.small)
-      } else {
-        menu
+      .alert(String(localized: "Unpublish \u{201C}\(title)\u{201D}?"), isPresented: $asking) {
+        Button("Cancel", role: .cancel) {}
+        Button("Unpublish", role: .destructive, action: unpublish)
+      } message: {
+        Text("Its link stops working for everyone who has it. The artifact stays here.")
       }
+      .failureAlert($failure)
     }
-    .alert(String(localized: "Unpublish \u{201C}\(title)\u{201D}?"), isPresented: $asking) {
-      Button("Cancel", role: .cancel) {}
-      Button("Unpublish", role: .destructive, action: unpublish)
-    } message: {
-      Text("Its link stops working for everyone who has it. The artifact stays here.")
-    }
-    .failureAlert($failure)
   }
 
   private var menu: some View {
@@ -241,77 +245,79 @@ private struct CloudflareSection: View {
   private static let dashboardURL = URL(string: "https://dash.cloudflare.com/")!
 
   var body: some View {
-    Section {
-      if let account {
-        LabeledContent {
-          Text("Connected").foregroundStyle(Palette.ok)
-        } label: {
-          Label {
-            VStack(alignment: .leading, spacing: 1) {
-              Text(verbatim: "\(account.subdomain).workers.dev").lineLimit(1)
-              Text(verbatim: Self.masked(account.accountId)).font(Typography.facts).foregroundStyle(Palette.ink3)
-            }
-          } icon: {
-            Image(icon: .cloud)
-          }
-        }
-        Button("Remove", role: .destructive) { removing = true }
-          .disabled(!host.state.isConnected)
-      } else {
-        SecureField("Paste the token", text: $token)
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .disabled(checking)
-          .kettuOnChange(of: token) {
-            refusal = nil
-            accounts = nil
-            chosen = nil
-          }
-        if let accounts {
-          Picker(selection: $chosen) {
-            ForEach(accounts) { choice in
-              VStack(alignment: .leading) {
-                Text(verbatim: choice.name)
-                Text(
-                  verbatim: choice.subdomain.map { "\($0).workers.dev" }
-                    ?? String(localized: "No workers.dev subdomain"))
-              }
-              .tag(Optional(choice.id))
-            }
+    WithPerceptionTracking {
+      Section {
+        if let account {
+          LabeledContent {
+            Text("Connected").foregroundStyle(Palette.ok)
           } label: {
-            Text("Account")
+            Label {
+              VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: "\(account.subdomain).workers.dev").lineLimit(1)
+                Text(verbatim: Self.masked(account.accountId)).font(Typography.facts).foregroundStyle(Palette.ink3)
+              }
+            } icon: {
+              Image(icon: .cloud)
+            }
           }
-          .pickerStyle(.navigationLink)
-        }
-        OutLink(title: Text("Create a token with Workers Scripts Edit"), icon: .key, url: Self.tokensURL)
-        Button {
-          connect()
-        } label: {
-          HStack(spacing: 8) {
-            Text(checking ? "Checking\u{2026}" : "Connect")
-            if checking { ProgressView().controlSize(.small) }
+          Button("Remove", role: .destructive) { removing = true }
+            .disabled(!host.state.isConnected)
+        } else {
+          SecureField("Paste the token", text: $token)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .disabled(checking)
+            .kettuOnChange(of: token) {
+              refusal = nil
+              accounts = nil
+              chosen = nil
+            }
+          if let accounts {
+            Picker(selection: $chosen) {
+              ForEach(accounts) { choice in
+                VStack(alignment: .leading) {
+                  Text(verbatim: choice.name)
+                  Text(
+                    verbatim: choice.subdomain.map { "\($0).workers.dev" }
+                      ?? String(localized: "No workers.dev subdomain"))
+                }
+                .tag(Optional(choice.id))
+              }
+            } label: {
+              Text("Account")
+            }
+            .pickerStyle(.navigationLink)
           }
+          OutLink(title: Text("Create a token with Workers Scripts Edit"), icon: .key, url: Self.tokensURL)
+          Button {
+            connect()
+          } label: {
+            HStack(spacing: 8) {
+              Text(checking ? "Checking\u{2026}" : "Connect")
+              if checking { ProgressView().controlSize(.small) }
+            }
+          }
+          .disabled(
+            token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || checking || !host.state.isConnected
+              || (accounts != nil && chosen == nil))
         }
-        .disabled(
-          token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || checking || !host.state.isConnected
-            || (accounts != nil && chosen == nil))
+      } header: {
+        Text("Your own Cloudflare account")
+      } footer: {
+        FormFootnoteMark {
+          footer
+        }
       }
-    } header: {
-      Text("Your own Cloudflare account")
-    } footer: {
-      FormFootnoteMark {
-        footer
+      .alert("Remove the Cloudflare account?", isPresented: $removing) {
+        Button("Cancel", role: .cancel) {}
+        Button("Remove", role: .destructive, action: remove)
+      } message: {
+        Text("Kettu forgets the token. Published pages stay online; unpublishing them needs the account again.")
       }
+      .failureAlert($failure)
+      // Leaving the page drops a token that was typed and not sent.
+      .onDisappear { token = "" }
     }
-    .alert("Remove the Cloudflare account?", isPresented: $removing) {
-      Button("Cancel", role: .cancel) {}
-      Button("Remove", role: .destructive, action: remove)
-    } message: {
-      Text("Kettu forgets the token. Published pages stay online; unpublishing them needs the account again.")
-    }
-    .failureAlert($failure)
-    // Leaving the page drops a token that was typed and not sent.
-    .onDisappear { token = "" }
   }
 
   @ViewBuilder private var footer: some View {

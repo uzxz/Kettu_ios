@@ -18,27 +18,29 @@ struct VersionsSheet: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      SheetHeader(title: Text("Version history"), note: note)
-      ScrollView {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(model.versions) { version in
-            Button {
-              Task { await model.pick(version.version) }
-              UISelectionFeedbackGenerator().selectionChanged()
-            } label: {
-              row(version)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        SheetHeader(title: Text("Version history"), note: note)
+        ScrollView {
+          VStack(alignment: .leading, spacing: 0) {
+            ForEach(model.versions) { version in
+              Button {
+                Task { await model.pick(version.version) }
+                UISelectionFeedbackGenerator().selectionChanged()
+              } label: {
+                row(version)
+              }
+              .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
           }
+          .padding(.bottom, 10)
         }
-        .padding(.bottom, 10)
+        footer
       }
-      footer
+      .presentationDetents([.height(526), .large])
+      .presentationBackgroundInteraction(.enabled(upThrough: .height(526)))
+      .kettuSheet()
     }
-    .presentationDetents([.height(526), .large])
-    .presentationBackgroundInteraction(.enabled(upThrough: .height(526)))
-    .kettuSheet()
   }
 
   private var note: Text? {
@@ -172,7 +174,7 @@ struct CommentsSheet: View {
   let page: CommentAnchor.Page?
   var path = ArtifactPaths.entry
   let openSession: (SessionRef) -> Void
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var draft = ""
   @State private var replyDraft = ""
   @State private var replyingTo: String?
@@ -190,38 +192,40 @@ struct CommentsSheet: View {
   private var pending: [CommentThread] { open.filter(\.isPending) }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      header
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          if model.threads == nil {
-            ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
-          } else if threads.isEmpty {
-            Text("No comments yet. Leave one on the page, and send it to an agent when you are ready.")
-              .font(Typography.scaled(15, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink3)
-              .fixedSize(horizontal: false, vertical: true)
-              .padding(.horizontal, 20)
-              .padding(.vertical, 8)
-          }
-          ForEach(Array(open.enumerated()), id: \.element.id) { index, thread in
-            row(thread, number: index + 1, first: index == 0)
-          }
-          if showResolved {
-            ForEach(Array(resolved.enumerated()), id: \.element.id) { index, thread in
-              row(thread, number: open.count + index + 1, first: open.isEmpty && index == 0)
+    WithPerceptionTracking {
+      VStack(alignment: .leading, spacing: 0) {
+        header
+        ScrollView {
+          LazyVStack(alignment: .leading, spacing: 0) {
+            if model.threads == nil {
+              ProgressView().frame(maxWidth: .infinity).padding(.top, 30)
+            } else if threads.isEmpty {
+              Text("No comments yet. Leave one on the page, and send it to an agent when you are ready.")
+                .font(Typography.scaled(15, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 8)
             }
+            ForEach(Array(open.enumerated()), id: \.element.id) { index, thread in
+              row(thread, number: index + 1, first: index == 0)
+            }
+            if showResolved {
+              ForEach(Array(resolved.enumerated()), id: \.element.id) { index, thread in
+                row(thread, number: open.count + index + 1, first: open.isEmpty && index == 0)
+              }
+            }
+            newComment
           }
-          newComment
+          .padding(.bottom, 10)
         }
-        .padding(.bottom, 10)
+        .scrollDismissesKeyboard(.interactively)
+        if !pending.isEmpty, let session = targetSession { footer(session) }
       }
-      .scrollDismissesKeyboard(.interactively)
-      if !pending.isEmpty, let session = targetSession { footer(session) }
+      .presentationDetents([.height(520), .large])
+      .presentationBackgroundInteraction(.enabled(upThrough: .height(520)))
+      .kettuSheet()
     }
-    .presentationDetents([.height(520), .large])
-    .presentationBackgroundInteraction(.enabled(upThrough: .height(520)))
-    .kettuSheet()
   }
 
   private var header: some View {

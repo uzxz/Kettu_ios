@@ -73,42 +73,44 @@ struct ProjectMcpCard: View {
   @Environment(\.answersInDock) private var answersInDock
 
   var body: some View {
-    if answersInDock {
-      HStack(alignment: .top, spacing: 9) {
-        Image(icon: entry.whole ? .folder : .mcp).font(Typography.icon(19)).foregroundStyle(Palette.ink2)
-          .padding(.top, 2).accessibilityHidden(true)
-        heading
-          .threadFont(16, relativeTo: .callout)
-          .foregroundStyle(Palette.ink2)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(.horizontal, 14)
-      .padding(.top, 13)
-      .padding(.bottom, 12)
-      .requestCard()
-      .accessibilityElement(children: .combine)
-    } else {
-      FolderRequestCard(
-        agentId: model.agentId ?? "",
-        heading: heading,
-        icon: .mcp,
-        lines: entry.servers.map { $0.target.isEmpty ? $0.name : "\($0.name) · \($0.target)" }
-          + (entry.items ?? []).map(\.target),
-        lineIcons: entry.servers.map { _ in ImageResource.mcp } + (entry.items ?? []).map(\.kind.icon),
-        reason: entry.whole
-          ? Text(
-            "From the project’s \((entry.files ?? []).joined(separator: ", ")). Once used, they run on this computer as you; until then this session works without them."
-          )
-          : Text("Declared in the project's .mcp.json. Once used, they run on \(model.host.displayName) as you."),
-        answers: folderAnswers(
-          skip: String(localized: "Don’t use"), all: String(localized: "Use all"), use: String(localized: "Use")),
-        connected: model.host.state.isConnected,
-        label: Text("MCP servers request"),
-        calm: true
-      ) { item in
-        guard let choice = ProjectMcpEntry.Choice(rawValue: item.id) else { return }
-        model.answerProjectMcp(entry.id, choice)
+    WithPerceptionTracking {
+      if answersInDock {
+        HStack(alignment: .top, spacing: 9) {
+          Image(icon: entry.whole ? .folder : .mcp).font(Typography.icon(19)).foregroundStyle(Palette.ink2)
+            .padding(.top, 2).accessibilityHidden(true)
+          heading
+            .threadFont(16, relativeTo: .callout)
+            .foregroundStyle(Palette.ink2)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, 12)
+        .requestCard()
+        .accessibilityElement(children: .combine)
+      } else {
+        FolderRequestCard(
+          agentId: model.agentId ?? "",
+          heading: heading,
+          icon: .mcp,
+          lines: entry.servers.map { $0.target.isEmpty ? $0.name : "\($0.name) · \($0.target)" }
+            + (entry.items ?? []).map(\.target),
+          lineIcons: entry.servers.map { _ in ImageResource.mcp } + (entry.items ?? []).map(\.kind.icon),
+          reason: entry.whole
+            ? Text(
+              "From the project’s \((entry.files ?? []).joined(separator: ", ")). Once used, they run on this computer as you; until then this session works without them."
+            )
+            : Text("Declared in the project's .mcp.json. Once used, they run on \(model.host.displayName) as you."),
+          answers: folderAnswers(
+            skip: String(localized: "Don’t use"), all: String(localized: "Use all"), use: String(localized: "Use")),
+          connected: model.host.state.isConnected,
+          label: Text("MCP servers request"),
+          calm: true
+        ) { item in
+          guard let choice = ProjectMcpEntry.Choice(rawValue: item.id) else { return }
+          model.answerProjectMcp(entry.id, choice)
+        }
       }
     }
   }
@@ -160,23 +162,25 @@ struct ProjectHooksCard: View {
   let model: SessionModel
 
   var body: some View {
-    FolderRequestCard(
-      agentId: model.agentId ?? "",
-      heading: Text(
-        "\(Text(verbatim: agentName).fontWeight(.semibold)) wants to \(Text("run commands this project sets to run automatically").fontWeight(.semibold))"
-      ),
-      icon: .terminal,
-      lines: entry.hooks.map { "\($0.event) · \($0.target)" },
-      reason: Text(
-        "This project's .claude settings run these commands by themselves, such as when a session starts, on \(model.host.displayName) as you. Until you allow them, this session runs no such commands, your own included."
-      ),
-      answers: folderAnswers(
-        skip: String(localized: "Don't run"), all: String(localized: "Always run"), use: String(localized: "Run")),
-      connected: model.host.state.isConnected,
-      label: Text("Hooks request")
-    ) { item in
-      guard let choice = ProjectHooksEntry.Choice(rawValue: item.id) else { return }
-      model.answerProjectHooks(entry.id, choice)
+    WithPerceptionTracking {
+      FolderRequestCard(
+        agentId: model.agentId ?? "",
+        heading: Text(
+          "\(Text(verbatim: agentName).fontWeight(.semibold)) wants to \(Text("run commands this project sets to run automatically").fontWeight(.semibold))"
+        ),
+        icon: .terminal,
+        lines: entry.hooks.map { "\($0.event) · \($0.target)" },
+        reason: Text(
+          "This project's .claude settings run these commands by themselves, such as when a session starts, on \(model.host.displayName) as you. Until you allow them, this session runs no such commands, your own included."
+        ),
+        answers: folderAnswers(
+          skip: String(localized: "Don't run"), all: String(localized: "Always run"), use: String(localized: "Run")),
+        connected: model.host.state.isConnected,
+        label: Text("Hooks request")
+      ) { item in
+        guard let choice = ProjectHooksEntry.Choice(rawValue: item.id) else { return }
+        model.answerProjectHooks(entry.id, choice)
+      }
     }
   }
 }
@@ -187,10 +191,12 @@ struct ProjectMcpLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(
-      allowed ? .ok : .no, entry.decision?.title ?? "",
-      subject: entry.whole ? names : String(localized: "MCP servers \(names)"),
-      device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        allowed ? .ok : .no, entry.decision?.title ?? "",
+        subject: entry.whole ? names : String(localized: "MCP servers \(names)"),
+        device: model.otherDevice(entry.device))
+    }
   }
 
   private var allowed: Bool { entry.decision == .use || entry.decision == .all }
@@ -203,9 +209,11 @@ struct ProjectHooksLine: View {
   let model: SessionModel
 
   var body: some View {
-    AnsweredRequestLine(
-      allowed ? .ok : .no, entry.decision?.title ?? "", subject: String(localized: "Hooks \(events)"),
-      device: model.otherDevice(entry.device))
+    WithPerceptionTracking {
+      AnsweredRequestLine(
+        allowed ? .ok : .no, entry.decision?.title ?? "", subject: String(localized: "Hooks \(events)"),
+        device: model.otherDevice(entry.device))
+    }
   }
 
   private var allowed: Bool { entry.decision == .use || entry.decision == .all }

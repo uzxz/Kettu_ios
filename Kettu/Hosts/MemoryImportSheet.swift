@@ -20,27 +20,29 @@ struct MemoryImportSheet: View {
   private var chosen: [MemoryImportSource] { (memory.scan?.sources ?? []).filter { !left.contains($0.id) } }
 
   var body: some View {
-    NavigationStack {
-      Form { content }
-        .deskForm()
-        .navigationTitle(Text("Import agents\u{2019} memories"))
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel", icon: .close) { dismiss() }
-          }
-          ToolbarItem(placement: .confirmationAction) {
-            if busy {
-              ProgressView()
-            } else {
-              Button("Import", icon: .check, action: run)
-                .disabled(chosen.allSatisfy(\.entries.isEmpty) || !host.state.isConnected)
+    WithPerceptionTracking {
+      NavigationStack {
+        Form { content }
+          .deskForm()
+          .navigationTitle(Text("Import agents\u{2019} memories"))
+          .navigationBarTitleDisplayMode(.inline)
+          .toolbar {
+            ToolbarItem(placement: .cancellationAction) {
+              Button("Cancel", icon: .close) { dismiss() }
+            }
+            ToolbarItem(placement: .confirmationAction) {
+              if busy {
+                ProgressView()
+              } else {
+                Button("Import", icon: .check, action: run)
+                  .disabled(chosen.allSatisfy(\.entries.isEmpty) || !host.state.isConnected)
+              }
             }
           }
-        }
-        .failureAlert($failure, title: "Couldn't import")
+          .failureAlert($failure, title: "Couldn't import")
+      }
+      .task { await memory.readScan() }
     }
-    .task { await memory.readScan() }
   }
 
   @ViewBuilder private var content: some View {

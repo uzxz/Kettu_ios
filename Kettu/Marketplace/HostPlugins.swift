@@ -1,5 +1,4 @@
 import KettuKit
-import Observation
 import SwiftUI
 
 /// One host's Kettu plugins as the Marketplace, the composer, New session and the thread show them:
@@ -7,7 +6,7 @@ import SwiftUI
 /// menu, New session's roles and the links in replies. Read when a screen that needs it appears,
 /// and again on `plugins.changed` and each connection while one does. A host before plugins says
 /// so once per connection, and its screens show what they showed before.
-@Observable
+@Perceptible
 @MainActor
 final class HostPlugins {
   let host: HostModel
@@ -21,8 +20,8 @@ final class HostPlugins {
   private(set) var error: String?
   /// False once the host said it does not know plugins.
   private(set) var supported = true
-  @ObservationIgnored private var followers = 0
-  @ObservationIgnored private var following: Task<Void, Never>?
+  @PerceptionIgnored private var followers = 0
+  @PerceptionIgnored private var following: Task<Void, Never>?
 
   private static var all: [String: HostPlugins] = [:]
 

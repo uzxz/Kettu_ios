@@ -10,45 +10,47 @@ struct HostLoadPage: View {
   @State private var since: Date?
 
   var body: some View {
-    let live = host.load.shownLive
-    let since = since ?? Date()
-    Form {
-      Section {
-        heading(live?.load).formBareRow()
-        Group {
-          if let live {
-            VStack(spacing: 10) {
-              LoadTiles(live: live, since: since, detailed: true)
-              if let power = live.load.power {
-                LoadPowerCard(power: power)
+    WithPerceptionTracking {
+      let live = host.load.shownLive
+      let since = since ?? Date()
+      Form {
+        Section {
+          heading(live?.load).formBareRow()
+          Group {
+            if let live {
+              VStack(spacing: 10) {
+                LoadTiles(live: live, since: since, detailed: true)
+                if let power = live.load.power {
+                  LoadPowerCard(power: power)
+                }
               }
+            } else if host.state.isConnected {
+              ProgressView().frame(maxWidth: .infinity, minHeight: 274)
+            } else {
+              Text("Opens once \(host.displayName) is online.")
+                .font(Typography.scaled(14, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink3)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
             }
-          } else if host.state.isConnected {
-            ProgressView().frame(maxWidth: .infinity, minHeight: 274)
-          } else {
-            Text("Opens once \(host.displayName) is online.")
-              .font(Typography.scaled(14, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink3)
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.horizontal, 16)
+          }
+          .formBareRow()
+        }
+        if let live {
+          Section {
+            LoadChart(readings: live.readings(since: since), since: since).formBareRow()
+          } header: {
+            Text("Live")
+          } footer: {
+            FormFootnoteMark { note(battery: live.load.battery != nil, power: live.load.power != nil) }
           }
         }
-        .formBareRow()
       }
-      if let live {
-        Section {
-          LoadChart(readings: live.readings(since: since), since: since).formBareRow()
-        } header: {
-          Text("Live")
-        } footer: {
-          FormFootnoteMark { note(battery: live.load.battery != nil, power: live.load.power != nil) }
-        }
+      .formPage(Text("Load"))
+      .followsLoad(host)
+      .onAppear {
+        if self.since == nil { self.since = host.load.shownLive?.readings.last?.received ?? Date() }
       }
-    }
-    .formPage(Text("Load"))
-    .followsLoad(host)
-    .onAppear {
-      if self.since == nil { self.since = host.load.shownLive?.readings.last?.received ?? Date() }
     }
   }
 

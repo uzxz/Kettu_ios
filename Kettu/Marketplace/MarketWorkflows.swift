@@ -11,57 +11,59 @@ struct WorkflowSections: View {
   @Binding var sheet: MarketSheet?
 
   var body: some View {
-    let needle = model.query.trimmingCharacters(in: .whitespaces).lowercased()
-    let shown = library.entries.filter { needle.isEmpty || Self.matches($0, needle) }
-    if needle.isEmpty {
-      Section {
-        Text("A workflow is a flowchart that has several agents carry out one piece of work. Steps in amber wait for you.")
-          .font(Typography.scaled(13.5, relativeTo: .footnote))
-          .tracking(-0.14)
-          .foregroundStyle(Palette.ink3)
-          .lineSpacing(2)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal, 16)
-          // 14 under the tabs (`.mk-intro`), inside the section's own spacing.
-          .padding(.top, -8)
-          .formBareRow()
-      }
-    }
-    let official = shown.filter { $0.group == .official }
-    if !official.isEmpty { group(.official, rows: official) }
-    CommunitySections(model: model, scope: model.communityScope(.workflows), sheet: $sheet)
-    if !library.loaded {
-      Section {
-        FormLoadingRow()
-      }
-    } else if let error = library.error, library.entries.isEmpty {
-      Section {
-        MarketNote(text: Text("Couldn't read the workflows: \(error)"))
-      }
-    } else {
-      ForEach([WorkflowGroup.added, .yours], id: \.self) { kind in
-        let rows = shown.filter { $0.group == kind }
-        if !rows.isEmpty { group(kind, rows: rows) }
-      }
-    }
-    if needle.isEmpty {
-      Section {
-        Button {
-          sheet = .addWorkflow
-        } label: {
-          MarketRow(
-            tile: MarketTile(art: .glyph(.link), size: .list), title: String(localized: "Add a workflow someone shared"),
-            tight: true
-          ) {
-            Text("Paste a GitHub file URL or choose a .yaml file")
-              .font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
-              .fixedSize(horizontal: false, vertical: true)
-          } trailing: {
-            EmptyView()
-          }
+    WithPerceptionTracking {
+      let needle = model.query.trimmingCharacters(in: .whitespaces).lowercased()
+      let shown = library.entries.filter { needle.isEmpty || Self.matches($0, needle) }
+      if needle.isEmpty {
+        Section {
+          Text("A workflow is a flowchart that has several agents carry out one piece of work. Steps in amber wait for you.")
+            .font(Typography.scaled(13.5, relativeTo: .footnote))
+            .tracking(-0.14)
+            .foregroundStyle(Palette.ink3)
+            .lineSpacing(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            // 14 under the tabs (`.mk-intro`), inside the section's own spacing.
+            .padding(.top, -8)
+            .formBareRow()
         }
-        .buttonStyle(.plain)
-        .marketRowInsets(tight: true)
+      }
+      let official = shown.filter { $0.group == .official }
+      if !official.isEmpty { group(.official, rows: official) }
+      CommunitySections(model: model, scope: model.communityScope(.workflows), sheet: $sheet)
+      if !library.loaded {
+        Section {
+          FormLoadingRow()
+        }
+      } else if let error = library.error, library.entries.isEmpty {
+        Section {
+          MarketNote(text: Text("Couldn't read the workflows: \(error)"))
+        }
+      } else {
+        ForEach([WorkflowGroup.added, .yours], id: \.self) { kind in
+          let rows = shown.filter { $0.group == kind }
+          if !rows.isEmpty { group(kind, rows: rows) }
+        }
+      }
+      if needle.isEmpty {
+        Section {
+          Button {
+            sheet = .addWorkflow
+          } label: {
+            MarketRow(
+              tile: MarketTile(art: .glyph(.link), size: .list), title: String(localized: "Add a workflow someone shared"),
+              tight: true
+            ) {
+              Text("Paste a GitHub file URL or choose a .yaml file")
+                .font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
+                .fixedSize(horizontal: false, vertical: true)
+            } trailing: {
+              EmptyView()
+            }
+          }
+          .buttonStyle(.plain)
+          .marketRowInsets(tight: true)
+        }
       }
     }
   }
@@ -99,13 +101,15 @@ struct WorkflowRow: View {
   let host: HostModel
 
   var body: some View {
-    MarketRow(
-      tile: MarketTile(art: entry.art, size: .list),
-      title: entry.shownName, below: below
-    ) {
-      MarketFacts(kind: MarketKind.of(kind: "workflow"), kettu: entry.source == .official, parts: facts)
-    } trailing: {
-      EmptyView()
+    WithPerceptionTracking {
+      MarketRow(
+        tile: MarketTile(art: entry.art, size: .list),
+        title: entry.shownName, below: below
+      ) {
+        MarketFacts(kind: MarketKind.of(kind: "workflow"), kettu: entry.source == .official, parts: facts)
+      } trailing: {
+        EmptyView()
+      }
     }
   }
 

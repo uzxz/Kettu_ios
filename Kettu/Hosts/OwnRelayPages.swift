@@ -100,98 +100,100 @@ struct OwnRelayPage: View {
   private var kept: Bool { !form.url.isEmpty && Relay.origin(of: address) == form.url }
 
   var body: some View {
-    Form {
-      Section {
-        TextField(text: $address, prompt: Text(verbatim: "https://relay.example.com")) {
-          Text("Address, or the link the relay printed")
-        }
-        .font(Typography.mono(15))
-        .keyboardType(.URL)
-        .textContentType(.URL)
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .focused($focused, equals: .address)
-        .kettuOnChange(of: address) { old, text in
-          problem = nil
-          if text.count > old.count + 1 { split(text) }
-        }
-      } header: {
-        Text("Address, or the link the relay printed")
-      } footer: {
-        FormFootnoteMark {
-          if let problem, problem.isAddress { problemText(problem) }
-        }
-      }
-      Section {
-        HStack {
-          Group {
-            if showsKey {
-              TextField(text: $key, prompt: keyPrompt) { Text("Access key") }
-            } else {
-              SecureField(text: $key, prompt: keyPrompt) { Text("Access key") }
-            }
+    WithPerceptionTracking {
+      Form {
+        Section {
+          TextField(text: $address, prompt: Text(verbatim: "https://relay.example.com")) {
+            Text("Address, or the link the relay printed")
           }
           .font(Typography.mono(15))
+          .keyboardType(.URL)
+          .textContentType(.URL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
-          .focused($focused, equals: .key)
+          .focused($focused, equals: .address)
+          .kettuOnChange(of: address) { old, text in
+            problem = nil
+            if text.count > old.count + 1 { split(text) }
+          }
+        } header: {
+          Text("Address, or the link the relay printed")
+        } footer: {
+          FormFootnoteMark {
+            if let problem, problem.isAddress { problemText(problem) }
+          }
+        }
+        Section {
+          HStack {
+            Group {
+              if showsKey {
+                TextField(text: $key, prompt: keyPrompt) { Text("Access key") }
+              } else {
+                SecureField(text: $key, prompt: keyPrompt) { Text("Access key") }
+              }
+            }
+            .font(Typography.mono(15))
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .focused($focused, equals: .key)
+            Button {
+              showsKey.toggle()
+            } label: {
+              Image(icon: showsKey ? .eyeOff : .eye).foregroundStyle(Palette.ink3)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(showsKey ? Text("Hide the key") : Text("Show the key"))
+          }
+        } header: {
+          Text("Access key")
+        } footer: {
+          FormFootnoteMark {
+            if let problem, !problem.isAddress { problemText(problem) }
+            Text(
+              "Sent to \(host.displayName) over the encrypted channel and kept only there. This \(model) doesn't keep it."
+            )
+          }
+        }
+        Section {
           Button {
-            showsKey.toggle()
+            use()
           } label: {
-            Image(icon: showsKey ? .eyeOff : .eye).foregroundStyle(Palette.ink3)
+            HStack(spacing: 8) {
+              if checking { DotMatrix(phase: .chase, size: 14, tint: Palette.primaryInk) }
+              Text("Use this relay")
+            }
+            .frame(maxWidth: .infinity)
           }
-          .buttonStyle(.plain)
-          .accessibilityLabel(showsKey ? Text("Hide the key") : Text("Show the key"))
-        }
-      } header: {
-        Text("Access key")
-      } footer: {
-        FormFootnoteMark {
-          if let problem, !problem.isAddress { problemText(problem) }
-          Text(
-            "Sent to \(host.displayName) over the encrypted channel and kept only there. This \(model) doesn't keep it."
-          )
-        }
-      }
-      Section {
-        Button {
-          use()
-        } label: {
-          HStack(spacing: 8) {
-            if checking { DotMatrix(phase: .chase, size: 14, tint: Palette.primaryInk) }
-            Text("Use this relay")
+          .buttonStyle(.primary(.large, fill: true))
+          .disabled(!ready || checking)
+          .formBareRow()
+        } footer: {
+          FormFootnoteMark {
+            Text("\(host.displayName) checks the relay itself before it switches.")
+              .frame(maxWidth: .infinity, alignment: .center)
+              .multilineTextAlignment(.center)
           }
-          .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(!ready || checking)
-        .formBareRow()
-      } footer: {
-        FormFootnoteMark {
-          Text("\(host.displayName) checks the relay itself before it switches.")
-            .frame(maxWidth: .infinity, alignment: .center)
-            .multilineTextAlignment(.center)
         }
       }
-    }
-    .formPage(Text("Your own relay"), computer: host)
-    .toolbar {
-      ToolbarItem(placement: .cancellationAction) {
-        Button(role: .cancel) {
-          dismiss()
-        } label: {
-          Image(icon: .close)
+      .formPage(Text("Your own relay"), computer: host)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button(role: .cancel) {
+            dismiss()
+          } label: {
+            Image(icon: .close)
+          }
+          .accessibilityLabel(Text("Cancel"))
         }
-        .accessibilityLabel(Text("Cancel"))
       }
-    }
-    .interactiveDismissDisabled(checking)
-    .failureAlert($failure)
-    .onAppear {
-      address = form.url
-      pin = form.pin
-      pinFor = form.url
-      focused = form.focus
+      .interactiveDismissDisabled(checking)
+      .failureAlert($failure)
+      .onAppear {
+        address = form.url
+        pin = form.pin
+        pinFor = form.url
+        focused = form.focus
+      }
     }
   }
 

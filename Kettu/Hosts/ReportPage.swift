@@ -11,7 +11,7 @@ struct ReportPage: View {
   let host: HostModel
   var draft: ReportDraft?
   var recordedSpan: RecordedSpan?
-  @Environment(AppModel.self) private var app
+  @Environment(\.appModel) private var app
   @State private var text: String
   @State private var range: ReportRange
   @State private var extras: Set<ReportExtra>
@@ -42,37 +42,39 @@ struct ReportPage: View {
   private var saveOnly: Bool { app.localMode || !host.cloudEnabled }
 
   var body: some View {
-    Form {
-      if let sent {
-        submitted(sent)
-      } else if savedLocally {
-        savedView
-      } else if let report {
-        bundle(report)
-      } else {
-        form
+    WithPerceptionTracking {
+      Form {
+        if let sent {
+          submitted(sent)
+        } else if savedLocally {
+          savedView
+        } else if let report {
+          bundle(report)
+        } else {
+          form
+        }
       }
-    }
-    .formPage(Text("Report a problem"))
-    .task(id: host.state.isConnected) {
-      if host.state.isConnected { await host.refreshCloudEnabled() }
-    }
-    .fileExporter(
-      isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving,
-      contentType: .zip, defaultFilename: "kettu-report"
-    ) { result in
-      if case .success = result {
-        savedLocally = true
-        if let draft {
-          Task {
-            try? await host.client.answerReport(draft.sessionId, entryId: draft.entryId, outcome: .saved)
+      .formPage(Text("Report a problem"))
+      .task(id: host.state.isConnected) {
+        if host.state.isConnected { await host.refreshCloudEnabled() }
+      }
+      .fileExporter(
+        isPresented: Binding(get: { saving != nil }, set: { if !$0 { saving = nil } }), document: saving,
+        contentType: .zip, defaultFilename: "kettu-report"
+      ) { result in
+        if case .success = result {
+          savedLocally = true
+          if let draft {
+            Task {
+              try? await host.client.answerReport(draft.sessionId, entryId: draft.entryId, outcome: .saved)
+            }
           }
         }
       }
-    }
-    .failureAlert($failure, title: "Couldn't report the problem")
-    .onDisappear {
-      if let file { try? FileManager.default.removeItem(at: file) }
+      .failureAlert($failure, title: "Couldn't report the problem")
+      .onDisappear {
+        if let file { try? FileManager.default.removeItem(at: file) }
+      }
     }
   }
 
