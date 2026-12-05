@@ -77,7 +77,7 @@ writeFileSync(
 // The names behind each icon's ImageResource, so `Image(icon:)` can draw it as a decorative image.
 writeFileSync(
   join(root, 'Kettu/Theme/IconNames.swift'),
-  `// Written by tools/icons/generate.mjs; do not edit.\nimport SwiftUI\n\nextension ImageResource {\n  nonisolated static let iconNames: [ImageResource: String] = [\n${names.map((n) => `    .${camel(n)}: "${n}",`).join('\n')}\n  ]\n}\n`,
+  `// Written by tools/icons/generate.mjs; do not edit.\nimport SwiftUI\n\nextension ImageResource {\n  static let iconNames: [ImageResource: String] = [\n${names.map((n) => `    .${camel(n)}: "${n}",`).join('\n')}\n  ]\n}\n`,
 )
 
 const tmp = join(mkdtempSync(join(tmpdir(), 'kettu-icons-')), 'icons.json')

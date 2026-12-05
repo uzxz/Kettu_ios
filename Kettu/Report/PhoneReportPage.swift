@@ -178,7 +178,12 @@ struct PhoneReportPage: View {
         }
       } else {
         PhotosPicker(selection: $picked, matching: .screenshots) {
-          Label("Add a screenshot…", icon: .image).foregroundStyle(Palette.ink)
+          Label {
+            Text("Add a screenshot…")
+          } icon: {
+            Image(decorative: "image", bundle: nil)
+          }
+          .foregroundStyle(Palette.ink)
         }
       }
     } header: {

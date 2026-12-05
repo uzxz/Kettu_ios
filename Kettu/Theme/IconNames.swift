@@ -2,7 +2,7 @@
 import SwiftUI
 
 extension ImageResource {
-  nonisolated static let iconNames: [ImageResource: String] = [
+  static let iconNames: [ImageResource: String] = [
     .activity: "activity",
     .airdrop: "airdrop",
     .alert: "alert",
